@@ -15,6 +15,7 @@ docker:
       brew:
         taps: []
         packages:
+          - gh
           - git
           - graphviz
           - nmap

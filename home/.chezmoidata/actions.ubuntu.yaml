@@ -20,6 +20,7 @@ actions:
       brew:
         taps: []
         packages:
+          - gh
           - git
         casks: []
         settings:

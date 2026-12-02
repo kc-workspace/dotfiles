@@ -8,7 +8,8 @@ docker:
     preferences: {}
     dependencies:
       apk:
-        packages: []
+        packages:
+          - github-cli ## For communicate with GitHub (brew is not supported on alpine)
         settings:
           autoupdate: true
           autoupgrade: true
