@@ -57,7 +57,7 @@ args = []
 command = "{{ $app_resource }}/cua_node/bin/node_repl"
 startup_timeout_sec = 120
 
-{{ $codex_version := "26.930.21537" -}}
+{{ $codex_version := "26.1123.92249" -}}
 
 [mcp_servers.node_repl.env]
 NODE_REPL_NATIVE_PIPE_CONNECT_TIMEOUT_MS = "1000"
@@ -75,6 +75,7 @@ BROWSER_USE_CODEX_APP_VERSION = "{{ $codex_version }}"
 NODE_REPL_TRUSTED_SERVICES = '{"browser":"{{ .chezmoi.homeDir }}/.codex/plugins/cache/openai-bundled/browser/{{ $codex_version }}/scripts/browser-service.mjs","sky":"@oai/sky/service"}'
 SKY_CUA_SERVICE_PATH = "{{ .chezmoi.homeDir }}/.codex/computer-use/Codex Computer Use.app"
 CODEX_CLI_PATH = "{{ $app_resource }}/codex-cli/CodexCLI.app/Contents/MacOS/codex"
+NODE_REPL_LAZY_TRUSTED_WORKER = "0"
 
 [mcp_servers.computer-use]
 command = "./Codex Computer Use.app/Contents/SharedSupport/SkyComputerUseClient.app/Contents/MacOS/SkyComputerUseClient"
