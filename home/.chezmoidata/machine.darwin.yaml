@@ -225,7 +225,7 @@ machine:
 
         - domain: com.apple.dock
           hooks:
-            after: killall Dock
+            after: killall Dock 2>/dev/null || true
           settings:
             - key: autohide ## If true, enables "Automatically hide and show the Dock"
               value: true
@@ -294,7 +294,7 @@ machine:
         ##   - use command: `defaults read com.apple.controlcenter | grep 'NSStatusItem Preferred Position'``
         - domain: com.apple.controlcenter
           hooks:
-            after: killall ControlCenter
+            after: killall ControlCenter 2>/dev/null || true
           settings:
             - key: AutoHideMenuBarOption ## Auto-hide menu bar (0: always, 1: desktop only, 2: full screen only, 3: never)
               value: 2
@@ -377,7 +377,7 @@ machine:
 
         - domain: com.apple.menuextra.clock
           hooks:
-            after: killall SystemUIServer
+            after: killall SystemUIServer 2>/dev/null || true
           settings:
             - key: IsAnalog ## If true, shows analog clock in menu bar
               value: true
@@ -422,7 +422,7 @@ machine:
 
         - domain: com.apple.finder
           hooks:
-            after: killall Finder
+            after: killall Finder 2>/dev/null || true
           settings:
             - key: _FXSortFoldersFirst ## If true, keeps folders on top when sorting by name
               value: true
@@ -455,7 +455,7 @@ machine:
 
         - domain: com.apple.Safari
           hooks:
-            after: killall Safari
+            after: killall Safari 2>/dev/null || true
           settings:
             - key: ShowFullURLInSmartSearchField ## If true, shows the full URL in the search field
               value: true
