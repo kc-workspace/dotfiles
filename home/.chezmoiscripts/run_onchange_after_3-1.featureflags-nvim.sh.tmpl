@@ -25,13 +25,25 @@ if ! command -v nvim >/dev/null; then
   printf '>>> Error: %s\n' "nvim command not found"
   exit 127
 fi
-sync_log="$(mktemp)" &&
-  printf 'nvim --headless "+Lazy! sync" +qa"\n' &&
-  nvim --headless '+Lazy! sync' +qa >>"$sync_log" 2>&1 &&
-  printf '>>> Finished sync (%s)\n' "$sync_log"
-install_log="$(mktemp)" &&
-  printf 'nvim --headless "+TSInstall all" +qa"\n' &&
-  nvim --headless '+TSInstall! all' +qa >>"$install_log" 2>&1 &&
-  printf '>>> Finished install (%s)\n' "$install_log"
+## Re-run when nvim config changes
+## nvim config hash: {{ output "sh" "-c" (printf "cd %q && find dot_config/nvim -type f | LC_ALL=C sort | xargs cat" .chezmoi.sourceDir) | sha256sum }}
 
-unset sync_log install_log
+run_nvim() {
+  local name="$1" log
+  shift
+  log="$(mktemp)"
+  printf '>>> Running... nvim --headless %s\n' "$*"
+  if ! nvim --headless "$@" >"$log" 2>&1; then
+    printf '>>> Error: %s failed\n' "$name"
+    cat "$log"
+    rm -f "$log"
+    exit 1
+  fi
+  rm -f "$log"
+  printf '>>> Finished %s\n' "$name"
+}
+
+run_nvim "sync" '+Lazy! sync' +qa
+## TSInstall is async on nvim-treesitter main branch, so wait for it before quitting
+run_nvim "treesitter install" \
+  -c "lua require('nvim-treesitter').install('all'):wait(1800000)" +qa
