@@ -20,6 +20,9 @@ on:
           - linux/arm64
   release:
     types: [published]
+  schedule:
+    ## Weekly rebuild from main to pick up base image (OS) security updates
+    - cron: "0 3 * * 1"
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event.inputs.images }}-${{ github.event.inputs.platforms }}
