@@ -17,21 +17,23 @@ src="{{ .chezmoi.sourceDir }}/key.txt.age"
 base="$HOME/.config/chezmoi"
 out="$base/key.txt"
 
+umask 077
+mkdir -p "$base"
+
 if [ -n "${CHEZMOI_KEY_TXT_BASE64:-}" ]; then
   printf '>>> Decoding... key from environment...\n'
   printf '%s' "$CHEZMOI_KEY_TXT_BASE64" | base64 --decode > "$out"
+elif [ -f "$out" ]; then
+  printf '>>> Skipping... private key already exists\n'
 elif [ -n "${GITHUB_ACTIONS:-}" ]; then
   printf '>>> Skipping... cannot decrypt private key on GitHub Actions\n'
-fi
-
-if [ ! -f "$out" ]; then
+  exit 0
+else
   printf '>>> Decrypting... private key...\n'
-  mkdir -p "$base"
   chezmoi --no-tty --no-pager \
     age decrypt "$src" --output "$out" --passphrase
-  chmod 600 "$out"
-else
-  printf '>>> Skipping... private key already exists\n'
 fi
+
+chmod 600 "$out"
 
 unset src base out
