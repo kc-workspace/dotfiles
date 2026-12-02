@@ -5,7 +5,7 @@
 ## Setup docker cli (on user mode)
 docker_bin="$HOME/.docker/bin"
 if [ -d "$docker_bin" ]; then
-  path+=("$docker_bin")
+  __zrc_path_append "$docker_bin"
 fi
 unset docker_bin
 

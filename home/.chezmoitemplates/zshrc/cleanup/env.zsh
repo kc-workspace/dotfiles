@@ -5,9 +5,7 @@
 ## For local site-functions path
 unset __ZRC_FUNC
 
-## Re-apply unique PATH and fpath; string assignments (e.g. brew shellenv)
-## bypass typeset -U set in zshrc/zsh/path.zsh
-path=($path)
-fpath=($fpath)
+## For PATH helpers (zshrc/zsh/path.zsh)
+unfunction __zrc_path_prepend __zrc_path_append __zrc_fpath_prepend __zrc_fpath_append
 
 {{ end -}}
