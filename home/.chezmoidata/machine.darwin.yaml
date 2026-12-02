@@ -534,6 +534,7 @@ machine:
           - coreutils       ## For advance utilization tools
           - cosign          ## For verify downloaded cli via mise
           - curl            ## For install commands in general
+          - gh              ## For communicate with GitHub
           - git             ## For version control
           - graphviz        ## For visualizing graphs
           - nmap            ## For network exploration tools
@@ -551,7 +552,6 @@ machine:
           - docker-desktop                ## For container management
           - font-jetbrains-mono           ## For programming font in general
           - font-jetbrains-mono-nerd-font ## For Visual Studio Code
-          - gh                            ## For communicate with GitHub
           - ghostty                       ## For terminal emulator
           - google-chrome                 ## For web browsing (alternative)
           - gpg-suite                     ## For GPG tools on macOS
