@@ -1,5 +1,54 @@
 # Changelog
 
+## [1.0.0](https://github.com/kc-workspace/dotfiles/compare/v0.9.0...v1.0.0) (2026-12-02)
+
+
+### Features
+
+* **deps:** install gh on linux via brew (apk on alpine) ([33a604e](https://github.com/kc-workspace/dotfiles/commit/33a604e31c70864ced89502533775505bfc3e637))
+* **shell:** add new `czp` for chezmoi push command on v2.73 ([2db5c59](https://github.com/kc-workspace/dotfiles/commit/2db5c59b1957ec53e35fa8ff82cd5813ceea498d))
+
+
+### Bug Fixes
+
+* **age:** create key dir first, chmod decoded key, and really skip on GitHub Actions ([d52bb31](https://github.com/kc-workspace/dotfiles/commit/d52bb3142b4899829584088c087595e6849c044c))
+* **brew:** move gh from casks to packages since no gh cask exists ([bac1dde](https://github.com/kc-workspace/dotfiles/commit/bac1dde55e213fd854c45bdc0a3e98a657447784))
+* **chezmoi:** remove debug dump of template context from generated config ([9e47452](https://github.com/kc-workspace/dotfiles/commit/9e4745290dd05864403bdebcb05810d6ff614a33))
+* **config:** json format on codex ([abe76f3](https://github.com/kc-workspace/dotfiles/commit/abe76f3b3a7cc6ece443da0eecdf9ec4aa9ec59e))
+* **defaults:** ignore killall failure when target app is not running ([e00b819](https://github.com/kc-workspace/dotfiles/commit/e00b819dfbd94c74aa179092813ccc8b53b08d3e))
+* **ghostty:** new ghostty v1.4 support macos 27 now; no workaround needed ([0227d65](https://github.com/kc-workspace/dotfiles/commit/0227d658bbf27ec5edf1fde5d796eecbab303287))
+* **kdf:** wait for async treesitter install before quitting nvim ([bc46f6f](https://github.com/kc-workspace/dotfiles/commit/bc46f6fcf10eefca08c58228c8114167116612d9))
+* **mise:** disable activate_shims by default ([3a5857b](https://github.com/kc-workspace/dotfiles/commit/3a5857bbfc1cada1d106f650c59a4c7fea0100d8))
+* **mise:** re-run install when mise config changes and define mise_cmd when autoinstall is off ([9583fa6](https://github.com/kc-workspace/dotfiles/commit/9583fa6b024dca368f6ee97f72cba053c42e4886))
+* **scripts:** re-run nvim and zinit setup on config change and surface nvim failures ([3b00c75](https://github.com/kc-workspace/dotfiles/commit/3b00c759f5c7c592cb45a7392deb91354472e658))
+* **security:** make ~/.ssh, ~/.aws and ssh config private (0700/0600) ([fdd8bce](https://github.com/kc-workspace/dotfiles/commit/fdd8bce80a79d1d7f7b014521b89faf899de1ef2))
+* **zsh:** imgcat is working on ghostty again ([c7cc871](https://github.com/kc-workspace/dotfiles/commit/c7cc871ee1f86c890a2546f128b4cd5fe9b61061))
+* **zsh:** keep PATH and fpath unique across login and nested shells ([a710326](https://github.com/kc-workspace/dotfiles/commit/a710326b0e5e87ecfe6a53a47f457c672920fe6c))
+* **zsh:** source fzf key bindings instead of saving them as completion file ([bba4e6f](https://github.com/kc-workspace/dotfiles/commit/bba4e6f4686ac2db38e09225f3bacaacbd01c7f5))
+
+
+### Performance Improvements
+
+* **aws-vpn:** add new vpn config for us-east-2 ([112b488](https://github.com/kc-workspace/dotfiles/commit/112b488d1608c75d032bd34dc037609f02bb7dcf))
+* **codex:** upgrade codex app to v26.1123.92249 ([172f02b](https://github.com/kc-workspace/dotfiles/commit/172f02b1f7db6822933f07666a64a26b0c04c2fb))
+* **deps:** move 1password-cli and gh from mise to brew casks ([595bef2](https://github.com/kc-workspace/dotfiles/commit/595bef2438866ff22e615e4cac4d5ec67fdca6d5))
+* **deps:** upgrade chezmoi from v2.73 to v2.74 ([c2b7f04](https://github.com/kc-workspace/dotfiles/commit/c2b7f04279b8d03a6af84600e3649282b778faa4))
+* **dep:** upgrade couple of dependencies ([11b2b89](https://github.com/kc-workspace/dotfiles/commit/11b2b8978144c98ecc4fef85d13ddb01c008df14))
+* **dep:** upgrade installed chezmoi from v2.70.5 to v2.73.3 ([5b0cd72](https://github.com/kc-workspace/dotfiles/commit/5b0cd72f76cc3bd88839b4c752493daa2f150466))
+* **dep:** upgrade uv from v0.10 to v0.13 ([60cb5b8](https://github.com/kc-workspace/dotfiles/commit/60cb5b81325a0d5a89782f3d3469e0b0e7ec2fd8))
+* **docker:** shrink image by ignoring non-dotfile files and cleaning package cache in same layer ([cd51021](https://github.com/kc-workspace/dotfiles/commit/cd51021faaeb7a4d1e3853676b7cb621e116f35e))
+* **git:** use gh directly as credential helper instead of mise x github-cli@latest ([83b3269](https://github.com/kc-workspace/dotfiles/commit/83b32690de4da8a6d499cbb0fbe7bb2e51d536ff))
+* **mise:** move legacy cluster to *1, and default to new cluster instead ([166e49f](https://github.com/kc-workspace/dotfiles/commit/166e49f0f6dcfb37dd3d7a63708f7f8145714f7f))
+* **mise:** remove codex alias since mise have it builtin ([c350420](https://github.com/kc-workspace/dotfiles/commit/c350420920399df14f5d30f198749c530eafdbc6))
+* **opencode:** migrate opencode v1 to v2 ([b6154cb](https://github.com/kc-workspace/dotfiles/commit/b6154cbdf91939ab481e01a91a83e72fab94fb67))
+* sync target and source directories ([faa811f](https://github.com/kc-workspace/dotfiles/commit/faa811fec22e65f271d5d410a1ae50c01f605614))
+* sync target and source directories ([0b478bf](https://github.com/kc-workspace/dotfiles/commit/0b478bfe821e3c981655b2b551bd314ccb1c17f7))
+
+
+### Miscellaneous Chores
+
+* release 1.0.0 ([b1f9eb0](https://github.com/kc-workspace/dotfiles/commit/b1f9eb057ce450f29e56644ebc5fca0e589b72da))
+
 ## [0.9.0](https://github.com/kc-workspace/dotfiles/compare/v0.8.0...v0.9.0) (2026-10-19)
 
 
