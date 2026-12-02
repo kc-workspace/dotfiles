@@ -10,11 +10,14 @@
 
 set -euo pipefail
 
+## Re-run when mise config changes
+## config.toml hash: {{ include "dot_config/mise/config.toml.tmpl" | sha256sum }}
+
 printf '>> Starting... %s\n' "dependencies-mise.sh"
 
+mise_cmd="{{ $mise.settings.binpath }}/mise" ## Use by mise.run script
 {{- if dig "settings" "autoinstall" true $mise }}
 printf '>>> Checking... %s\n' "mise"
-mise_cmd="{{ $mise.settings.binpath }}/mise" ## Use by mise.run script
 if ! [ -f "$mise_cmd" ]; then
   tmp="$(mktemp)"
 
