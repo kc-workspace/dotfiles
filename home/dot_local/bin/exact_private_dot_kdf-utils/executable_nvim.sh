@@ -13,5 +13,6 @@ nvim_setup() {
 
 _nvim_install() {
     nvim --headless '+Lazy! sync' +qa
-    nvim --headless '+TSInstall all' +qa
+    ## TSInstall is async on nvim-treesitter main branch, so wait for it before quitting
+    nvim --headless -c "lua require('nvim-treesitter').install('all'):wait(1800000)" +qa
 }
