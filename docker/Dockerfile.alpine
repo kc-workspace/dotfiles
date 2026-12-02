@@ -35,8 +35,8 @@ ENV DOCKER=true
 ## shadow is for chsh command
 ## ncurses is for tput command
 ## tzdata is for timezone setting
-RUN apk update \
-  && apk add --no-cache \
+## --no-cache fetches the index on the fly, so no apk update (and no leftover cache)
+RUN apk add --no-cache \
   bash build-base bzip2-dev ca-certificates \
   curl doas file git libffi-dev \
   ncurses openssl-dev readline-dev \

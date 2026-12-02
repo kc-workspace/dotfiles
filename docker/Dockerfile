@@ -32,15 +32,15 @@ RUN grep "ubuntu" /etc/os-release && touch /var/mail/ubuntu \
 ## Install dependencies
 ## ca-certificates, curl, file, git are essential
 ## build-essential is for homebrew
-RUN apt update && apt install -y --no-install-recommends \
+## Clean up in the same layer, otherwise apt lists stay in the image
+RUN apt-get update && apt-get install -y --no-install-recommends \
   acl build-essential bzip2 ca-certificates curl file \
   g++ g++-12 gawk git gnupg less locales \
   make netbase openssh-client patch \
   procps skopeo sudo tzdata unzip \
-  uuid-runtime jq zsh
-
-RUN apt autoremove -y --purge \
-  && apt clean \
+  uuid-runtime jq zsh \
+  && apt-get autoremove -y --purge \
+  && apt-get clean \
   && rm -rf /var/lib/apt/lists/*
 
 ## Set up locales (Required because tab completions bug)
