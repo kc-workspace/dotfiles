@@ -541,6 +541,7 @@ machine:
           - smartmontools   ## For monitoring storage devices (smartctl)
         casks:
           - 1password@beta                ## For password management
+          - 1password-cli@beta            ## For password management on Terminal
           - alfred                        ## For productivity booster
           - aws-vpn-client                ## For AWS VPN connection
           - brave-origin@beta             ## For web browsing
@@ -550,6 +551,7 @@ machine:
           - docker-desktop                ## For container management
           - font-jetbrains-mono           ## For programming font in general
           - font-jetbrains-mono-nerd-font ## For Visual Studio Code
+          - gh                            ## For communicate with GitHub
           - ghostty                       ## For terminal emulator
           - google-chrome                 ## For web browsing (alternative)
           - gpg-suite                     ## For GPG tools on macOS
