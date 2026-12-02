@@ -6,9 +6,12 @@ To build docker image locally:
 
 ```bash
 ## Without GITHUB_TOKEN environment, mise might failed due to rate-limit exceed
-docker buildx build --tag kamontat/dotfiles:local .
+docker buildx build --file docker/Dockerfile --tag kamontat/dotfiles:local .
 ## Assume you have $GITHUB_TOKEN environment set
-docker buildx build --secret id=GITHUB_TOKEN --tag kamontat/dotfiles:local .
+docker buildx build --file docker/Dockerfile --secret id=GITHUB_TOKEN --tag kamontat/dotfiles:local .
+## Other base images (debian uses docker/Dockerfile, alpine has its own Dockerfile)
+docker buildx build --file docker/Dockerfile --build-arg IMAGE=debian:latest --tag kamontat/dotfiles:local-debian .
+docker buildx build --file docker/Dockerfile.alpine --build-arg IMAGE=alpine:latest --tag kamontat/dotfiles:local-alpine .
 ```
 
 ## Chezmoi templates
@@ -30,7 +33,7 @@ YAML files are support YAML anchors for reusing configuration
 > Syntax: **dependencies**/`platform`/`os-family`
 
 - platforms: actions, docker, machine
-- os-families: darwin, linux/ubuntu, linux/debian
+- os-families: darwin, linux/ubuntu, linux/debian, linux/alpine (docker only)
 
 Not all os-families are support on all platforms.
 

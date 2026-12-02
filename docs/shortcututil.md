@@ -37,19 +37,20 @@ Apply changes immediately:
 
 ## Preferences Data Shape
 
-Based on [home/.chezmoidata/preferences.machine.yaml](../home/.chezmoidata/preferences.machine.yaml), one entry looks like:
+Based on `machine.darwin.preferences.shortcututil` in [home/.chezmoidata/machine.darwin.yaml](../home/.chezmoidata/machine.darwin.yaml), one entry looks like:
 
 ```yaml
-- command: shortkeyutil
-  settings:
-    - key: 60
-      enabled: true
-      type: standard
-      parameters: [32, 49, 262144]
+shortcututil:
+  - name: Previous input source ## optional, for readability only
+    key: 60
+    enabled: true
+    type: standard
+    parameters: [32, 49, 262144]
 ```
 
 Notes:
 
+- name: optional, human-readable label (not written to macOS).
 - key: required, Apple symbolic hotkey ID.
 - enabled: required boolean.
 - type: optional. Default is standard when omitted.

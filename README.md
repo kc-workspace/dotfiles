@@ -263,7 +263,7 @@ kdf-setup-full.sh
 - Working directory layout
   - [Personal][local:personal] for personal projects
   - [Works][local:works] for work projects, organized by workplace
-- Encrypted files via [gpg][cz:gpg]
+- Encrypted files via [age][cz:age]
 - Password manager via [1Password][1p:home]
 
 ### Zinit
@@ -426,25 +426,23 @@ Please refer to the [CONTRIBUTING][local:contributing] guide.
 <!-- LINKS SECTION -->
 
 [gh:home]: https://github.com/kamontat/
-[cz:install]: https://www.chezmoi.io/install/
 [cz:external]: https://www.chezmoi.io/reference/special-files/chezmoiexternal-format/
 [cz:reference]: https://www.chezmoi.io/reference/
-[cz:gpg]: https://www.chezmoi.io/user-guide/encryption/gpg/
+[cz:age]: https://www.chezmoi.io/user-guide/encryption/age/
 [hb:home]: https://brew.sh/
 [mi:home]: https://mise.jdx.dev/
 [zsh:home]: https://www.zsh.org/
 [git:home]: https://git-scm.com/
 [1p:home]: https://1password.com/
 [1p:cli]: https://www.1password.dev/cli/get-started
-[gpg:home]: https://www.gnupg.org/
 [apt:home]: https://manpages.ubuntu.com/manpages/xenial/man8/apt.8.html
 
-[local:zshrc]: ./home/dot_zshrc
+[local:zshrc]: ./home/dot_zshrc.tmpl
 [local:gitconfig]: ./home/dot_gitconfig.tmpl
 [local:personal]: ./home/Personal
 [local:works]: ./home/Works
-[local:packages]: ./home/.chezmoidata/packages.yaml
-[local:mise]: ./home/dot_config/mise/config.toml
+[local:packages]: ./home/.chezmoidata/machine.darwin.yaml
+[local:mise]: ./home/dot_config/mise/config.toml.tmpl
 [local:contributing]: ./CONTRIBUTING.md
 
 <!-- START Actions
