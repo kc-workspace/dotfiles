@@ -527,7 +527,8 @@ machine:
 
     dependencies:
       brew:
-        taps: []
+        taps:
+          - stablyai/orca   ## Experiment
         packages:
           - ca-certificates ## For SSL certificates
           - coreutils       ## For advance utilization tools
@@ -537,8 +538,8 @@ machine:
           - graphviz        ## For visualizing graphs
           - nmap            ## For network exploration tools
           - openssh         ## For SSH tools (e.g. ssh, scp, etc.)
-          - ykman           ## For Yubico Authenticator CLI
           - smartmontools   ## For monitoring storage devices (smartctl)
+          - ykman           ## For Yubico Authenticator CLI
         casks:
           - 1password@beta                ## For password management
           - 1password-cli@beta            ## For password management on Terminal
@@ -547,7 +548,6 @@ machine:
           - brave-origin@beta             ## For web browsing
           - chatgpt                       ## For AI chat assistant
           - claude                        ## For AI chat assistant
-          - codex-app                     ## For AI code assistant
           - docker-desktop                ## For container management
           - font-jetbrains-mono           ## For programming font in general
           - font-jetbrains-mono-nerd-font ## For Visual Studio Code
@@ -555,13 +555,18 @@ machine:
           - ghostty                       ## For terminal emulator
           - google-chrome                 ## For web browsing (alternative)
           - gpg-suite                     ## For GPG tools on macOS
+          - herdr-app                     ## Experiment
           - keybase                       ## For secure file sharing and communication
           - logi-options+                 ## For Logitech device management
           - okta-verify                   ## For Okta authentication
+          - stablyai/orca/orca            ## Experiment
+          - paseo                         ## Experiment
           - setapp                        ## For installing multiple apps
           - slack                         ## For team communication
           - steam                         ## For gaming platform
+          - t3-code                       ## Experiment
           - visual-studio-code@insiders   ## For code editor
+          - zed@preview                   ## Experiment
         settings:
           binpath: /opt/homebrew/bin
 
@@ -569,18 +574,20 @@ machine:
         packages:
           - name: 1Password for Safari
             id: 1569813296
+          - name: Final Cut Pro
+            id: 424389933
           - name: Keynote
             id: 361285480
-          - name: Magnet
-            id: 441258766
+          # - name: Magnet
+          #   id: 441258766
           - name: Numbers
             id: 361304891
           - name: Pages
             id: 361309726
           - name: Yubico Authenticator
             id: 1497506650
-          # - name: Final Cut Pro
-          #   id: 424389933
+          # - name: iMovie
+          #   id: 408981434
           # - name: Xcode
           #   id: 497799835
           # - name: Compressor

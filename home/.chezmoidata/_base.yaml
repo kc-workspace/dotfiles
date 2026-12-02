@@ -69,6 +69,8 @@ _base:
         autoupdate: false  ## Run `apk update` before install packages
         autoupgrade: false ## Run `apk upgrade` after install packages
 
+    ## You may use below command to generate list of installed
+    ## $ brew bundle dump --file=-
     brew:
       ## List of brew tap to install
       ## @type - string[]
