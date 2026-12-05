@@ -13,7 +13,7 @@ printf '>>> Current platform: %s\n' "{{ ._global.platform }}"
 ) | mustFromJson }}
 {{- with $deps }}
 
-## Dependencies:
+## Dependencies: {{ . | mustToJson | sha256sum }}
 {{ . | toPrettyJson | comment "## " }}
 {{- end }}
 
@@ -24,7 +24,7 @@ printf '>>> Current platform: %s\n' "{{ ._global.platform }}"
 ) | mustFromJson }}
 {{- with $preferences }}
 
-## Preferences:
+## Preferences: {{ . | mustToJson | sha256sum }}
 {{ . | toPrettyJson | comment "## " }}
 {{- end }}
 
@@ -35,6 +35,6 @@ printf '>>> Current platform: %s\n' "{{ ._global.platform }}"
 ) | mustFromJson }}
 {{- with $settings }}
 
-## Settings:
+## Settings: {{ . | mustToJson | sha256sum }}
 {{ . | toPrettyJson | comment "## " }}
 {{- end }}
