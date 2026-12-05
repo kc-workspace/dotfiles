@@ -19,6 +19,7 @@ machine:
           - ca-certificates ## For SSL certificates
           - cloc            ## For count lines of code
           - gh              ## For communicate with GitHub
+          - neovim          ## For terminal editor
         casks: []
         settings:
           binpath: /home/linuxbrew/.linuxbrew/bin

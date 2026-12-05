@@ -10,6 +10,7 @@ docker:
       apk:
         packages:
           - github-cli ## For communicate with GitHub (brew is not supported on alpine)
+          - neovim     ## For terminal editor (mise prebuilt binary needs glibc)
         settings:
           autoupdate: true
           autoupgrade: true
@@ -29,7 +30,6 @@ docker:
           - python
           - uv
           - chezmoi
-          - neovim
         settings:
           autoinstall: true
           autoupdate: false

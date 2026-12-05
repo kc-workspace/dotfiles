@@ -18,6 +18,7 @@ docker:
           - gh
           - git
           - graphviz
+          - neovim
           - nmap
         casks: []
         settings:
@@ -30,7 +31,6 @@ docker:
           - python
           - uv
           - chezmoi
-          - neovim
         settings:
           autoinstall: true
           autoupdate: false

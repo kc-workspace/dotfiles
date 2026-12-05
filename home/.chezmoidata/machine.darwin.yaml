@@ -537,6 +537,7 @@ machine:
           - gh              ## For communicate with GitHub
           - git             ## For version control
           - graphviz        ## For visualizing graphs
+          - neovim          ## For terminal editor
           - nmap            ## For network exploration tools
           - openssh         ## For SSH tools (e.g. ssh, scp, etc.)
           - smartmontools   ## For monitoring storage devices (smartctl)
