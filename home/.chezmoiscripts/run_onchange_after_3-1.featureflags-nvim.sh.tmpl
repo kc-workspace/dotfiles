@@ -2,29 +2,23 @@
   "flag" "nvim::plugins:install"
   "context" $
 ) -}}
-{{- $binpath := includeTemplate "global/helpers/getData" (dict
-  "path" (list "dependencies" "mise" "settings" "binpath")
-  "defaults" "$XDG_BIN_HOME"
-  "context" $
-) | mustFromJson -}}
-
 #!/usr/bin/env bash
 
 set -euo pipefail
 
 printf '>> Starting... %s\n' "featureflags-nvim.sh"
 
-mise_cmd="{{ $binpath }}/mise"
-if ! command -v "$mise_cmd" >/dev/null; then
-  printf '>>> Error: %s (%s)\n' "mise command not found" "$mise_cmd"
-  exit 127
+{{- includeTemplate "shell/helpers/brewSetup" (dict "context" . "env" false "verify" false) }}
+## nvim is installed by brew, or by apk on alpine (no brew)
+nvim_cmd="$brew_bin/nvim"
+if ! [ -x "$nvim_cmd" ]; then
+  nvim_cmd="$(command -v nvim || true)"
 fi
-MISE_QUIET=1 eval "$("$mise_cmd" activate bash)"
-
-if ! command -v nvim >/dev/null; then
+if [ -z "$nvim_cmd" ]; then
   printf '>>> Error: %s\n' "nvim command not found"
   exit 127
 fi
+
 ## Re-run when nvim config changes
 ## nvim config hash: {{ output "sh" "-c" (printf "cd %q && find dot_config/nvim -type f | LC_ALL=C sort | xargs cat" .chezmoi.sourceDir) | sha256sum }}
 
@@ -33,7 +27,7 @@ run_nvim() {
   shift
   log="$(mktemp)"
   printf '>>> Running... nvim --headless %s\n' "$*"
-  if ! nvim --headless "$@" >"$log" 2>&1; then
+  if ! "$nvim_cmd" --headless "$@" >"$log" 2>&1; then
     printf '>>> Error: %s failed\n' "$name"
     cat "$log"
     rm -f "$log"
@@ -43,7 +37,8 @@ run_nvim() {
   printf '>>> Finished %s\n' "$name"
 }
 
-run_nvim "sync" '+Lazy! sync' +qa
+run_nvim "sync" \
+  '+Lazy! sync' +qa
 ## TSInstall is async on nvim-treesitter main branch, so wait for it before quitting
 run_nvim "treesitter install" \
   -c "lua require('nvim-treesitter').install('all'):wait(1800000)" +qa
