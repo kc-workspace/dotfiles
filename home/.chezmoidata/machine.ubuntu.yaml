@@ -20,6 +20,7 @@ machine:
           - cloc            ## For count lines of code
           - gh              ## For communicate with GitHub
           - neovim          ## For terminal editor
+          - ripgrep         ## For fast grep alternative (rg)
         casks: []
         settings:
           binpath: /home/linuxbrew/.linuxbrew/bin

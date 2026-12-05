@@ -20,6 +20,7 @@ docker:
           - graphviz
           - neovim
           - nmap
+          - ripgrep
         casks: []
         settings:
           binpath: /home/linuxbrew/.linuxbrew/bin

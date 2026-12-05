@@ -540,6 +540,7 @@ machine:
           - neovim          ## For terminal editor
           - nmap            ## For network exploration tools
           - openssh         ## For SSH tools (e.g. ssh, scp, etc.)
+          - ripgrep         ## For fast grep alternative (rg)
           - smartmontools   ## For monitoring storage devices (smartctl)
           - ykman           ## For Yubico Authenticator CLI
         casks:
