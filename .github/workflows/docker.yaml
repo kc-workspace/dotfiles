@@ -64,8 +64,9 @@ jobs:
   build:
     needs: [info]
     strategy:
-      fail-fast: false
       matrix: ${{ fromJson(needs.info.outputs.matrix_build) }}
+      fail-fast: false
+      max-parallel: 2
     name: build (${{ matrix.key }})
     runs-on: ${{ matrix.runs_on }}
     permissions:
