@@ -5,6 +5,9 @@
 
 {
   "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "env": {
+    "DISABLE_AUTOUPDATER": "1"
+  },
   "permissions": {
     "allow": [
       "Bash(git add:*)",
@@ -39,8 +42,5 @@
   "editorMode": "normal",
   "autoCompactEnabled": true,
   "switchModelsOnFlag": false,
-  "skipAutoPermissionPrompt": true,
-  "env": {
-    "DISABLE_AUTOUPDATER": "1"
-  }
+  "skipAutoPermissionPrompt": true
 }
