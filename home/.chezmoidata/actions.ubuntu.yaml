@@ -2,6 +2,7 @@ actions:
   linux/ubuntu:
     settings:
       featureFlags:
+        - nvim::cli:install
         - nvim::plugins:install
         - zinit::plugins:install
     preferences: {}
@@ -22,7 +23,6 @@ actions:
         packages:
           - gh
           - git
-          - neovim
         casks: []
         settings:
           binpath: /home/linuxbrew/.linuxbrew/bin

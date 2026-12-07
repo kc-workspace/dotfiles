@@ -22,6 +22,7 @@ machine:
         - ssh::homepi:config
         - kube::personal:config
         - kube::stm:config
+        - nvim::cli:install
 
     preferences:
       defaults:
@@ -537,7 +538,6 @@ machine:
           - gh              ## For communicate with GitHub
           - git             ## For version control
           - graphviz        ## For visualizing graphs
-          - neovim          ## For terminal editor
           - nmap            ## For network exploration tools
           - openssh         ## For SSH tools (e.g. ssh, scp, etc.)
           - ripgrep         ## For fast grep alternative (rg)

@@ -2,6 +2,7 @@ docker:
   linux/ubuntu:
     settings:
       featureFlags:
+        - nvim::cli:install
         - nvim::plugins:install
         - zinit::plugins:install
     preferences: {}
@@ -18,7 +19,6 @@ docker:
           - gh
           - git
           - graphviz
-          - neovim
           - nmap
           - ripgrep
         casks: []

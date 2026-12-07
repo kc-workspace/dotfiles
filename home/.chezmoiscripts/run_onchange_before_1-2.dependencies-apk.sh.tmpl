@@ -4,7 +4,12 @@
   "context" .
 ) | mustFromJson }}
 
-{{- $packages := dig "packages" list $apk -}}
+{{- $flagged := includeTemplate "featureFlags/helpers/packages" (dict
+  "flags" (dig "flags" dict $apk)
+  "context" .
+) | mustFromJson -}}
+
+{{- $packages := concat (dig "packages" list $apk) (dig "packages" list $flagged) | uniq -}}
 {{- $autoupdate := dig "settings" "autoupdate" true $apk -}}
 {{- $autoupgrade := dig "settings" "autoupgrade" true $apk -}}
 {{- if or $packages $autoupdate $autoupgrade -}}

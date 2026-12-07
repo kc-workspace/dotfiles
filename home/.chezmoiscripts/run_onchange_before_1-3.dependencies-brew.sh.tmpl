@@ -4,9 +4,14 @@
   "context" .
 ) | mustFromJson }}
 
-{{- $taps := dig "taps" list $brew -}}
-{{- $packages := dig "packages" list $brew -}}
-{{- $casks := dig "casks" list $brew -}}
+{{- $flagged := includeTemplate "featureFlags/helpers/packages" (dict
+  "flags" (dig "flags" dict $brew)
+  "context" .
+) | mustFromJson -}}
+
+{{- $taps := concat (dig "taps" list $brew) (dig "taps" list $flagged) | uniq -}}
+{{- $packages := concat (dig "packages" list $brew) (dig "packages" list $flagged) | uniq -}}
+{{- $casks := concat (dig "casks" list $brew) (dig "casks" list $flagged) | uniq -}}
 {{- $autoinstall := (dig "settings" "autoinstall" true $brew) -}}
 {{- if or $taps $packages $casks $autoinstall -}}
 #!/usr/bin/env bash

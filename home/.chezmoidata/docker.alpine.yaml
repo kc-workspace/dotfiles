@@ -3,6 +3,7 @@ docker:
     settings:
       featureFlags:
         - mise::node:unofficial-builds
+        - nvim::cli:install
         - nvim::plugins:install
         - zinit::plugins:install
     preferences: {}
@@ -10,9 +11,12 @@ docker:
       apk:
         packages:
           - github-cli ## For communicate with GitHub (brew is not supported on alpine)
-          - neovim     ## For terminal editor (mise prebuilt binary needs glibc)
           - ripgrep    ## For fast grep alternative (rg)
           - ripgrep-zsh-completion
+        flags:
+          nvim::cli:install:
+            packages:
+              - neovim ## For terminal editor (mise prebuilt binary needs glibc)
         settings:
           autoupdate: true
           autoupgrade: true
