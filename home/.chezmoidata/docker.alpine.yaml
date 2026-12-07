@@ -26,6 +26,7 @@ docker:
         packages: []
         casks: []
         settings:
+          enabled: false ## Skip brew script entirely (flag packages from _base are still merged in)
           binpath: /home/linuxbrew/.linuxbrew/bin
           autoinstall: false
       mise:

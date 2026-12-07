@@ -13,7 +13,8 @@
 {{- $packages := concat (dig "packages" list $brew) (dig "packages" list $flagged) | uniq -}}
 {{- $casks := concat (dig "casks" list $brew) (dig "casks" list $flagged) | uniq -}}
 {{- $autoinstall := (dig "settings" "autoinstall" true $brew) -}}
-{{- if or $taps $packages $casks $autoinstall -}}
+{{- $enabled := (dig "settings" "enabled" true $brew) -}}
+{{- if and $enabled (or $taps $packages $casks $autoinstall) -}}
 #!/usr/bin/env bash
 
 set -euo pipefail
