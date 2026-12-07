@@ -16,6 +16,7 @@ source "$KDF_ROOT/.kdf-utils/index.sh"
 _main() {
   local exit_code=0
   _mise_activate bash
+  _brew_activate ## brew-installed tools (e.g. nvim) must be on PATH before verify
 
   _verify_commands || exit_code=$?
 
