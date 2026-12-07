@@ -1,0 +1,17 @@
+name: Resolve version
+description: Resolve next calendar version (v<yyyy>.<m>.<n>) from existing git tags
+
+outputs:
+  version:
+    description: The next version without prefix (e.g. 2026.12.0)
+    value: ${{ steps.resolve.outputs.version }}
+  tag:
+    description: The next git tag (e.g. v2026.12.0)
+    value: ${{ steps.resolve.outputs.tag }}
+
+runs:
+  using: composite
+  steps:
+    - run: ${{ github.action_path }}/resolve-version.sh
+      id: resolve
+      shell: bash
