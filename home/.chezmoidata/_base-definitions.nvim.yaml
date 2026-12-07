@@ -1,7 +1,7 @@
 _base:
   definitions:
     featureFlags:
-      ## Install nvim cli (via brew, or apk on alpine)
+      ## Install nvim cli (via brew; apk mapping lives in docker.alpine.yaml)
       nvim::cli:install:
       ## Force install nvim plugins instead of lazy load when use
       nvim::plugins:install:
@@ -14,8 +14,3 @@ _base:
         nvim::cli:install:
           packages:
             - neovim ## For terminal editor
-    apk:
-      flags:
-        nvim::cli:install:
-          packages:
-            - neovim ## For terminal editor (mise prebuilt binary needs glibc)

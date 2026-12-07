@@ -13,6 +13,10 @@ docker:
           - github-cli ## For communicate with GitHub (brew is not supported on alpine)
           - ripgrep    ## For fast grep alternative (rg)
           - ripgrep-zsh-completion
+        flags:
+          nvim::cli:install:
+            packages:
+              - neovim ## For terminal editor (mise prebuilt binary needs glibc)
         settings:
           autoupdate: true
           autoupgrade: true
