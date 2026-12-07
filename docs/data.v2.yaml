@@ -1,0 +1,52 @@
+## My configuration design should priority featureFlag first.
+## and support customize some value when flag is enabled
+
+## Global definitions: define how application should be interact
+_definitions:
+  ## List possible profiles
+  profiles:
+    - machine
+    - docker
+    - actions
+  ## List possible platform
+  platforms:
+    - darwin
+    - linux/debian
+    - linux/ubuntu
+    - linux/alpine
+  featureFlags:
+    ## Syntax: `<namespace>::<name>[:<subname>]`
+    flag::bool:
+      ## @type - {value: string | bool | null, settings: object}
+      default:
+        value: false
+    flag::str:
+      default:
+        settings: {}
+
+## Base configuration
+_base:
+  featureFlags:
+    flag::bool:
+      value: true
+      settings: {}
+    flag::str:
+      value: B
+      settings: {}
+  ## Application settings that effects whole project
+  settings: {}
+
+## Dynamic configuration
+_dynamic:
+  ## Support values: machine, docker, and actions
+  <profile-name>:
+    ## Support values: darwin, linux/debian, linux/ubuntu, and linux/alpine
+    <machine-name>:
+      <_base>
+
+## Runtime overrides configuration
+_overrides:
+  <_base>
+
+## Chezmoi object
+chezmoi: {}

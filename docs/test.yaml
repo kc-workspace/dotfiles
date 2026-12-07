@@ -1,0 +1,4 @@
+_base:
+  preferences:
+    dockutil:
+      apps: [1,2,3]
