@@ -5,6 +5,27 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Calendar Versioning](https://calver.org) (`YYYY.M.MICRO`).
 
+## [2026.12.0](https://github.com/kc-workspace/dotfiles/compare/v1.0.0...v2026.12.0) - 2026-12-07
+
+### Added
+
+- **release:** Switch to calendar versioning with weekly docker release by @kamontat in [#73](https://github.com/kc-workspace/dotfiles/pull/73)
+- **deps:** Install packages based on feature flags by @kamontat in [#72](https://github.com/kc-workspace/dotfiles/pull/72)
+- **deps:** Install ripgrep via brew (apk on alpine) by @kamontat ([81465c1](https://github.com/kc-workspace/dotfiles/commit/81465c1adf0074a166f5624dbcb2ae878bb2725b))
+
+### Changed
+
+- **codex:** Add tui config for codex cli by @kamontat ([dd38c8f](https://github.com/kc-workspace/dotfiles/commit/dd38c8f1f078c7251908f292e59aed33d44cfcd6))
+- **zsh:** Drop zinit ripgrep plugin by @kamontat ([41c8ffb](https://github.com/kc-workspace/dotfiles/commit/41c8ffb81f92de8207f9fa70b26072cb41c80452))
+- **claude:** Disable claude code auto-updater by @kamontat ([938f169](https://github.com/kc-workspace/dotfiles/commit/938f169de76d356d11dcb3adaaf9b25cccf816b3))
+- **zsh:** Drop neovim install method and only set editor env and alias by @kamontat ([abb4ac6](https://github.com/kc-workspace/dotfiles/commit/abb4ac6bb2e4493312cdcc211539e1570d9b0525))
+
+### Fixed
+
+- **deps:** Skip brew script on alpine where homebrew is unsupported by @kamontat ([1cfad34](https://github.com/kc-workspace/dotfiles/commit/1cfad343e5f241a1c894fff48c11e70bf207556c))
+- **scripts:** Resolve nvim from brew or PATH in nvim featureflag by @kamontat ([f23596a](https://github.com/kc-workspace/dotfiles/commit/f23596a8128a3948052226b2b961ffdb473e9c68))
+- **deps:** Install neovim via brew (apk on alpine) instead of mise by @kamontat ([b7b30a3](https://github.com/kc-workspace/dotfiles/commit/b7b30a36191d88115299c6c3f63f130fa7dff9cd))
+
 ## [1.0.0](https://github.com/kc-workspace/dotfiles/compare/v0.9.0...v1.0.0) - 2026-12-02
 
 ### Added
