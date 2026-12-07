@@ -1,5 +1,25 @@
 # Changelog
 
+## [1.1.0](https://github.com/kc-workspace/dotfiles/compare/v1.0.0...v1.1.0) (2026-12-07)
+
+
+### Features
+
+* **deps:** install packages based on feature flags ([#72](https://github.com/kc-workspace/dotfiles/issues/72)) ([dab7833](https://github.com/kc-workspace/dotfiles/commit/dab7833e8d57503343dc0e1b3e6233be43f43d7c))
+* **deps:** install ripgrep via brew (apk on alpine) ([81465c1](https://github.com/kc-workspace/dotfiles/commit/81465c1adf0074a166f5624dbcb2ae878bb2725b))
+
+
+### Bug Fixes
+
+* **deps:** install neovim via brew (apk on alpine) instead of mise ([b7b30a3](https://github.com/kc-workspace/dotfiles/commit/b7b30a36191d88115299c6c3f63f130fa7dff9cd))
+* **scripts:** resolve nvim from brew or PATH in nvim featureflag ([f23596a](https://github.com/kc-workspace/dotfiles/commit/f23596a8128a3948052226b2b961ffdb473e9c68))
+
+
+### Performance Improvements
+
+* **claude:** disable claude code auto-updater ([938f169](https://github.com/kc-workspace/dotfiles/commit/938f169de76d356d11dcb3adaaf9b25cccf816b3))
+* **codex:** add tui config for codex cli ([dd38c8f](https://github.com/kc-workspace/dotfiles/commit/dd38c8f1f078c7251908f292e59aed33d44cfcd6))
+
 ## [1.0.0](https://github.com/kc-workspace/dotfiles/compare/v0.9.0...v1.0.0) (2026-12-02)
 
 
