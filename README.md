@@ -209,9 +209,13 @@ Base image is selected by tag suffix:
 Available tag names (combine with suffix above):
 
 - `latest`: latest release
-- `<major>`, `<major>.<minor>`, `<version>`: specific release (e.g. `1`, `1.2`, `1.2.3`)
-- `edge`: latest commit on default branch
+- `<yyyy>`, `<yyyy>.<m>`, `<version>`: specific release (e.g. `2026`, `2026.12`, `2026.12.0`)
+- `edge`: latest release built from default branch
 - `sha-<short-sha>`: specific commit
+
+Releases use calendar versioning `<yyyy>.<m>.<n>`, where `<n>` counts releases
+within the month starting from `0`. A release is cut weekly to pick up base
+image (OS) updates.
 
 #### Run Container
 

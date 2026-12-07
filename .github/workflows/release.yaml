@@ -1,23 +1,125 @@
-name: Release please
+name: Release
+
+## Calendar versioning: v<yyyy>.<m>.<n>
+##   yyyy = year, m = month (no leading zero, keep it valid semver for docker tags)
+##   n    = release counter within that month, starting from 0
 
 on:
-  push:
-    branches:
-      - main
+  workflow_dispatch:
+  schedule:
+    ## Weekly release (Monday 01:00 UTC); also picks up base image (OS) security updates
+    - cron: "0 1 * * 1"
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}
   cancel-in-progress: false
 
+permissions:
+  contents: read
+
 jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Set up repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
+      - name: Resolve version
+        id: version
+        uses: ./.github/actions/resolve-version
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
+
+  publish:
+    needs: [prepare]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: ubuntu, suffix: "" }
+          - { target: debian, suffix: "-debian" }
+          - { target: alpine, suffix: "-alpine" }
+    uses: docker/github-builder/.github/workflows/bake.yml@484676bccc2a2e573625b1b506d935e1224ee334 # v1.21.0
+    permissions:
+      contents: read ## To fetch the repository content
+      packages: write ## For pushing images to GitHub Container Registry
+      id-token: write ## For signing attestations and cache entries with GitHub OIDC
+    with:
+      output: image
+      push: true
+      files: docker/docker-bake.hcl
+      target: ${{ matrix.target }}
+      job-name-prefix: ${{ matrix.target }}
+      cache: true
+      vars: |
+        KCDF_REPO=${{ github.repository }}
+        KCDF_REF=${{ github.ref_type }}/${{ github.ref_name }}
+        KCDF_SHA=${{ github.sha }}
+      meta-images: |
+        kamontat/dotfiles
+        ghcr.io/${{ github.repository }}
+      meta-flavor: |
+        suffix=${{ matrix.suffix }},onlatest=true
+      meta-tags: |
+        type=semver,pattern={{major}},value=${{ needs.prepare.outputs.version }}
+        type=semver,pattern={{major}}.{{minor}},value=${{ needs.prepare.outputs.version }}
+        type=semver,pattern={{version}},value=${{ needs.prepare.outputs.version }}
+        type=edge
+        type=sha
+    secrets:
+      registry-auths: |
+        - registry: docker.io
+          username: ${{ secrets.DH_USERNAME }}
+          password: ${{ secrets.DH_TOKEN }}
+        - registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
   release:
+    needs: [prepare, publish]
     runs-on: ubuntu-latest
     permissions:
-      contents: write
-      pull-requests: write
+      contents: write ## For creating tag and release
+    env:
+      TAG: ${{ needs.prepare.outputs.tag }}
     steps:
-      - uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
+      - name: Set up repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          token: "${{ secrets.GH_TOKEN }}"
-          config-file: .github/release-please/config.json
-          manifest-file: .github/release-please/manifest.json
+          fetch-depth: 0
+          fetch-tags: true
+          ## User with bypass on main ruleset (required status checks) to push CHANGELOG.md
+          token: ${{ secrets.GH_TOKEN }}
+      - name: Generate release note
+        uses: orhun/git-cliff-action@a9a95522b26fe6403f7bb24031f21fb573d0f5ff # v4.9.1
+        with:
+          config: .github/cliff.toml
+          args: --unreleased --tag ${{ env.TAG }} --strip all
+        env:
+          OUTPUT: ${{ runner.temp }}/release-note.md
+      - name: Create git tag and GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$TAG" \
+            --target "$GITHUB_SHA" \
+            --title "$TAG" \
+            --notes-file "$RUNNER_TEMP/release-note.md"
+      - name: Prepend CHANGELOG.md
+        uses: orhun/git-cliff-action@a9a95522b26fe6403f7bb24031f21fb573d0f5ff # v4.9.1
+        with:
+          config: .github/cliff.toml
+          args: --unreleased --tag ${{ env.TAG }} --prepend CHANGELOG.md
+        env:
+          OUTPUT: ${{ runner.temp }}/changelog.md
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "chore(release): $TAG" CHANGELOG.md
+          git pull --rebase origin main
+          git push origin HEAD:main
