@@ -1,6 +1,8 @@
 machine:
   linux/ubuntu:
-    settings: {}
+    settings:
+      featureFlags:
+        - nvim::cli:install
 
     preferences: {}
 
@@ -19,7 +21,6 @@ machine:
           - ca-certificates ## For SSL certificates
           - cloc            ## For count lines of code
           - gh              ## For communicate with GitHub
-          - neovim          ## For terminal editor
           - ripgrep         ## For fast grep alternative (rg)
         casks: []
         settings:

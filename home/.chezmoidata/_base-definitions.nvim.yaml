@@ -1,7 +1,21 @@
 _base:
   definitions:
     featureFlags:
+      ## Install nvim cli (via brew, or apk on alpine)
+      nvim::cli:install:
       ## Force install nvim plugins instead of lazy load when use
       nvim::plugins:install:
         whenEnable:
           type: file
+
+  dependencies:
+    brew:
+      flags:
+        nvim::cli:install:
+          packages:
+            - neovim ## For terminal editor
+    apk:
+      flags:
+        nvim::cli:install:
+          packages:
+            - neovim ## For terminal editor (mise prebuilt binary needs glibc)

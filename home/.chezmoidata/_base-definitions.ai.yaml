@@ -1,11 +1,27 @@
 _base:
   definitions:
     featureFlags:
-      ## Enable Claude app configuration file generation
+      ## Enable Claude Code CLI installation and configuration file generation
       ai::claude:enable:
-      ## Enable Codex app configuration file generation
+      ## Enable Codex CLI installation and configuration file generation
       ai::codex:enable:
-      ## Enable Gemini app configuration file generation
+      ## Enable Gemini CLI installation and configuration file generation
       ai::gemini:enable:
-      ## Enable Copilot app configuration file generation
+      ## Enable Copilot CLI installation and configuration file generation
       ai::copilot:enable:
+
+  dependencies:
+    brew:
+      flags:
+        ai::claude:enable:
+          casks:
+            - claude-code ## For Claude Code CLI
+        ai::codex:enable:
+          casks:
+            - codex       ## For Codex CLI
+        ai::gemini:enable:
+          packages:
+            - gemini-cli  ## For Gemini CLI
+        ai::copilot:enable:
+          casks:
+            - copilot-cli ## For GitHub Copilot CLI

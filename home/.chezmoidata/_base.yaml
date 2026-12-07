@@ -65,6 +65,11 @@ _base:
       ## List of packages to install
       ## @type - string[]
       packages: []
+      ## Additional packages to install when feature flag is enabled
+      # flags:
+      #   <flag-name>:
+      #     packages: string[]
+      flags: {}
       settings:
         autoupdate: false  ## Run `apk update` before install packages
         autoupgrade: false ## Run `apk upgrade` after install packages
@@ -81,6 +86,14 @@ _base:
       ## List of brew cask to install
       ## @type - string[]
       casks: []
+      ## Additional taps/packages/casks to install when feature flag is enabled
+      ## Usually defined next to the flag (_base-definitions.<domain>.yaml)
+      # flags:
+      #   <flag-name>:
+      #     [taps: string[]]
+      #     [packages: string[]]
+      #     [casks: string[]]
+      flags: {}
       settings:
         ## Path to the brew command (default: ${HOMEBREW_PREFIX:-}/bin)
         binpath: "${HOMEBREW_PREFIX:-}/bin"

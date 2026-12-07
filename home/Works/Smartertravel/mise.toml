@@ -1,6 +1,5 @@
 [tools]
 aws-cli    = "2.31.20"
-claude     = "2.1.330"
 helm       = "3.19.0"
 kubectl    = "1.35.3"
 shfmt      = "3.14.1"

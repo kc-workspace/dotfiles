@@ -1,0 +1,26 @@
+{{- /* Resolve packages from feature flags                       */ -}}
+{{- /* Input:  .flags   - map of <flag-name> => { <key>: [..] }  */ -}}
+{{- /*         .context - chezmoi context                        */ -}}
+{{- /* Output: JSON map of <key> => [..] merged from all enabled  */ -}}
+{{- /*         flags (sorted by flag name)                       */ -}}
+{{- $context := .context -}}
+{{- $flags := dig "flags" dict . -}}
+
+{{- $result := dict -}}
+{{- range $flag := keys $flags | sortAlpha -}}
+  {{- includeTemplate "featureFlags/internal/validate" (dict
+    "flag" $flag
+    "context" $context
+  ) -}}
+  {{- $isEnable := includeTemplate "featureFlags/internal/isEnable" (dict
+    "flag" $flag
+    "context" $context
+  ) | mustFromJson -}}
+  {{- if $isEnable -}}
+    {{- range $key, $values := get $flags $flag -}}
+      {{- $_ := set $result $key (concat (dig $key list $result) $values) -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+
+{{- mustToJson $result -}}
