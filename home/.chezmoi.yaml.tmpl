@@ -90,6 +90,13 @@ edit:
 update:
   apply: true
 
+diff:
+  exclude:
+    - scripts
+status:
+  exclude:
+    - scripts
+
 onepassword:
   mode: "{{ if includeTemplate "global/helpers/isMachine" $data }}account{{ else }}service{{ end }}"
   prompt: {{ if includeTemplate "global/helpers/isMachine" $data }}true{{ else }}false{{ end }}
