@@ -8,6 +8,7 @@
 .dockerignore
 docker
 docs
+v2
 CHANGELOG.md
 CONTRIBUTING.md
 README.md
