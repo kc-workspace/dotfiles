@@ -1,0 +1,404 @@
+# Redesign: chezmoidata v2
+
+> Status: **draft**. Source: `docs/data-v2.yaml` (v2 data), `docs/data-v1.yaml` (v1 data dump). Prototype: `home/`.
+> chezmoi behavior it relies on: `tests/chezmoi/`. Try it only in the sandbox: `sandbox/README.md`.
+
+## Goal
+
+1. **Feature flag first.** Every optional behavior (install a tool, render a config file, add a
+   package) is driven by a feature flag, not by a separate config key per profile.
+2. **Flags can carry settings.** A flag is not only on/off; it can hold a value and settings that
+   templates read when the flag is enabled.
+3. **One merge model.** Flags and global settings resolve the same way:
+   `_base` → `_dynamic.<platform>.<name>` → `_dynamic.<platform>.<name>/<variant>` → `_overrides`,
+   later wins.
+4. **Provable coverage.** We can show (and test in CI) that the design handles every
+   profile × platform × flag combination.
+5. **Replace lite/full mode** with profile variants (`machine/full`, `docker/lite`, ...), chosen at
+   `init` and saved in config.
+
+## Current state (v1)
+
+| Area | Where | How it works |
+|---|---|---|
+| Constants | `.chezmoidata/_constants.yaml` | Lists `profiles`, `platforms`, `configs` |
+| Base data | `.chezmoidata/_base.yaml`, `_base-definitions.*.yaml` | `_base.{settings,definitions,preferences,dependencies}` |
+| Profile data | `.chezmoidata/<profile>.<platform>.yaml` | Top-level key `<profile>: { <platform>: {...} }` |
+| User input | `.chezmoi.yaml.tmpl` | Prompts profile, platform, `age`, `onepassword`, flags; caches into `_global` and `_overrides.settings` |
+| Data lookup | `global/helpers/getData` | `_base` + `<profile>.<platform>` (deep merge, **lists concatenate**) + `_overrides` (**lists replace**) |
+| Flag enabled? | `featureFlags/internal/isEnable` | `has <flag> settings.featureFlags` (a **list**) |
+| Flag definition | `definitions.featureFlags.<flag>` | `whenEnable` / `whenDisable` with `type: string \| file \| opRead \| opDoc` |
+| Flag content | `.content/flags/<flag>/<name>[.age\|.tmpl\|.txt]` | Read by `featureFlags/internal/parseFile` |
+| Flag packages | `dependencies.<manager>.flags.<flag>.{taps,packages,casks}` | Merged by `featureFlags/helpers/packages` |
+| Lite / full | README | Lite = `age=false, onepassword=false`; full = both `true` (prompted) |
+
+## Problems found in v1
+
+These are the gaps the v2 design must answer. Several are not mentioned in `data-v2.yaml` yet.
+
+1. **A flag cannot be turned off by a more specific layer.** `settings.featureFlags` is a list and
+   lists concatenate, so a flag enabled in `_base` (e.g. `git::personal:config`) is on for every
+   profile.
+2. **Lists cannot be removed, only added.** The same concatenation broke the alpine docker build:
+   the `_base` brew mapping for `nvim::cli:install` was merged into `docker.linux/alpine`, so the brew
+   script rendered on a platform without Homebrew. The fix (`brew.settings.enabled: false`) is a
+   workaround, not a model.
+3. **Merge rules differ by layer.** `profile` concatenates lists; `_overrides` replaces them. A
+   reader has to know which layer a value comes from to predict the result.
+4. **Secrets silently become empty.** `opRead` / `opDoc` / `.age` return `""` when 1Password / age is
+   disabled. An enabled flag can render an empty config without any warning.
+5. **No flag dependencies.** `git::onepassword:config` only makes sense with 1Password on;
+   `nvim::plugins:install` only with `nvim::cli:install`. Nothing enforces or documents this.
+6. **Flag-to-package mapping is per manager, but the platform decides the manager.** Mapping
+   lives in `_base` for brew and in the alpine file for apk; there is no single place that says
+   "flag X installs package Y on every platform".
+7. **Settings and flags are separate systems.** `age` / `onepassword` are booleans in `settings`,
+   while everything else is a flag. Lite/full mode is defined by those two settings only in the README.
+8. **Dependency changes are invisible.** Package lists only exist inside `run_onchange_` scripts,
+   and scripts are now excluded from `chezmoi diff` / `chezmoi status` (`diff.exclude` and
+   `status.exclude` in `.chezmoi.yaml.tmpl`) because the script diff is noisy. So when data or a
+   flag changes, nothing shows which packages will be added or removed.
+9. **No coverage proof.** CI applies only `actions` + `linux/ubuntu`; docker builds are the only
+   test for other platforms (that is how the alpine bug reached a release).
+
+## Proposed design (v2)
+
+### Data layers
+
+```yaml
+_definitions:          # schema: what can exist (profiles, variants, platforms, flags)
+_base:                 # values for everyone
+_dynamic:              # values per environment, grouped by platform
+  <platform>:          # darwin | linux/debian | linux/ubuntu | linux/alpine
+    <name>:            # profile name: machine | docker | actions
+      <same shape as _base>
+    <name>/<variant>:  # profile variant: none | minimal | lite | full
+      <same shape as _base>
+_overrides:            # runtime values: prompts cached in chezmoi.yaml or --override-data-file
+  <same shape as _base>
+chezmoi: {}            # managed by chezmoi
+```
+
+Lookup order, later wins:
+
+```
+_base < _dynamic.<platform>.<name> < _dynamic.<platform>.<name>/<variant> < _overrides
+```
+
+Example:
+
+```yaml
+_dynamic:
+  linux/debian:
+    machine:          # shared by every machine variant on debian
+      featureFlags: [1, 2, 3]
+    machine/lite:     # only what this variant adds
+      featureFlags: [4, 5, 6]
+    machine/full:
+      featureFlags: [4, 5, 6, 7, 8, 9]
+```
+
+- Grouping by platform keeps each platform's config in one place. The cost is that shared variant
+  data (e.g. `machine/full` secrets) is repeated per platform; the schema check in
+  [Proving coverage](#proving-coverage) keeps platforms from drifting apart.
+- Platform keys and variant keys both contain `/`; `dig` handles them as plain keys (test 10).
+- If `_dynamic.<platform>.<name>/<variant>` does not exist, rendering **fails** with a clear message
+  instead of skipping the layer (otherwise `full` would silently install `lite`). Test 10.
+
+### Feature flag model
+
+Flags move from a **list** to a **map**, so every layer can set `true` or `false`:
+
+```yaml
+_definitions:
+  featureFlags:
+    ## Syntax: <namespace>::<name>[:<subname>]; no `/`, `=`, `,`
+    nvim::cli:install:
+      description: Install neovim CLI
+      default:
+        value: false          # bool | string | null
+        settings: {}
+      requires: []            # other flags that must be enabled (new)
+      conflicts: []           # flags that must be disabled (new)
+      content:                # replaces whenEnable / whenDisable
+        enable: { type: file, name: index }
+        disable: null
+      packages:               # flag → packages, per manager (new, single place)
+        brew: [neovim]
+        apk: [neovim]
+
+_base:
+  featureFlags:
+    nvim::cli:install:
+      value: true
+      settings: {}
+```
+
+Resolution for flag `F`:
+
+1. Start from `_definitions.featureFlags.F.default`.
+2. Deep-merge `_base.featureFlags.F`, then `_dynamic.<platform>.<name>.featureFlags.F`, then
+   `_dynamic.<platform>.<name>/<variant>.featureFlags.F`, then `_overrides.featureFlags.F`.
+3. **Enabled** = `value` is truthy (`true` or non-empty string).
+4. Fail rendering if `F` is not in `_definitions`, or if `requires` / `conflicts` are violated.
+
+### Global settings
+
+Same layers and the same merge as flags. Candidates to move **out** of `settings` and **into**
+flags so lite/full becomes plain flag data:
+
+| v1 setting | v2 flag |
+|---|---|
+| `settings.age` | `secret::age:enable` |
+| `settings.onepassword` | `secret::onepassword:enable` |
+
+What stays in `settings`: `profile.name`, `profile.variant`, `platform`, and per-manager behavior
+(`autoupdate`, `autoinstall`, `binpath`, `enabled`).
+
+### Merge rules (one table for every layer)
+
+| Type | `_base` → `<name>` → `<name>/<variant>` | → `_overrides` |
+|---|---|---|
+| map + map | deep merge, later layer wins per key | same |
+| scalar | later layer wins | same |
+| list + list | **concatenate, drop duplicates** | **replace** (chezmoi native, test 02) |
+| list + `{ $remove: [...] }` | remove items (opt-in) | remove items (opt-in) |
+
+- Concatenating within the static layers lets `<name>` hold what every variant shares, and each
+  variant list only what it adds. Repeating an item (`4, 5, 6` in both `lite` and `full`) is
+  harmless.
+- `_overrides` replaces because that is how `--override-data` / `--override-data-file` already behave.
+- Concatenation can only add. A more specific layer that must **drop** an item (problems 1 and 2:
+  `machine/minimal` dropping a flag from `machine`, alpine dropping a brew package from `_base`)
+  uses `$remove`, or flags become a map (`flag: {value: false}`, see
+  [Feature flag model](#feature-flag-model)). Either needs a change in `global/internal/mergeDeep`.
+
+### Package managers per platform
+
+Add a platform → managers table to `_definitions`, so a flag's `packages.brew` is ignored where
+brew does not exist (no more `enabled: false` workarounds):
+
+```yaml
+_definitions:
+  platforms:
+    darwin:        { managers: [brew, mas, mise] }
+    linux/ubuntu:  { managers: [apt, brew, mise] }
+    linux/debian:  { managers: [apt, brew, mise] }
+    linux/alpine:  { managers: [apk, mise] }
+```
+
+### Secrets
+
+When a flag needs secret content and `secret::age:enable` / `secret::onepassword:enable` is off:
+
+- `requires: [secret::onepassword:enable]` on the flag makes it **fail** instead of rendering empty.
+- Or mark content `optional: true` to keep today's silent behavior explicitly.
+
+### Visible dependency state
+
+Render the **resolved** dependency list of each manager into a plain-text, managed file. It is a
+normal target file, so `chezmoi diff` and `chezmoi status` show package changes as `+` / `-` lines
+even with scripts excluded.
+
+```
+~/.local/state/kdf/dependencies/
+  Brewfile        # brew: taps, packages, casks (native `brew bundle` format)
+  apt.txt         # one package per line, sorted
+  apk.txt
+  mas.txt
+  mise.toml       # or reuse the global mise config, which is already a file
+```
+
+Example diff after enabling `nvim::cli:install`:
+
+```diff
+--- a/.local/state/kdf/dependencies/Brewfile
++++ b/.local/state/kdf/dependencies/Brewfile
+ brew "gh"
+ brew "git"
++brew "neovim" # flag: nvim::cli:install
+```
+
+Rules:
+
+- **One source of truth.** A shared template (`cdata/dependencies/render <manager>`) produces the
+  list. Both the state file and the install script use it, so they can never disagree.
+- **Script stays thin.** The script contains only the install command plus a hash of the rendered
+  list so `run_onchange_` still triggers:
+  ```bash
+  # dependencies hash: {{ includeTemplate "cdata/dependencies/render" (dict "manager" "brew" "context" .) | sha256sum }}
+  brew bundle --file="$HOME/.local/state/kdf/dependencies/Brewfile"
+  ```
+- **Ordering.** `run_onchange_before_` scripts run **before** target files are written, so the state
+  file does not exist yet on first apply. Either move dependency scripts to `run_onchange_after_`
+  (packages install after config files; check nothing in `before_` needs them), or keep `before_`
+  and feed the script from the same template inline (heredoc), using the file only as a record.
+- **Comments show why.** Each line notes its source (`_base`, profile, or `flag: <name>`), which also
+  answers "why is this installed here?" (the alpine brew bug would have been visible as
+  `brew "neovim" # flag: nvim::cli:install` in a file that should not exist on alpine).
+- **Optional cleanup.** Because the full desired list is a file, removal becomes possible
+  (`brew bundle cleanup --file=...`), but keep it opt-in per manager.
+- **Skip managers that do not exist** on the platform: no file is rendered (see the platform →
+  managers table), so `chezmoi managed` also documents which managers a machine uses.
+
+### Directory layout
+
+```
+home/
+  .chezmoidata/
+    _definitions/          # schema (profiles, platforms, flags)
+    base/                  # _base values, split by namespace (ai, git, nvim, ...)
+    dynamic/               # <platform>.yaml (holds every <name> and <name>/<variant>)
+    overrides/             # (empty in repo) runtime only
+  .chezmoitemplates/
+    cdata/                 # chezmoi data templates
+      featureFlags/{helpers,internal}/
+      settings/{helpers,internal}/
+    shell/ zshrc/          # migrate to flag content over time
+  .contents/
+    featureFlags/<flag>/   # flag content (was .content/flags/<flag>/)
+    cdata/<preset>.yaml    # optional ad-hoc data for --override-data-file
+```
+
+### Profiles and variants
+
+A profile has two fields. Both have a default and both can be overridden.
+
+| Field | Meaning | Default | Values |
+|---|---|---|---|
+| `profile.name` | Where it runs | auto-detected (`global/variables/profile`) | `machine`, `docker`, `actions` |
+| `profile.variant` | How much it installs | `_definitions.profiles.<name>.defaultVariant` | `none`, `minimal`, `lite`, `full` |
+
+```yaml
+_definitions:
+  profiles:
+    machine: { defaultVariant: full, variants: [minimal, lite, full] }
+    docker:  { defaultVariant: lite, variants: [none, minimal, lite, full] }
+    actions: { defaultVariant: lite, variants: [lite, full] }
+```
+
+`.chezmoi.yaml.tmpl` asks **only three prompts**, in this order (the variant default depends on the
+profile). Prototype: `home/.chezmoi.yaml.tmpl`.
+
+| Prompt | Saved as | Default |
+|---|---|---|
+| `platform` | `platform` | detected (`darwin`, `linux/<os-release id>`) |
+| `profile` | `profile.name` | detected (`GITHUB_ACTIONS`, `DOCKER`, else `machine`) |
+| `variant` | `profile.variant` | `_definitions.profiles.<name>.defaultVariant` |
+
+```
+{{- $platform := promptStringOnce $saved (list "platform") "platform" $detectedPlatform -}}
+{{- $name := promptStringOnce $saved (list "profile" "name") "profile" $detectedName -}}
+{{- $variant := promptStringOnce $saved (list "profile" "variant") "variant" $defaultVariant -}}
+```
+
+Behavior (tests 06, 07, 09):
+
+- Interactive: asked once, then saved.
+- Non-interactive: `--promptDefaults` takes the detected / default values;
+  `--promptString "variant=minimal"` (or `"platform=...,profile=...,variant=..."`) sets them.
+- Once saved, `--promptString` alone is ignored; `--prompt --promptString ...` replaces the answer.
+- `promptString*`, not `promptChoice*`: `--promptString` does not answer `promptChoice*` (test 09).
+  The template validates each value instead and fails with the allowed list. It also fails when
+  `_dynamic.<platform>.<name>/<variant>` does not exist.
+- A list path (`list "profile" "name"`) saves a nested key in `chezmoi.yaml`.
+- The template reads `_definitions` itself (`glob .chezmoi.sourceDir`), because `.chezmoidata` is not
+  in `.` during `init` (test 04). On a remote init the repo is already cloned at that point, so this
+  also works for `chezmoi init kc-workspace`.
+
+Variants are cumulative (`none ⊂ minimal ⊂ lite ⊂ full`):
+
+| Variant | Adds | Use |
+|---|---|---|
+| `none` | nothing: dotfiles only, every flag off, no package installs | shared or borrowed server; "all off" baseline in the CI render matrix |
+| `minimal` | usable shell, small installs: `ssh::security:config`, `git::personal:config` (no email), `zinit::plugins:install`, `nvim::cli:install` | IoT, Raspberry Pi, small VM |
+| `lite` | heavy installs, no secrets: toolchains (node, go, python, uv), `nvim::plugins:install`, `ai::*:enable`, `aws::enable`, `kube::personal:config` | docker image, PR CI |
+| `full` | secrets: age flags (`git::sign`, `ssh::{github,gitlab,bitbucket,homepi}`), and on `machine` the 1Password app flags (`git::onepassword`, `ssh::onepassword`) | own machine, main CI |
+
+Notes:
+
+- Variants depend on the name: `docker/full` has no 1Password app, so the `*::onepassword:config`
+  flags only belong in `machine/full`.
+- Platform requirements (e.g. `mise::node:unofficial-builds` on alpine, `wd::vscode*:path` on darwin)
+  go in `_dynamic.<platform>.<name>`, not in a variant, so a variant means the same on every platform.
+- For variants to control installs, packages not tied to a flag (the apt / brew / mise lists in
+  `docker.*.yaml` today) must move under flags. Only real prerequisites (zsh, git, gpg) stay in `_base`.
+- `--override-data-file` stays for one-off changes only. It is not saved (test 03).
+
+### Commands per scenario
+
+```shell
+## 1. Mac machine (machine + darwin detected, variant full)
+chezmoi init kc-workspace --apply --force --purge-binary --promptDefaults
+## choose everything by hand
+chezmoi init kc-workspace --apply --force --purge-binary --prompt
+
+## 2. Linux machine (machine + linux/<distro> detected): same as 1
+
+## 3. IoT / small machine
+chezmoi init kc-workspace --apply --force --purge-binary --promptDefaults \
+  --promptString "variant=minimal"
+
+## 4. Docker image build (docker detected, variant lite)
+chezmoi init --apply --force --purge-binary --promptDefaults
+
+## 5. Upgrade a running container
+chezmoi init --apply --prompt --promptString "variant=full"  # saved
+chezmoi apply --override-data-file extra.yaml                                        # one run only
+
+## 6. PR on GitHub Actions (actions detected, variant lite)
+chezmoi init --apply --force --purge-binary --promptDefaults --source "$GITHUB_WORKSPACE"
+
+## 7. main branch on GitHub Actions
+chezmoi init --apply --force --purge-binary --promptDefaults --source "$GITHUB_WORKSPACE" \
+  --promptString "variant=full"
+
+## Other
+chezmoi init --source . --apply --dry-run --verbose   # test a local working copy
+chezmoi update --init --apply                         # daily update, keeps saved profile
+chezmoi init --prompt                                 # re-answer every prompt
+chezmoi purge                                         # uninstall
+```
+
+## Proving coverage
+
+The test matrix is `profiles × platforms × flag states`. Full enumeration is too big, so cover it in
+layers:
+
+| Level | What | How |
+|---|---|---|
+| Schema | Every flag in data is defined; `requires` / `conflicts` are consistent; every `packages.<manager>` exists on some platform | template that renders `_definitions` checks, run in CI |
+| Schema | Every variant listed in `_definitions.profiles` exists as `_dynamic.<platform>.<name>/<variant>` on each platform that has `<name>` | template check, run in CI |
+| Render | Every supported `<platform>.<name>/<variant>` renders all templates and scripts without error | `chezmoi execute-template` / `chezmoi apply --dry-run` with `--override-data-file` per combination, in CI |
+| Flags | Each flag rendered **on** and **off** at least once (pairwise with platforms) | generated override files in CI |
+| Apply | Real install on supported pairs | existing `lite` / `full` (actions/ubuntu) + docker bake for ubuntu, debian, alpine on PR (`push: false`) |
+
+The supported combinations are exactly the keys under `_dynamic.<platform>`, so the matrix is
+generated from data.
+
+## Migration plan
+
+1. Add `_definitions` and the new `mergeDeep` rules (`$append` / `$remove`), keep v1 data working.
+2. Convert `settings.featureFlags` list → `featureFlags` map; read both during migration.
+3. Move flag → package mappings into `_definitions.featureFlags.<flag>.packages`.
+4. Add `cdata/dependencies/render` and the `~/.local/state/kdf/dependencies/*` state files; switch
+   dependency scripts to the hash + thin install command.
+5. Move `age` / `onepassword` to `secret::*` flags; add `profile.variant` and per-variant data;
+   update README and CI (`--promptString "variant=full"` on main).
+6. Rename directories (`.content/flags` → `.contents/featureFlags`, templates → `cdata/`).
+7. Add CI render matrix; then remove v1 code paths.
+8. Migrate cached `chezmoi.yaml` (`_overrides.settings.featureFlags` list) — users must re-run
+   `chezmoi init` or the template converts the old list.
+
+## Open questions
+
+- Work flags (`*::stm:*`): part of `machine/full`, a separate variant, or chosen per machine with the
+  flag prompt? They are both secret and work-only, a second axis next to variant.
+- Flags in layers: list (as in the `_dynamic` example, needs `$remove` to drop) or map (as in the
+  feature flag model)?
+- Unclassified flags: `ai::copilot:enable`; does `kube::personal:config` hold secrets; does
+  `git::sign:config` need 1Password?
+- Flag `value` as string: which flags need non-bool values, and where do they read them?
+- Should `docker` and `actions` profiles share a base (both non-interactive)?
+- Dependency scripts: move to `run_onchange_after_`, or keep `before_` with inline rendering?
+- State file location: `~/.local/state/kdf/` (XDG state) or under `~/.config/kdf/`?

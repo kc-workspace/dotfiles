@@ -1,0 +1,34 @@
+_dynamic:
+  linux/alpine:
+    docker:
+      featureFlags:
+        command::mise: {settings: {nodeUnofficialBuilds: true}} ## musl: platform requirement
+        package::apk:
+          value: true
+          settings:
+            autoupdate: true
+            autoupgrade: true
+            packages:
+              - github-cli ## For communicate with GitHub (brew is not supported on alpine)
+              - ripgrep ## For fast grep alternative (rg)
+              - ripgrep-zsh-completion
+              ## package::brew stays off: Homebrew does not support alpine
+    docker/none: {}
+    docker/minimal:
+      featureFlags:
+        command::zinit: {value: true, settings: {plugins: eager}}
+        command::nvim: {value: true, settings: {install: apk}}
+    docker/lite:
+      featureFlags:
+        command::zinit: {value: true, settings: {plugins: eager}}
+        command::nvim: {value: true, settings: {install: apk, plugins: eager}}
+        command::mise: {value: true, settings: {autoupdate: false, tools: [node, bun, go, python, uv, chezmoi]}}
+    docker/full:
+      featureFlags:
+        command::zinit: {value: true, settings: {plugins: eager}}
+        command::nvim: {value: true, settings: {install: apk, plugins: eager}}
+        command::mise: {value: true, settings: {autoupdate: false, tools: [node, bun, go, python, uv, chezmoi]}}
+        secret::age: {value: true}
+        kamontat::git-config: {value: true}
+        git::sign: {value: true, settings: {signer: ssh}}
+        ssh::github: {value: true}

@@ -1,0 +1,68 @@
+_definitions:
+  featureFlags:
+    ## --- command ------------------------------------------------------------
+    command::claude:
+      description: Claude Code CLI
+      default:
+        value: false
+        settings:
+          install: false ## false | brew | mise
+          config: true ## render ~/.claude/settings.json
+    command::codex:
+      description: Codex CLI
+      default:
+        value: false
+        settings:
+          install: false ## false | brew | mise
+          config: true ## render ~/.codex/config.toml, hooks.json
+    command::gemini:
+      description: Gemini CLI
+      default:
+        value: false
+        settings:
+          install: false ## false | brew | mise
+          config: true ## render ~/.gemini/settings.json
+    command::copilot:
+      description: GitHub Copilot CLI
+      default:
+        value: false
+        settings:
+          install: false ## false | brew
+          config: true ## render ~/.copilot/settings.json
+          lsp: [] ## language servers to configure: [js]
+    command::aws:
+      description: AWS CLI and ~/.aws/config
+      default:
+        value: false
+        settings:
+          install: false ## false | brew | mise
+          config: true ## render ~/.aws/config
+    command::nvim:
+      description: Neovim
+      default:
+        value: false
+        settings:
+          install: false ## false | brew | apk | mise
+          plugins: lazy ## lazy | eager (install plugins during apply)
+    command::zinit:
+      description: Zsh plugin manager
+      default:
+        value: true
+        settings:
+          plugins: lazy ## lazy | eager (download plugins during apply)
+    command::mise:
+      description: Tool version manager and its tools
+      default:
+        value: false
+        settings:
+          binpath: "$HOME/.local/bin"
+          autoinstall: true ## install mise itself when missing
+          autoupdate: true ## update mise before installing tools
+          tools: [] ## tool names | "<ALL>" (from ~/.config/mise/config.toml)
+          nodeUnofficialBuilds: false ## musl node builds (alpine)
+    command::wd:
+      description: Warp directory shortcuts (~/.warprc)
+      default:
+        value: true
+        settings:
+          vscode: false ## false | stable | insiders (add vsc-user point)

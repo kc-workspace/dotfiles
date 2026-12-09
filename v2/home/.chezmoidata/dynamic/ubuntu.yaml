@@ -1,0 +1,120 @@
+_dynamic:
+  linux/ubuntu:
+    machine:
+      featureFlags:
+        package::apt:
+          value: true
+          settings:
+            autoupgrade: true
+            packages:
+              - zsh ## Prerequisite for everything
+              - git ## Prerequisite for everything
+              - gpg ## Prerequisite for decrypting files
+        package::brew:
+          value: true
+          settings:
+            binpath: /home/linuxbrew/.linuxbrew/bin
+            packages:
+              - ca-certificates ## For SSL certificates
+              - gh ## For communicate with GitHub
+              - ripgrep ## For fast grep alternative (rg)
+    machine/minimal:
+      featureFlags:
+        command::zinit: {value: true}
+        command::nvim: {value: true, settings: {install: brew}}
+    machine/lite:
+      featureFlags:
+        command::zinit: {value: true}
+        command::nvim: {value: true, settings: {install: brew}}
+        command::mise: {value: true, settings: {tools: "<ALL>"}}
+        kamontat::git-config: {value: true}
+        package::brew:
+          settings:
+            packages:
+              - cloc ## For count lines of code
+    machine/full:
+      featureFlags:
+        command::zinit: {value: true}
+        command::nvim: {value: true, settings: {install: brew}}
+        command::mise: {value: true, settings: {tools: "<ALL>"}}
+        kamontat::git-config: {value: true}
+        secret::age: {value: true}
+        git::sign: {value: true, settings: {signer: ssh}}
+        ssh::github: {value: true}
+        kamontat::ssh-homepi: {value: true}
+        package::brew:
+          settings:
+            packages:
+              - cloc ## For count lines of code
+    docker:
+      featureFlags:
+        package::apt:
+          value: true
+          settings:
+            autoupdate: true
+            packages: [zsh, git, gnupg, curl, ca-certificates]
+    docker/none: {}
+    docker/minimal:
+      featureFlags:
+        command::zinit: {value: true, settings: {plugins: eager}}
+        command::nvim: {value: true, settings: {install: brew}}
+        package::brew:
+          value: true
+          settings: {binpath: /home/linuxbrew/.linuxbrew/bin}
+    docker/lite:
+      featureFlags:
+        command::zinit: {value: true, settings: {plugins: eager}}
+        command::nvim: {value: true, settings: {install: brew, plugins: eager}}
+        command::mise: {value: true, settings: {autoupdate: false, tools: [node, bun, go, python, uv, chezmoi]}}
+        package::brew:
+          value: true
+          settings:
+            binpath: /home/linuxbrew/.linuxbrew/bin
+            packages: [gh, git, graphviz, nmap, ripgrep]
+    docker/full:
+      featureFlags:
+        command::zinit: {value: true, settings: {plugins: eager}}
+        command::nvim: {value: true, settings: {install: brew, plugins: eager}}
+        command::mise: {value: true, settings: {autoupdate: false, tools: [node, bun, go, python, uv, chezmoi]}}
+        secret::age: {value: true}
+        kamontat::git-config: {value: true}
+        git::sign: {value: true, settings: {signer: ssh}} ## no 1Password app in a container
+        ssh::github: {value: true}
+        package::brew:
+          value: true
+          settings:
+            binpath: /home/linuxbrew/.linuxbrew/bin
+            packages: [gh, git, graphviz, nmap, ripgrep]
+    actions:
+      featureFlags:
+        package::apt:
+          value: true
+          settings:
+            autoupdate: true
+            autoupgrade: false
+            packages:
+              - zsh
+              - git
+              - gnupg
+              - bubblewrap ## For HomeBrew (Bubblewrap is required to use the Linux sandbox)
+        package::brew:
+          value: true
+          settings:
+            binpath: /home/linuxbrew/.linuxbrew/bin
+            env: {HOMEBREW_MAKE_JOBS: "1", HOMEBREW_DOWNLOAD_CONCURRENCY: "1"}
+            packages: [gh, git]
+    actions/lite:
+      featureFlags:
+        command::zinit: {value: true, settings: {plugins: eager}}
+        command::nvim: {value: true, settings: {install: brew, plugins: eager}}
+        command::mise: {value: true, settings: {autoupdate: false, tools: "<ALL>"}}
+    actions/full:
+      featureFlags:
+        command::zinit: {value: true, settings: {plugins: eager}}
+        command::nvim: {value: true, settings: {install: brew, plugins: eager}}
+        command::mise: {value: true, settings: {autoupdate: false, tools: "<ALL>"}}
+        secret::age: {value: true}
+        secret::onepassword: {value: true} ## op CLI with service account, no app
+        kamontat::git-config: {value: true}
+        git::sign: {value: true, settings: {signer: ssh}}
+        ssh::github: {value: true}

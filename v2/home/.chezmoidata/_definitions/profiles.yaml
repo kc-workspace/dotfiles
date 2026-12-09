@@ -1,0 +1,11 @@
+_definitions:
+  profiles:
+    machine:
+      defaultVariant: full
+      variants: [minimal, lite, full]
+    docker:
+      defaultVariant: lite
+      variants: [none, minimal, lite, full]
+    actions:
+      defaultVariant: lite
+      variants: [lite, full]

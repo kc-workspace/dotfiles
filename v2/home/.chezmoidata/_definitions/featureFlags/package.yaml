@@ -1,0 +1,47 @@
+_definitions:
+  featureFlags:
+    ## --- package managers ---------------------------------------------------
+    ## command::* with install: <manager> needs package::<manager> enabled (checked in template).
+    ## Lists concatenate up to the variant layer, so each layer adds its own packages.
+    package::apt:
+      description: apt packages (Debian, Ubuntu)
+      default:
+        value: false
+        settings:
+          command: apt ## apt | apt-get
+          autoupdate: false ## apt update before install
+          autoupgrade: false ## apt upgrade after install
+          autoclean: false ## apt clean after install
+          packages: []
+    package::apk:
+      description: apk packages (Alpine)
+      default:
+        value: false
+        settings:
+          autoupdate: false
+          autoupgrade: false
+          packages: []
+    package::brew:
+      description: Homebrew taps, formulae and casks
+      default:
+        value: false
+        settings:
+          binpath: "${HOMEBREW_PREFIX:-}/bin"
+          autoinstall: true ## install brew when missing
+          autoupdate: true
+          autoclean: true
+          env: {HOMEBREW_NO_ANALYTICS: true, HOMEBREW_NO_ENV_HINTS: true}
+          taps: []
+          packages: []
+          casks: []
+    package::mas:
+      description: Mac App Store apps
+      requires: ['package::brew']
+      default:
+        value: false
+        settings:
+          autoinstall: true ## install mas (via brew) when missing
+          autoupdate: true
+          autoreset: true
+          autoremove: false
+          apps: [] ## [{ name, id }]

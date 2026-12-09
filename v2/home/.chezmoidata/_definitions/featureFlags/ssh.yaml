@@ -1,0 +1,22 @@
+_definitions:
+  featureFlags:
+    ## --- generic tool config ------------------------------------------------
+    ssh::security:
+      description: Best-practice defaults for every host
+      default:
+        value: false
+        settings:
+          agent: default ## default | onepassword
+          ## agent: onepassword needs secret::onepassword with app: true (checked in template)
+    ssh::github:
+      description: GitHub host + public key
+      requires: ['secret::age']
+      default: {value: false, settings: {}}
+    ssh::gitlab:
+      description: GitLab host + public key
+      requires: ['secret::age']
+      default: {value: false, settings: {}}
+    ssh::bitbucket:
+      description: Bitbucket host + public key
+      requires: ['secret::age']
+      default: {value: false, settings: {}}

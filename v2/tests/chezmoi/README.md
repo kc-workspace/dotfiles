@@ -1,0 +1,70 @@
+# chezmoi behavior tests
+
+These tests pin down chezmoi behavior that this repo **relies on** (data merging, the config template
+during `init`, prompts). If a chezmoi upgrade changes any of it, a check fails and points at exactly
+what changed.
+
+Each scenario runs chezmoi against an isolated temp dir (source, config, state); your real chezmoi
+setup is never touched. Last verified with chezmoi **v2.74.0** (`.chezmoiversion`).
+
+```shell
+## from v2/
+bash tests/chezmoi/run-all.sh                 # all scenarios, exit 1 if any check fails
+bash tests/chezmoi/08-prompt-gated-by-flag.sh # one scenario
+```
+
+Every step is printed: the files a scenario writes, each `$ cz ...` command, its output, the generated
+`chezmoi.yaml`, and the PASS / FAIL check. A note is printed when the installed chezmoi differs from
+`.chezmoiversion`.
+
+## Relied-on behavior
+
+| # | Behavior | Why we rely on it | Used by |
+|---|---|---|---|
+| 01 | Precedence: `.chezmoidata` < config `data:` < `--override-data-file` < `--override-data` | Layer order of `_base` / `_dynamic` / `_prompts` / `_overrides` | `docs/REDESIGN.md` (v2 layers) |
+| 02 | Maps merge deep, lists **replace**, at every layer | Presets and overrides can replace a list; flags kept as a map so one flag can change alone | `docs/REDESIGN.md` (merge rules) |
+| 03 | `--override-data-file` applies only to that run | Explains why presets must be saved at `init` to persist | `docs/REDESIGN.md` (presets) |
+| 04 | In `.chezmoi.yaml.tmpl` during `init`: `.chezmoidata` and override data are **not** in `.`; `.chezmoi.args` and `.chezmoi.sourceDir` are available | Config template reads `.chezmoidata` itself via `glob .chezmoi.sourceDir` | `home/.chezmoi.yaml.tmpl` |
+| 05 | `init` can find `--override-data-file` in `.chezmoi.args`, read it, and save it into config | Persist a preset chosen at `init` | `docs/REDESIGN.md` (presets) |
+| 06 | First `init` with `prompt*Once` and no TTY fails unless `--promptDefaults` / `--promptString` | Why CI / docker pass `--promptDefaults` | `sandbox/sandbox.sh` (`--init` / `--apply`); v1: `.github/workflows/main.yaml`, `docker/Dockerfile*` |
+| 07 | With a cached answer: `prompt*Once` does not ask; `--promptString` alone is ignored; `--prompt` asks again; `--prompt --promptString` replaces it | Cached profile / platform / flags survive re-`init` | `home/.chezmoi.yaml.tmpl` |
+| 08 | Template can gate prompts on `has "--prompt" .chezmoi.args`; without it no TTY is needed | "Prompt only when `--prompt` is passed" design | `docs/REDESIGN.md` (prompts) |
+| 09 | `promptChoiceOnce` with a list path saves nested keys; a later prompt's default can depend on an earlier answer; it is answered by `--promptChoice "<prompt text>=<value>"` (**not** `--promptString`); cached rules same as 07 | Profile name auto-detected, variant default per name, both overridable | `docs/REDESIGN.md` (profiles) |
+| 10 | `dig` works with keys containing `/`; a template can `fail` when a layer is missing | `_dynamic.<platform>.<name>/<variant>` lookup | `docs/REDESIGN.md` (data layers) |
+
+## When a check fails
+
+1. Run the failing scenario alone and read the printed commands and output:
+   `bash tests/chezmoi/<scenario>.sh`
+2. Reproduce by hand if needed (see below), and check the chezmoi release notes for the version
+   change: <https://github.com/twpayne/chezmoi/releases>.
+3. Update the code listed in **Used by** for that row, or pin `.chezmoiversion` back.
+4. Update the scenario's expected value **and** this table, so the test describes the new behavior.
+
+To add a scenario: copy an existing script, keep the `NN-name.sh` pattern (picked up by `run-all.sh`),
+and add a row above.
+
+## Run the commands yourself
+
+```shell
+KEEP=1 bash tests/chezmoi/05-init-persist-override-file.sh
+## last lines print: ## kept: <dir>
+source <dir>/env.sh                  # defines `cz` and $EXP_DIR
+cz init --override-data-file "$EXP_DIR/override.yaml"
+cz execute-template '{{ .preset }}'
+cat "$EXP_DIR/chezmoi.yaml"
+rm -rf "$EXP_DIR"                    # clean up when done
+```
+
+| Variable | Effect |
+|---|---|
+| `KEEP=1` | keep the temp dir and print how to reuse it |
+| `INTERACTIVE=1` | do not redirect stdin, so `prompt*` functions ask you on a real TTY (scenarios expecting "no TTY" will then fail their check) |
+
+## Files
+
+| File | Purpose |
+|---|---|
+| `lib.sh` | Isolated `cz` runner, `run` / `render` / `write` / `check` helpers, version note |
+| `NN-*.sh` | One scenario each; exits non-zero on any failed check |
+| `run-all.sh` | Runs every scenario and prints a summary |

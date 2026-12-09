@@ -1,0 +1,41 @@
+_dynamic:
+  linux/debian:
+    docker:
+      featureFlags:
+        package::apt:
+          value: true
+          settings:
+            autoupdate: true
+            packages: [zsh, git, gnupg, curl, ca-certificates]
+    docker/none: {}
+    docker/minimal:
+      featureFlags:
+        command::zinit: {value: true, settings: {plugins: eager}}
+        command::nvim: {value: true, settings: {install: brew}}
+        package::brew:
+          value: true
+          settings: {binpath: /home/linuxbrew/.linuxbrew/bin}
+    docker/lite:
+      featureFlags:
+        command::zinit: {value: true, settings: {plugins: eager}}
+        command::nvim: {value: true, settings: {install: brew, plugins: eager}}
+        command::mise: {value: true, settings: {autoupdate: false, tools: [node, bun, go, python, uv, chezmoi]}}
+        package::brew:
+          value: true
+          settings:
+            binpath: /home/linuxbrew/.linuxbrew/bin
+            packages: [gh, git, graphviz, nmap, ripgrep]
+    docker/full:
+      featureFlags:
+        command::zinit: {value: true, settings: {plugins: eager}}
+        command::nvim: {value: true, settings: {install: brew, plugins: eager}}
+        command::mise: {value: true, settings: {autoupdate: false, tools: [node, bun, go, python, uv, chezmoi]}}
+        secret::age: {value: true}
+        kamontat::git-config: {value: true}
+        git::sign: {value: true, settings: {signer: ssh}} ## no 1Password app in a container
+        ssh::github: {value: true}
+        package::brew:
+          value: true
+          settings:
+            binpath: /home/linuxbrew/.linuxbrew/bin
+            packages: [gh, git, graphviz, nmap, ripgrep]

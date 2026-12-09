@@ -1,0 +1,33 @@
+_definitions:
+  featureFlags:
+    ## --- stm (Smartertravel) ------------------------------------------------
+    stm::git-config:
+      description: Work git identity for ~/Works/Smartertravel
+      requires: ['secret::age']
+      default: {value: false, settings: {}}
+    stm::ssh-config:
+      description: Work ssh hosts
+      requires: ['secret::age']
+      default:
+        value: false
+        settings:
+          hosts: [cognius, eks-sumato2, github, techops]
+    stm::aws-config:
+      description: Work AWS profiles in ~/.aws/config
+      requires: ['command::aws', 'secret::age']
+      default: {value: false, settings: {}}
+    stm::aws-vpn:
+      description: Work AWS VPN client config (~/Documents/AWS-VPN)
+      requires: ['secret::age']
+      default:
+        value: false
+        settings:
+          regions: [use1, use2]
+    stm::kube-config:
+      description: Work kube contexts
+      requires: ['secret::age']
+      default: {value: false, settings: {}}
+    stm::wd-path:
+      description: Warp directory points for work projects
+      requires: ['command::wd']
+      default: {value: false, settings: {}}

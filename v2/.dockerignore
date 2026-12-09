@@ -1,0 +1,17 @@
+## Only home/, .chezmoiroot and .chezmoiversion are needed to build the image
+.git
+.github
+.agents
+.vscode
+.editorconfig
+.gitignore
+.dockerignore
+docker
+docs
+CHANGELOG.md
+CONTRIBUTING.md
+README.md
+LICENSE
+mise.toml
+sandbox
+tests

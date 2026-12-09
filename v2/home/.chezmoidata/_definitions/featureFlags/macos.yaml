@@ -1,0 +1,28 @@
+_definitions:
+  featureFlags:
+    ## --- macos preferences --------------------------------------------------
+    macos::defaults:
+      description: "`defaults write` preferences"
+      default:
+        value: false
+        settings:
+          ## - domain: NSGlobalDomain | <domain> | -app <app> | <plist-path>
+          ##   settings: [{ key, value (null deletes), host?, type? }]
+          ##   hooks?: { before, after }
+          domains: []
+    macos::shortcuts:
+      description: Keyboard shortcuts via shortcututil
+      default:
+        value: false
+        settings:
+          shortcuts: [] ## [{ name, key, enabled, type?, parameters? }]
+    macos::dock:
+      description: Dock items via dockutil
+      default:
+        value: false
+        settings:
+          startEmpty: true
+          restart: end ## always | end
+          autoremove: false ## uninstall dockutil after use
+          apps: [] ## left side: [{ name, action?, settings? }]
+          others: [] ## right side

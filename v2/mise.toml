@@ -1,0 +1,9 @@
+[tasks."sandbox:start"]
+description = "Start (or reuse) a Linux sandbox for v2 and open zsh; --init / --apply runs chezmoi first"
+run = "sandbox/sandbox.sh start"
+## mise run sandbox:start [ubuntu|debian|alpine] [docker|machine|actions] [--init|--apply] [chezmoi init args...]
+
+[tasks."sandbox:stop"]
+description = "Stop and remove the v2 sandbox (all sandboxes when no target is given)"
+run = "sandbox/sandbox.sh stop"
+## mise run sandbox:stop [ubuntu|debian|alpine] [docker|machine|actions]

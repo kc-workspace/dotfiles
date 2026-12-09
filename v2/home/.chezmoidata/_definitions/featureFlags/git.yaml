@@ -1,0 +1,9 @@
+_definitions:
+  featureFlags:
+    git::sign:
+      description: Sign commits and tags
+      requires: ['secret::age']
+      default:
+        value: false
+        settings:
+          signer: ssh ## ssh | op-ssh-sign (needs secret::onepassword with app: true)

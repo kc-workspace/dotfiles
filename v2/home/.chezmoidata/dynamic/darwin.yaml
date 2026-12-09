@@ -1,0 +1,157 @@
+_dynamic:
+  darwin:
+    machine:
+      featureFlags:
+        command::wd: {value: true, settings: {vscode: insiders}}
+        package::brew:
+          value: true
+          settings:
+            binpath: /opt/homebrew/bin
+            packages:
+              - ca-certificates ## For SSL certificates
+              - coreutils ## For advance utilization tools
+              - curl ## For install commands in general
+              - gh ## For communicate with GitHub
+              - git ## For version control
+              - openssh ## For SSH tools (e.g. ssh, scp, etc.)
+              - ripgrep ## For fast grep alternative (rg)
+            casks:
+              - font-jetbrains-mono ## For programming font in general
+              - font-jetbrains-mono-nerd-font ## For Visual Studio Code
+              - ghostty ## For terminal emulator
+        macos::defaults:
+          value: true
+          settings:
+            domains:
+              - domain: NSGlobalDomain
+                settings:
+                  - key: com.apple.keyboard.fnState ## If true, enables F1, F2, etc. keys as standard function keys.
+                    value: false
+                  - key: com.apple.swipescrolldirection ## If true, enables natural scrolling direction on trackpad
+                    value: true
+                  - key: KeyRepeat ## Key repeat rate (input * 15ms)
+                    value: 2
+                    ## ... rest unchanged from machine.darwin.yaml
+        macos::shortcuts:
+          value: true
+          settings:
+            shortcuts:
+              - {name: Save screenshot of screen, key: 28, enabled: false}
+              - {name: Copy screenshot of screen, key: 29, enabled: false}
+              - {name: Spotlight search field, key: 64, enabled: false,}
+              ## ... rest unchanged from machine.darwin.yaml
+    machine/minimal:
+      featureFlags:
+        command::zinit: {value: true}
+        command::nvim: {value: true, settings: {install: brew}}
+    machine/lite:
+      featureFlags:
+        command::zinit: {value: true}
+        command::nvim: {value: true, settings: {install: brew}}
+        command::mise: {value: true, settings: {tools: "<ALL>"}}
+        command::claude: {value: true, settings: {install: brew}}
+        command::codex: {value: true, settings: {install: brew}}
+        command::gemini: {value: true, settings: {install: brew}}
+        command::aws: {value: true, settings: {install: brew}}
+        kamontat::git-config: {value: true}
+        kamontat::kube-config: {value: true}
+        package::brew:
+          settings:
+            packages:
+              - cosign ## For verify downloaded cli via mise
+              - graphviz ## For visualizing graphs
+              - nmap ## For network exploration tools
+              - smartmontools ## For monitoring storage devices (smartctl)
+            casks:
+              - brave-origin@beta ## For web browsing
+              - docker-desktop ## For container management
+              - google-chrome ## For web browsing (alternative)
+              - visual-studio-code@insiders ## For code editor
+    machine/full:
+      featureFlags:
+        ## everything in lite
+        command::zinit: {value: true}
+        command::nvim: {value: true, settings: {install: brew}}
+        command::mise: {value: true, settings: {tools: "<ALL>"}}
+        command::claude: {value: true, settings: {install: brew}}
+        command::codex: {value: true, settings: {install: brew}}
+        command::gemini: {value: true, settings: {install: brew}}
+        command::aws: {value: true, settings: {install: brew}}
+        kamontat::git-config: {value: true}
+        kamontat::kube-config: {value: true}
+        ## secrets
+        secret::age: {value: true}
+        secret::onepassword: {value: true, settings: {app: true}}
+        git::sign: {value: true, settings: {signer: op-ssh-sign}}
+        ssh::security: {value: true, settings: {agent: onepassword}}
+        ssh::github: {value: true}
+        ssh::gitlab: {value: true}
+        ssh::bitbucket: {value: true}
+        kamontat::ssh-homepi: {value: true}
+        ## work
+        stm::git-config: {value: true}
+        stm::ssh-config: {value: true}
+        stm::aws-config: {value: true}
+        stm::aws-vpn: {value: true}
+        stm::kube-config: {value: true}
+        stm::wd-path: {value: true}
+        ## apps
+        package::brew:
+          settings:
+            taps:
+              - stablyai/orca ## Experiment
+            packages:
+              - cosign ## For verify downloaded cli via mise
+              - graphviz ## For visualizing graphs
+              - nmap ## For network exploration tools
+              - smartmontools ## For monitoring storage devices (smartctl)
+              - ykman ## For Yubico Authenticator CLI
+            casks:
+              - 1password@beta ## For password management
+              - 1password-cli@beta ## For password management on Terminal
+              - alfred ## For productivity booster
+              - aws-vpn-client ## For AWS VPN connection
+              - brave-origin@beta ## For web browsing
+              - chatgpt ## For AI chat assistant
+              - claude ## For AI chat assistant
+              - docker-desktop ## For container management
+              - google-chrome ## For web browsing (alternative)
+              - gpg-suite ## For GPG tools on macOS
+              - herdr-app ## Experiment
+              - keybase ## For secure file sharing and communication
+              - logi-options+ ## For Logitech device management
+              - okta-verify ## For Okta authentication
+              - stablyai/orca/orca ## Experiment
+              - paseo ## Experiment
+              - setapp ## For installing multiple apps
+              - slack ## For team communication
+              - steam ## For gaming platform
+              - t3-code ## Experiment
+              - visual-studio-code@insiders ## For code editor
+              - zed@preview ## Experiment
+        package::mas:
+          value: true
+          settings:
+            apps:
+              - {name: 1Password for Safari, id: 1569813296}
+              - {name: Final Cut Pro, id: 424389933}
+              - {name: Keynote, id: 361285480}
+              - {name: Numbers, id: 361304891}
+              - {name: Pages, id: 361309726}
+              - {name: Yubico Authenticator, id: 1497506650}
+        macos::dock:
+          value: true
+          settings:
+            autoremove: true
+            apps:
+              - name: "/System/Applications/Apps.app"
+              - name: "/Applications/1Password.app"
+              - name: "/System/Applications/Messages.app"
+              - name: "/Applications/Slack.app"
+              - name: "/Applications/Setapp/Spark Mail.app" ## Requires installing from Setapp
+              - name: "/Applications/Brave Origin Beta.app"
+              - name: "/Applications/Visual Studio Code - Insiders.app"
+              - name: "/Applications/Ghostty.app"
+            others:
+              - name: "$HOME/Downloads"
+                settings: {view: auto, display: stack, sort: dateadded, allhomes: true}

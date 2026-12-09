@@ -1,0 +1,626 @@
+## chezmoidata v2: what the real data looks like (design: docs/REDESIGN.md)
+##
+## Lookup order, later wins:
+##   _definitions.featureFlags.<flag>.default
+##   < _base
+##   < _dynamic.<platform>.<profile.name>
+##   < _dynamic.<platform>.<profile.name>/<profile.variant>
+##   < _overrides
+##
+## Merge: maps deep merge; lists concatenate + dedupe up to the variant layer, replace at _overrides.
+##
+## File split (one top-level key per file, chezmoi merges them):
+##   .chezmoidata/_definitions/<namespace>.yaml   ## schema
+##   .chezmoidata/base.yaml                       ## _base
+##   .chezmoidata/dynamic/<platform>.yaml         ## _dynamic.<platform> (all names + variants)
+##   .contents/featureFlags/<flag>/               ## flag content (files, .age, .tmpl)
+
+## ---------------------------------------------------------------------------
+## Schema: what can exist
+## ---------------------------------------------------------------------------
+_definitions:
+  profiles:
+    machine:
+      defaultVariant: full
+      variants: [minimal, lite, full]
+    docker:
+      defaultVariant: lite
+      variants: [none, minimal, lite, full]
+    actions:
+      defaultVariant: lite
+      variants: [lite, full]
+
+  ## Flag syntax: `<namespace>::<name>` (no `/`, `=`, `,`)
+  ##   secret::*   - secret backends
+  ##   package::*  - a package manager: its settings + plain packages (no config of their own)
+  ##   macos::*    - macOS preferences (defaults, shortcuts, dock)
+  ##   command::*  - a tool: install + config; how to install is built into its template
+  ##                 (e.g. command::nvim knows `brew install neovim` / `apk add neovim`)
+  ##   <tool>::*   - generic config for a tool (ssh::github, git::sign)
+  ##   <owner>::*  - identity / company data (kamontat::*, stm::*)
+  ## A flag is { value: bool, settings: object }. Enabled = value is true.
+  ## Only three keys per definition:
+  ##   description - what the flag does
+  ##   default     - value + settings before any layer
+  ##   requires    - flags that must be enabled too (render fails otherwise)
+  ## Content files live in .contents/featureFlags/<flag>/
+  featureFlags:
+    ## --- secret -------------------------------------------------------------
+    secret::age:
+      description: "Decrypt `.age` content (needs ~/.config/chezmoi/key.txt or password)"
+      default: { value: false, settings: {} }
+    secret::onepassword:
+      description: Read secrets from 1Password; app enables ssh agent and op-ssh-sign
+      default:
+        value: false
+        settings:
+          app: false ## 1Password desktop app is available
+
+    ## --- command ------------------------------------------------------------
+    command::claude:
+      description: Claude Code CLI
+      default:
+        value: false
+        settings:
+          install: false ## false | brew | mise
+          config: true   ## render ~/.claude/settings.json
+    command::codex:
+      description: Codex CLI
+      default:
+        value: false
+        settings:
+          install: false ## false | brew | mise
+          config: true   ## render ~/.codex/config.toml, hooks.json
+    command::gemini:
+      description: Gemini CLI
+      default:
+        value: false
+        settings:
+          install: false ## false | brew | mise
+          config: true   ## render ~/.gemini/settings.json
+    command::copilot:
+      description: GitHub Copilot CLI
+      default:
+        value: false
+        settings:
+          install: false ## false | brew
+          config: true   ## render ~/.copilot/settings.json
+          lsp: []        ## language servers to configure: [js]
+    command::aws:
+      description: AWS CLI and ~/.aws/config
+      default:
+        value: false
+        settings:
+          install: false ## false | brew | mise
+          config: true   ## render ~/.aws/config
+    command::nvim:
+      description: Neovim
+      default:
+        value: false
+        settings:
+          install: false ## false | brew | apk | mise
+          plugins: lazy  ## lazy | eager (install plugins during apply)
+    command::zinit:
+      description: Zsh plugin manager
+      default:
+        value: true
+        settings:
+          plugins: lazy ## lazy | eager (download plugins during apply)
+    command::mise:
+      description: Tool version manager and its tools
+      default:
+        value: false
+        settings:
+          binpath: "$HOME/.local/bin"
+          autoinstall: true           ## install mise itself when missing
+          autoupdate: true            ## update mise before installing tools
+          tools: []                   ## tool names | "<ALL>" (from ~/.config/mise/config.toml)
+          nodeUnofficialBuilds: false ## musl node builds (alpine)
+    command::wd:
+      description: Warp directory shortcuts (~/.warprc)
+      default:
+        value: true
+        settings:
+          vscode: false ## false | stable | insiders (add vsc-user point)
+
+    ## --- package managers ---------------------------------------------------
+    ## command::* with install: <manager> needs package::<manager> enabled (checked in template).
+    ## Lists concatenate up to the variant layer, so each layer adds its own packages.
+    package::apt:
+      description: apt packages (Debian, Ubuntu)
+      default:
+        value: false
+        settings:
+          command: apt       ## apt | apt-get
+          autoupdate: false  ## apt update before install
+          autoupgrade: false ## apt upgrade after install
+          autoclean: false   ## apt clean after install
+          packages: []
+    package::apk:
+      description: apk packages (Alpine)
+      default:
+        value: false
+        settings:
+          autoupdate: false
+          autoupgrade: false
+          packages: []
+    package::brew:
+      description: Homebrew taps, formulae and casks
+      default:
+        value: false
+        settings:
+          binpath: "${HOMEBREW_PREFIX:-}/bin"
+          autoinstall: true ## install brew when missing
+          autoupdate: true
+          autoclean: true
+          env: { HOMEBREW_NO_ANALYTICS: true, HOMEBREW_NO_ENV_HINTS: true }
+          taps: []
+          packages: []
+          casks: []
+    package::mas:
+      description: Mac App Store apps
+      requires: [package::brew]
+      default:
+        value: false
+        settings:
+          autoinstall: true ## install mas (via brew) when missing
+          autoupdate: true
+          autoreset: true
+          autoremove: false
+          apps: [] ## [{ name, id }]
+
+    ## --- macos preferences --------------------------------------------------
+    macos::defaults:
+      description: "`defaults write` preferences"
+      default:
+        value: false
+        settings:
+          ## - domain: NSGlobalDomain | <domain> | -app <app> | <plist-path>
+          ##   settings: [{ key, value (null deletes), host?, type? }]
+          ##   hooks?: { before, after }
+          domains: []
+    macos::shortcuts:
+      description: Keyboard shortcuts via shortcututil
+      default:
+        value: false
+        settings:
+          shortcuts: [] ## [{ name, key, enabled, type?, parameters? }]
+    macos::dock:
+      description: Dock items via dockutil
+      default:
+        value: false
+        settings:
+          startEmpty: true
+          restart: end      ## always | end
+          autoremove: false ## uninstall dockutil after use
+          apps: []          ## left side: [{ name, action?, settings? }]
+          others: []        ## right side
+
+    ## --- generic tool config ------------------------------------------------
+    ssh::security:
+      description: Best-practice defaults for every host
+      default:
+        value: false
+        settings:
+          agent: default ## default | onepassword
+      ## agent: onepassword needs secret::onepassword with app: true (checked in template)
+    ssh::github:
+      description: GitHub host + public key
+      requires: [secret::age]
+      default: { value: false, settings: {} }
+    ssh::gitlab:
+      description: GitLab host + public key
+      requires: [secret::age]
+      default: { value: false, settings: {} }
+    ssh::bitbucket:
+      description: Bitbucket host + public key
+      requires: [secret::age]
+      default: { value: false, settings: {} }
+    git::sign:
+      description: Sign commits and tags
+      requires: [secret::age]
+      default:
+        value: false
+        settings:
+          signer: ssh ## ssh | op-ssh-sign (needs secret::onepassword with app: true)
+
+    ## --- kamontat ----------------------------------------------------------
+    kamontat::git-config:
+      description: Personal git identity (name, email, includeIf path)
+      default:
+        value: false
+        settings:
+          email: true ## email is .age; skipped without secret::age
+    kamontat::kube-config:
+      description: Personal kube contexts
+      default: { value: false, settings: {} }
+    kamontat::ssh-homepi:
+      description: Home Raspberry Pi hosts
+      requires: [secret::age]
+      default:
+        value: false
+        settings:
+          hosts: [pi00, pi01, pi02, pi03, pi10]
+
+    ## --- stm (Smartertravel) ------------------------------------------------
+    stm::git-config:
+      description: Work git identity for ~/Works/Smartertravel
+      requires: [secret::age]
+      default: { value: false, settings: {} }
+    stm::ssh-config:
+      description: Work ssh hosts
+      requires: [secret::age]
+      default:
+        value: false
+        settings:
+          hosts: [cognius, eks-sumato2, github, techops]
+    stm::aws-config:
+      description: Work AWS profiles in ~/.aws/config
+      requires: [command::aws, secret::age]
+      default: { value: false, settings: {} }
+    stm::aws-vpn:
+      description: Work AWS VPN client config (~/Documents/AWS-VPN)
+      requires: [secret::age]
+      default:
+        value: false
+        settings:
+          regions: [use1, use2]
+    stm::kube-config:
+      description: Work kube contexts
+      requires: [secret::age]
+      default: { value: false, settings: {} }
+    stm::wd-path:
+      description: Warp directory points for work projects
+      requires: [command::wd]
+      default: { value: false, settings: {} }
+
+## ---------------------------------------------------------------------------
+## _base: values for everyone
+## ---------------------------------------------------------------------------
+_base:
+  featureFlags:
+    ssh::security: { value: true }
+
+  settings:
+    profile:
+      name: null    ## set by .chezmoi.yaml.tmpl (auto-detected, --promptString "profile=...")
+      variant: null ## set by .chezmoi.yaml.tmpl (default from _definitions.profiles.<name>.defaultVariant)
+    platform: null  ## set by .chezmoi.yaml.tmpl (auto-detected)
+
+## ---------------------------------------------------------------------------
+## _dynamic: per platform, then per profile name and name/variant
+## ---------------------------------------------------------------------------
+_dynamic:
+  darwin:
+    machine:
+      featureFlags:
+        command::wd: { value: true, settings: { vscode: insiders } }
+        package::brew:
+          value: true
+          settings:
+            binpath: /opt/homebrew/bin
+            packages:
+              - ca-certificates ## For SSL certificates
+              - coreutils       ## For advance utilization tools
+              - curl            ## For install commands in general
+              - gh              ## For communicate with GitHub
+              - git             ## For version control
+              - openssh         ## For SSH tools (e.g. ssh, scp, etc.)
+              - ripgrep         ## For fast grep alternative (rg)
+            casks:
+              - font-jetbrains-mono           ## For programming font in general
+              - font-jetbrains-mono-nerd-font ## For Visual Studio Code
+              - ghostty                       ## For terminal emulator
+        macos::defaults:
+          value: true
+          settings:
+            domains:
+              - domain: NSGlobalDomain
+                settings:
+                  - key: com.apple.keyboard.fnState ## If true, enables F1, F2, etc. keys as standard function keys.
+                    value: false
+                  - key: com.apple.swipescrolldirection ## If true, enables natural scrolling direction on trackpad
+                    value: true
+                  - key: KeyRepeat ## Key repeat rate (input * 15ms)
+                    value: 2
+                  ## ... rest unchanged from machine.darwin.yaml
+        macos::shortcuts:
+          value: true
+          settings:
+            shortcuts:
+              - { name: Save screenshot of screen, key: 28, enabled: false }
+              - { name: Copy screenshot of screen, key: 29, enabled: false }
+              - { name: Spotlight search field, key: 64, enabled: false }
+              ## ... rest unchanged from machine.darwin.yaml
+
+    machine/minimal:
+      featureFlags:
+        command::zinit: { value: true }
+        command::nvim: { value: true, settings: { install: brew } }
+
+    machine/lite:
+      featureFlags:
+        command::zinit: { value: true }
+        command::nvim: { value: true, settings: { install: brew } }
+        command::mise: { value: true, settings: { tools: "<ALL>" } }
+        command::claude: { value: true, settings: { install: brew } }
+        command::codex: { value: true, settings: { install: brew } }
+        command::gemini: { value: true, settings: { install: brew } }
+        command::aws: { value: true, settings: { install: brew } }
+        kamontat::git-config: { value: true }
+        kamontat::kube-config: { value: true }
+        package::brew:
+          settings:
+            packages:
+              - cosign        ## For verify downloaded cli via mise
+              - graphviz      ## For visualizing graphs
+              - nmap          ## For network exploration tools
+              - smartmontools ## For monitoring storage devices (smartctl)
+            casks:
+              - brave-origin@beta           ## For web browsing
+              - docker-desktop              ## For container management
+              - google-chrome               ## For web browsing (alternative)
+              - visual-studio-code@insiders ## For code editor
+
+    machine/full:
+      featureFlags:
+        ## everything in lite
+        command::zinit: { value: true }
+        command::nvim: { value: true, settings: { install: brew } }
+        command::mise: { value: true, settings: { tools: "<ALL>" } }
+        command::claude: { value: true, settings: { install: brew } }
+        command::codex: { value: true, settings: { install: brew } }
+        command::gemini: { value: true, settings: { install: brew } }
+        command::aws: { value: true, settings: { install: brew } }
+        kamontat::git-config: { value: true }
+        kamontat::kube-config: { value: true }
+        ## secrets
+        secret::age: { value: true }
+        secret::onepassword: { value: true, settings: { app: true } }
+        git::sign: { value: true, settings: { signer: op-ssh-sign } }
+        ssh::security: { value: true, settings: { agent: onepassword } }
+        ssh::github: { value: true }
+        ssh::gitlab: { value: true }
+        ssh::bitbucket: { value: true }
+        kamontat::ssh-homepi: { value: true }
+        ## work
+        stm::git-config: { value: true }
+        stm::ssh-config: { value: true }
+        stm::aws-config: { value: true }
+        stm::aws-vpn: { value: true }
+        stm::kube-config: { value: true }
+        stm::wd-path: { value: true }
+        ## apps
+        package::brew:
+          settings:
+            taps:
+              - stablyai/orca ## Experiment
+            packages:
+              - cosign        ## For verify downloaded cli via mise
+              - graphviz      ## For visualizing graphs
+              - nmap          ## For network exploration tools
+              - smartmontools ## For monitoring storage devices (smartctl)
+              - ykman         ## For Yubico Authenticator CLI
+            casks:
+              - 1password@beta              ## For password management
+              - 1password-cli@beta          ## For password management on Terminal
+              - alfred                      ## For productivity booster
+              - aws-vpn-client              ## For AWS VPN connection
+              - brave-origin@beta           ## For web browsing
+              - chatgpt                     ## For AI chat assistant
+              - claude                      ## For AI chat assistant
+              - docker-desktop              ## For container management
+              - google-chrome               ## For web browsing (alternative)
+              - gpg-suite                   ## For GPG tools on macOS
+              - herdr-app                   ## Experiment
+              - keybase                     ## For secure file sharing and communication
+              - logi-options+               ## For Logitech device management
+              - okta-verify                 ## For Okta authentication
+              - stablyai/orca/orca          ## Experiment
+              - paseo                       ## Experiment
+              - setapp                      ## For installing multiple apps
+              - slack                       ## For team communication
+              - steam                       ## For gaming platform
+              - t3-code                     ## Experiment
+              - visual-studio-code@insiders ## For code editor
+              - zed@preview                 ## Experiment
+        package::mas:
+          value: true
+          settings:
+            apps:
+              - { name: 1Password for Safari, id: 1569813296 }
+              - { name: Final Cut Pro, id: 424389933 }
+              - { name: Keynote, id: 361285480 }
+              - { name: Numbers, id: 361304891 }
+              - { name: Pages, id: 361309726 }
+              - { name: Yubico Authenticator, id: 1497506650 }
+        macos::dock:
+          value: true
+          settings:
+            autoremove: true
+            apps:
+              - name: "/System/Applications/Apps.app"
+              - name: "/Applications/1Password.app"
+              - name: "/System/Applications/Messages.app"
+              - name: "/Applications/Slack.app"
+              - name: "/Applications/Setapp/Spark Mail.app" ## Requires installing from Setapp
+              - name: "/Applications/Brave Origin Beta.app"
+              - name: "/Applications/Visual Studio Code - Insiders.app"
+              - name: "/Applications/Ghostty.app"
+            others:
+              - name: "$HOME/Downloads"
+                settings: { view: auto, display: stack, sort: dateadded, allhomes: true }
+
+  linux/ubuntu:
+    machine:
+      featureFlags:
+        package::apt:
+          value: true
+          settings:
+            autoupgrade: true
+            packages:
+              - zsh ## Prerequisite for everything
+              - git ## Prerequisite for everything
+              - gpg ## Prerequisite for decrypting files
+        package::brew:
+          value: true
+          settings:
+            binpath: /home/linuxbrew/.linuxbrew/bin
+            packages:
+              - ca-certificates ## For SSL certificates
+              - gh              ## For communicate with GitHub
+              - ripgrep         ## For fast grep alternative (rg)
+    machine/minimal:
+      featureFlags:
+        command::zinit: { value: true }
+        command::nvim: { value: true, settings: { install: brew } }
+    machine/lite:
+      featureFlags:
+        command::zinit: { value: true }
+        command::nvim: { value: true, settings: { install: brew } }
+        command::mise: { value: true, settings: { tools: "<ALL>" } }
+        kamontat::git-config: { value: true }
+        package::brew:
+          settings:
+            packages:
+              - cloc ## For count lines of code
+    machine/full:
+      featureFlags:
+        command::zinit: { value: true }
+        command::nvim: { value: true, settings: { install: brew } }
+        command::mise: { value: true, settings: { tools: "<ALL>" } }
+        kamontat::git-config: { value: true }
+        secret::age: { value: true }
+        git::sign: { value: true, settings: { signer: ssh } }
+        ssh::github: { value: true }
+        kamontat::ssh-homepi: { value: true }
+        package::brew:
+          settings:
+            packages:
+              - cloc ## For count lines of code
+
+    docker:
+      featureFlags:
+        package::apt:
+          value: true
+          settings:
+            autoupdate: true
+            packages: [zsh, git, gnupg, curl, ca-certificates]
+    docker/none: {}
+    docker/minimal:
+      featureFlags:
+        command::zinit: { value: true, settings: { plugins: eager } }
+        command::nvim: { value: true, settings: { install: brew } }
+        package::brew:
+          value: true
+          settings: { binpath: /home/linuxbrew/.linuxbrew/bin }
+    docker/lite:
+      featureFlags:
+        command::zinit: { value: true, settings: { plugins: eager } }
+        command::nvim: { value: true, settings: { install: brew, plugins: eager } }
+        command::mise: { value: true, settings: { autoupdate: false, tools: [node, bun, go, python, uv, chezmoi] } }
+        package::brew:
+          value: true
+          settings:
+            binpath: /home/linuxbrew/.linuxbrew/bin
+            packages: [gh, git, graphviz, nmap, ripgrep]
+    docker/full:
+      featureFlags:
+        command::zinit: { value: true, settings: { plugins: eager } }
+        command::nvim: { value: true, settings: { install: brew, plugins: eager } }
+        command::mise: { value: true, settings: { autoupdate: false, tools: [node, bun, go, python, uv, chezmoi] } }
+        secret::age: { value: true }
+        kamontat::git-config: { value: true }
+        git::sign: { value: true, settings: { signer: ssh } } ## no 1Password app in a container
+        ssh::github: { value: true }
+        package::brew:
+          value: true
+          settings:
+            binpath: /home/linuxbrew/.linuxbrew/bin
+            packages: [gh, git, graphviz, nmap, ripgrep]
+
+    actions:
+      featureFlags:
+        package::apt:
+          value: true
+          settings:
+            autoupdate: true
+            autoupgrade: false
+            packages:
+              - zsh
+              - git
+              - gnupg
+              - bubblewrap ## For HomeBrew (Bubblewrap is required to use the Linux sandbox)
+        package::brew:
+          value: true
+          settings:
+            binpath: /home/linuxbrew/.linuxbrew/bin
+            env: { HOMEBREW_MAKE_JOBS: "1", HOMEBREW_DOWNLOAD_CONCURRENCY: "1" }
+            packages: [gh, git]
+    actions/lite:
+      featureFlags:
+        command::zinit: { value: true, settings: { plugins: eager } }
+        command::nvim: { value: true, settings: { install: brew, plugins: eager } }
+        command::mise: { value: true, settings: { autoupdate: false, tools: "<ALL>" } }
+    actions/full:
+      featureFlags:
+        command::zinit: { value: true, settings: { plugins: eager } }
+        command::nvim: { value: true, settings: { install: brew, plugins: eager } }
+        command::mise: { value: true, settings: { autoupdate: false, tools: "<ALL>" } }
+        secret::age: { value: true }
+        secret::onepassword: { value: true } ## op CLI with service account, no app
+        kamontat::git-config: { value: true }
+        git::sign: { value: true, settings: { signer: ssh } }
+        ssh::github: { value: true }
+
+  linux/debian:
+    ## same shape as linux/ubuntu docker / docker/*; omitted here
+    docker: {}
+
+  linux/alpine:
+    docker:
+      featureFlags:
+        command::mise: { settings: { nodeUnofficialBuilds: true } } ## musl: platform requirement
+        package::apk:
+          value: true
+          settings:
+            autoupdate: true
+            autoupgrade: true
+            packages:
+              - github-cli ## For communicate with GitHub (brew is not supported on alpine)
+              - ripgrep    ## For fast grep alternative (rg)
+              - ripgrep-zsh-completion
+        ## package::brew stays off: Homebrew does not support alpine
+    docker/none: {}
+    docker/minimal:
+      featureFlags:
+        command::zinit: { value: true, settings: { plugins: eager } }
+        command::nvim: { value: true, settings: { install: apk } }
+    docker/lite:
+      featureFlags:
+        command::zinit: { value: true, settings: { plugins: eager } }
+        command::nvim: { value: true, settings: { install: apk, plugins: eager } }
+        command::mise: { value: true, settings: { autoupdate: false, tools: [node, bun, go, python, uv, chezmoi] } }
+    docker/full:
+      featureFlags:
+        command::zinit: { value: true, settings: { plugins: eager } }
+        command::nvim: { value: true, settings: { install: apk, plugins: eager } }
+        command::mise: { value: true, settings: { autoupdate: false, tools: [node, bun, go, python, uv, chezmoi] } }
+        secret::age: { value: true }
+        kamontat::git-config: { value: true }
+        git::sign: { value: true, settings: { signer: ssh } }
+        ssh::github: { value: true }
+
+## ---------------------------------------------------------------------------
+## _overrides: written by .chezmoi.yaml.tmpl into chezmoi.yaml (or --override-data-file)
+## ---------------------------------------------------------------------------
+_overrides:
+  settings:
+    profile: { name: machine, variant: full }
+    platform: darwin
+  featureFlags:
+    ## example: this machine uses VS Code stable instead of insiders
+    command::wd: { settings: { vscode: stable } }
+
+## Chezmoi object (managed by chezmoi)
+chezmoi: {}

@@ -1,0 +1,19 @@
+_definitions:
+  featureFlags:
+    ## --- kamontat ----------------------------------------------------------
+    kamontat::git-config:
+      description: Personal git identity (name, email, includeIf path)
+      default:
+        value: false
+        settings:
+          email: true ## email is .age; skipped without secret::age
+    kamontat::kube-config:
+      description: Personal kube contexts
+      default: {value: false, settings: {}}
+    kamontat::ssh-homepi:
+      description: Home Raspberry Pi hosts
+      requires: ['secret::age']
+      default:
+        value: false
+        settings:
+          hosts: [pi00, pi01, pi02, pi03, pi10]
