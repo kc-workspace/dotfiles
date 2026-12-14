@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Calendar Versioning](https://calver.org) (`YYYY.M.MICRO`).
 
+## [2026.12.1](https://github.com/kc-workspace/dotfiles/compare/v2026.12.0...v2026.12.1) - 2026-12-14
+
+### Added
+
+- **chezmoi:** Exclude scripts from diff and status output by @kamontat ([ded921a](https://github.com/kc-workspace/dotfiles/commit/ded921a2c6de214a928819731725b200d6a4802a))
+
+### New Contributors
+* @github-actions[bot] made their first contribution
 ## [2026.12.0](https://github.com/kc-workspace/dotfiles/compare/v1.0.0...v2026.12.0) - 2026-12-07
 
 ### Added
