@@ -6,13 +6,11 @@
 version: 2
 updates:
   - package-ecosystem: docker
-    directory: /docker
+    directory: /sandbox
     schedule:
       interval: weekly
   - package-ecosystem: github-actions
-    directories:
-      - /
-      - .github/actions/*
+    directory: /
     schedule:
       interval: weekly
     cooldown:

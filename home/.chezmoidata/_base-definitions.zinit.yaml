@@ -1,7 +1,0 @@
-_base:
-  definitions:
-    featureFlags:
-      ## Force install zinit plugins instead of lazy load when use
-      zinit::plugins:install:
-        whenEnable:
-          type: file

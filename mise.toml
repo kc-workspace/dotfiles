@@ -1,3 +1,13 @@
 [tools]
 chezmoi = "2.74.0"
 claude  = "2.1.337"
+
+[tasks."sandbox:start"]
+description = "Start (or reuse) a Linux sandbox and open zsh; --init / --apply runs chezmoi first"
+run = "sandbox/sandbox.sh start"
+## mise run sandbox:start [ubuntu|debian|alpine] [docker|machine|actions] [--init|--apply] [chezmoi init args...]
+
+[tasks."sandbox:stop"]
+description = "Stop and remove the sandbox (all sandboxes when no target is given)"
+run = "sandbox/sandbox.sh stop"
+## mise run sandbox:stop [ubuntu|debian|alpine] [docker|machine|actions]

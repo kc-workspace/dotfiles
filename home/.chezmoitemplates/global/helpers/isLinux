@@ -1,3 +1,0 @@
-{{- if hasPrefix "linux" ._global.platform -}}
-  true
-{{- end -}}
