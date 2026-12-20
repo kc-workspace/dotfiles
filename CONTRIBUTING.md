@@ -1,7 +1,5 @@
 # Contributing guides
 
-v1 (the previous dotfiles) is at git tag `v2026.12.1`.
-
 ## Sandbox
 
 This source applies only inside the docker sandbox; on any other machine the host guard makes

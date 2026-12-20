@@ -6,8 +6,6 @@ Personal dotfiles for [kamontat](https://github.com/kamontat), managed with
 **No files are managed yet**: only the config template and data exist, so `chezmoi init` writes
 chezmoi's own config (`~/.config/chezmoi/chezmoi.yaml`) and `chezmoi apply` writes nothing.
 
-v1 (the previous dotfiles) is at git tag [`v2026.12.1`](https://github.com/kc-workspace/dotfiles/tree/v2026.12.1).
-
 ```
 .chezmoiroot                        # home
 .chezmoiversion                     # pinned chezmoi version
