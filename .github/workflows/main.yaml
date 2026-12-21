@@ -1,0 +1,98 @@
+name: Main
+
+## lite: a pull request, profile actions/lite (docs/REDESIGN.md, scenario 6).
+## full: a push to main or feat/v2-redesign, profile actions/full (scenario 7).
+## Both jobs report on every run; the one that does not match the event is skipped, and a
+## skipped job counts as passed for the required status checks `lite` and `full`.
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+      - feat/v2-redesign
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  ## a new commit replaces the run of a pull request; every pushed commit keeps its own run
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  lite:
+    if: ${{ github.event_name == 'pull_request' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - &checkout
+        name: Set up repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - &setup-zsh
+        name: Set up zsh
+        ## not in the runner image; the tests and the verification start the rendered ~/.zshrc
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends zsh
+          zsh --version
+      - &setup-chezmoi
+        name: Set up chezmoi
+        run: |
+          curl -fsSLo "$RUNNER_TEMP/chezmoi-install.sh" https://get.chezmoi.io
+          sh "$RUNNER_TEMP/chezmoi-install.sh" -b "$RUNNER_TEMP/bin" -t "v$(cat .chezmoiversion)"
+          echo "$RUNNER_TEMP/bin" >>"$GITHUB_PATH"
+          "$RUNNER_TEMP/bin/chezmoi" --version
+      - &test-chezmoi
+        name: Test chezmoi behavior
+        run: bash tests/chezmoi/run-all.sh
+      - &test-source-guarded
+        name: Test source (no marker, the host guard holds)
+        run: |
+          if [ -e /etc/kdf-sandbox ]; then
+            echo "/etc/kdf-sandbox must not exist before the next step creates it" >&2
+            exit 1
+          fi
+          bash tests/source/run-all.sh
+      - &create-marker
+        name: Create the host guard marker
+        ## Only here: this runner is thrown away after the job. Nothing a real machine runs creates it.
+        run: sudo touch /etc/kdf-sandbox
+      - &test-source-applied
+        name: Test source (marker, the apply path runs)
+        run: bash tests/source/run-all.sh
+      - name: Apply chezmoi config
+        run: |
+          chezmoi init --apply \
+            --force --purge-binary \
+            --promptDefaults \
+            --source "$GITHUB_WORKSPACE"
+      - name: Verify dotfiles
+        run: bash tests/apply/verify.sh linux/ubuntu actions lite
+
+  full:
+    if: ${{ github.event_name == 'push' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - *checkout
+      - *setup-zsh
+      - *setup-chezmoi
+      - *test-chezmoi
+      - *test-source-guarded
+      - *create-marker
+      - *test-source-applied
+      - name: Apply chezmoi config
+        run: |
+          chezmoi init --apply \
+            --force --purge-binary \
+            --promptDefaults \
+            --promptString "variant=full" \
+            --source "$GITHUB_WORKSPACE"
+      - name: Verify dotfiles
+        run: bash tests/apply/verify.sh linux/ubuntu actions full

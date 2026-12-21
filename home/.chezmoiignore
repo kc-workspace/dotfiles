@@ -1,5 +1,5 @@
 {{- /*
-  Host guard: without the sandbox marker (sandbox/Dockerfile) ignore every target, so apply / update /
+  Host guard: without the sandbox marker (sandbox/Dockerfile, CI job) ignore every target, so apply / update /
   diff do nothing on a machine that already has a chezmoi.yaml. `**` covers files, directories,
   remove_ entries, scripts (run_*, .chezmoiscripts/) and .chezmoiexternal / .chezmoiremove entries
   (tests/source/01-host-guard.sh). Templates of .chezmoiexternal.* and .chezmoiremove are still

@@ -1,6 +1,6 @@
 ## $HOME/.config/chezmoi/chezmoi.yaml (see docs/REDESIGN.md)
 
-{{- /* host guard: only the sandbox image has this marker (sandbox/Dockerfile); see also .chezmoiignore */ -}}
+{{- /* host guard: only the sandbox image (sandbox/Dockerfile) and the runner of a CI job (.github/workflows/main.yaml) have this marker; see also .chezmoiignore */ -}}
 {{- if not (stat "/etc/kdf-sandbox") }}
   {{- fail "v2 is sandbox-only for now; run `mise run sandbox:start ...` (see sandbox/README.md)" }}
 {{- end }}
