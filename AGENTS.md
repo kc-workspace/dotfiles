@@ -34,7 +34,8 @@ the change touches data, templates or anything `chezmoi apply` writes; the host 
 
 CI (`.github/workflows/main.yaml`) runs both suites, a real `chezmoi init --apply` on the runner and
 `tests/apply/verify.sh`. Keep its job names `lite` and `full`: they are the required status checks.
-When a flag starts to manage a new target, add a check for it to `tests/apply/verify.sh`.
+When a flag starts to manage a new target, add a check for it to `tests/apply/verify.sh` and its
+cases to `tests/source/06-apply-verify.sh`.
 
 ## Feature flags
 

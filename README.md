@@ -214,6 +214,7 @@ bash tests/source/run-all.sh    # the real home/: host guard, helpers, shell/zsh
 | `03-settings.sh` | settings helpers: platform, profile name, variant, generic getter |
 | `04-shell-zsh.sh` | `~/.zshrc` per setting, `zsh -n`, `zsh -ic exit`; the apply path only in the sandbox |
 | `05-data-resolves.sh` | every flag entry of every layer is valid (`validateAll`, with negative cases); every defined flag resolves for every `_dynamic` layer combination |
+| `06-apply-verify.sh` | `tests/apply/verify.sh`: its arguments, the refusal without the marker; in the sandbox, a real apply passes and each broken config or `~/.zshrc` fails on the right check |
 
 On the host the marker is missing, so the apply path is skipped. In the sandbox the same scripts
 are at `~/.local/share/chezmoi/tests/`:
@@ -224,9 +225,12 @@ docker exec kdf-sandbox-alpine-docker bash .local/share/chezmoi/tests/source/run
 ```
 
 `tests/apply/verify.sh <platform> <profile name> <variant>` checks the real home after a real
-`chezmoi init --apply`: the answers saved in `chezmoi.yaml`, and that `~/.zshrc` is the managed
-file, passes `zsh -n` and starts an interactive zsh without output. It only reads, does not call
-chezmoi, and refuses to run without the marker:
+`chezmoi init --apply`: the answers saved in `chezmoi.yaml`, and that `~/.zshrc` has the header
+and the sections of the managed file, passes `zsh -n`, starts an interactive zsh without output
+and runs to its end. It does not call chezmoi (it works after `--purge-binary`), so it checks the
+shape of `~/.zshrc`, not that it equals a fresh render; `04-shell-zsh.sh` compares those on its
+apply path. It writes nothing itself, but the zsh it starts writes what any zsh start writes
+(`~/.zcompdump`). It refuses to run without the marker:
 
 ```shell
 docker exec kdf-sandbox-alpine-docker bash .local/share/chezmoi/tests/apply/verify.sh linux/alpine docker lite
@@ -245,7 +249,10 @@ is skipped, which counts as passed.
 
 Each job runs the same steps on a fresh runner, in this order:
 
-1. Install zsh (not in the runner image) and chezmoi at the version in `.chezmoiversion`.
+1. Install zsh (not in the runner image) and chezmoi at the version in `.chezmoiversion`. The
+   runner image has a world-writable `/usr/share/zsh`, and the `compinit` in Ubuntu's
+   `/etc/zsh/zshrc` (it runs before `~/.zshrc`, on Ubuntu only) aborts on that; the step sets the
+   normal modes (`chmod -R go-w`) and checks them with `compaudit`.
 2. Both suites **without** the marker: the host guard holds on the runner as on any machine.
 3. `sudo touch /etc/kdf-sandbox`: from here the runner counts as a sandbox.
 4. `tests/source/run-all.sh` again: now the apply path runs (isolated destination).

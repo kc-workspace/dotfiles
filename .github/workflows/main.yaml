@@ -11,10 +11,12 @@ on:
       - main
       - feat/v2-redesign
 
+## One group per pull request: a new commit cancels the run of the previous one.
+## One group per pushed commit, so every push gets its run: in a shared group only one run can
+## wait, and a newer push would cancel the waiting one.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  ## a new commit replaces the run of a pull request; every pushed commit keeps its own run
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -36,11 +38,18 @@ jobs:
           persist-credentials: false
       - &setup-zsh
         name: Set up zsh
-        ## not in the runner image; the tests and the verification start the rendered ~/.zshrc
+        ## Not in the runner image; the tests and the verification start the rendered ~/.zshrc.
+        ## Runner quirk: the image build runs `chmod -R 777 /usr/share`, and /usr/share/zsh is
+        ## already there (completions of curl and others). Ubuntu's /etc/zsh/zshrc runs a plain
+        ## `compinit` before ~/.zshrc, which aborts on world-writable completion directories
+        ## ("compinit: initialization aborted"). Give them the modes of a normal install;
+        ## compaudit (zsh's own check) then has to pass.
         run: |
           sudo apt-get update
           sudo apt-get install --yes --no-install-recommends zsh
           zsh --version
+          sudo chmod -R go-w /usr/share/zsh
+          zsh -fc 'autoload -Uz compaudit && compaudit'
       - &setup-chezmoi
         name: Set up chezmoi
         run: |
