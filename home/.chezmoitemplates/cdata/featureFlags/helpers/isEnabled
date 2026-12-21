@@ -1,0 +1,9 @@
+{{- /*
+  Is the feature flag enabled? Disabled when its value is false, 0 or ""; enabled otherwise
+  (so the strings "false" and "0" are enabled).
+  Returns JSON `true` / `false`: pipe to fromJson (the bare string "false" is truthy in a template).
+
+  {{ if includeTemplate "cdata/featureFlags/helpers/isEnabled" (dict "context" . "flag" "shell/zsh") | fromJson }}...{{ end }}
+*/ -}}
+
+{{- (includeTemplate "cdata/featureFlags/internal/resolve" . | fromJson).enabled | toJson -}}

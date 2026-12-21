@@ -1,3 +1,0 @@
-{{- if not (includeTemplate "global/helpers/isEmpty" $) -}}
-  true
-{{- end -}}

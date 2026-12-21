@@ -1,0 +1,8 @@
+{{- /*
+  Platform chosen at `chezmoi init`: darwin | linux/ubuntu | linux/debian | linux/alpine.
+  Returns the plain string (no fromJson).
+
+  {{ if eq (includeTemplate "cdata/settings/helpers/platform" (dict "context" .)) "darwin" }}...{{ end }}
+*/ -}}
+
+{{- (includeTemplate "cdata/settings/internal/selectors" . | fromJson).platform -}}

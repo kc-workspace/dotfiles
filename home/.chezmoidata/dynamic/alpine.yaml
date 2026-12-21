@@ -1,0 +1,7 @@
+_dynamic:
+  linux/alpine:
+    docker: {}
+    docker/none: {}
+    docker/minimal: {}
+    docker/lite: {}
+    docker/full: {}

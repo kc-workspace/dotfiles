@@ -1,0 +1,134 @@
+#!/usr/bin/env bash
+# shellcheck disable=SC2016 # template and zsh text in single quotes is meant literally
+## shell/zsh: ~/.zshrc (home/dot_zshrc.tmpl) rendered from the flag's settings, and managed only
+## while the flag is enabled.
+## Rendering runs everywhere (execute-template on a temp copy of home/). The apply path needs the
+## sandbox marker, so it runs only in the sandbox; on the host every target is ignored (01).
+# shellcheck source=SCRIPTDIR/lib.sh
+source "$(dirname "$0")/lib.sh"
+title "04 shell/zsh"
+
+use_source
+use_config "linux/alpine" "docker" "lite"
+
+off="$(flag_override shell/zsh '{"value":false}')"
+
+## zshrc [chezmoi args...] - render the real dot_zshrc.tmpl
+zshrc() {
+  cz execute-template "$@" <"$EXP_SRC/dot_zshrc.tmpl"
+}
+## setting <json> - --override-data value that sets shell/zsh settings
+setting() {
+  flag_override shell/zsh "{\"settings\":$1}"
+}
+## zshrc_fails <name> <expected message part> <settings json>
+zshrc_fails() {
+  local status=0 output
+  output="$(zshrc --override-data "$(setting "$3")" 2>&1)" || status=$?
+  if [ "$status" -ne 0 ] && [[ "$output" == *"$2"* ]]; then
+    check "$1" "fails: $2" "fails: $2"
+  else
+    check "$1" "fails: $2" "status $status: $output"
+  fi
+}
+## zsh_run <home> <command> - interactive zsh with <home>/.zshrc; stdout + stderr, then the status
+zsh_run() {
+  local status=0
+  env -i HOME="$1" ZDOTDIR="$1" PATH="$PATH" TERM=dumb zsh -ic "$2" </dev/null 2>&1 || status=$?
+  printf 'status=%s' "$status"
+}
+
+log ""
+log "-- flag and settings (defaults)"
+check "enabled in _base" "true" \
+  "$(render '{{ includeTemplate "cdata/featureFlags/helpers/isEnabled" (dict "context" . "flag" "shell/zsh") }}')"
+check "disabled by _overrides" "false" \
+  "$(render '{{ includeTemplate "cdata/featureFlags/helpers/isEnabled" (dict "context" . "flag" "shell/zsh") }}' --override-data "$off")"
+rendered="$(zshrc)"
+check_contains "integer setting: history.size" "$rendered" 'export HISTSIZE=1000'
+check_contains "integer setting: history.size (SAVEHIST)" "$rendered" 'export SAVEHIST=1000'
+check_contains "boolean setting: history.shared" "$rendered" 'setopt HIST_IGNORE_ALL_DUPS SHARE_HISTORY'
+check "string setting: keymap auto sets no keymap" "0" "$(grep -cE '^bindkey -[ev]$' <<<"$rendered")"
+check_contains "string setting: title.mode path sets the title" "$rendered" 'precmd_functions+=(__ztitle)'
+check_contains "list setting: title.pathPrefixes" "$rendered" '  "[TMP]:/tmp"'
+check "list setting: paths is empty, nothing added" "0" "$(grep -c 'settings.paths' <<<"$rendered")"
+check "no template text left" "0" "$(grep -c -e '{{' -e '<no value>' <<<"$rendered")"
+
+log ""
+log "-- settings from a later layer"
+rendered="$(zshrc --override-data "$(setting '{"history":{"size":50000,"shared":false},"keymap":"vi","paths":["$HOME/bin","/opt/tools/bin"]}')")"
+check_contains "integer" "$rendered" 'export HISTSIZE=50000'
+check_contains "boolean" "$rendered" 'unsetopt SHARE_HISTORY'
+check_contains "string" "$rendered" 'bindkey -v'
+check "list: every entry, the first one prepended last" \
+  '__zrc_path_prepend "/opt/tools/bin" __zrc_path_prepend "$HOME/bin" ' \
+  "$(grep -A2 'settings.paths' <<<"$rendered" | grep '^__zrc_path_prepend' | tr '\n' ' ')"
+use_config "darwin" "machine" "full"
+check_contains "_dynamic.darwin.machine sets title.pathPrefixes" "$(zshrc)" '  "[PS]:$HOME/Personal"'
+use_config "linux/alpine" "docker" "lite"
+check "other platforms keep the default title.pathPrefixes" "0" "$(zshrc | grep -c 'Personal')"
+
+log ""
+log "-- settings the template rejects"
+zshrc_fails "keymap: unknown name" 'setting "keymap" must be one of: auto, emacs, vi; got "nano"' '{"keymap":"nano"}'
+zshrc_fails "keymap: not a string" 'setting "keymap" must be string here, got boolean' '{"keymap":true}'
+zshrc_fails "history.size: not an integer" 'setting "history.size" must be integer here, got string: "big"' '{"history":{"size":"big"}}'
+zshrc_fails "history.size: below 1" 'setting "history.size" must be an integer >= 1, got 0' '{"history":{"size":0}}'
+rendered="$(zshrc --override-data "$(setting '{"title":{"mode":"none"}}')")"
+check "title.mode: none renders no title section" "0" "$(grep -c -e 'Zsh title' -e '__ztitle' <<<"$rendered")"
+check_contains "title.mode: none keeps the next section" "$rendered" '### Cleanup'
+rendered="$(zshrc --override-data "$(setting '{"title":{"pathPrefixes":[]}}')")"
+check_contains "title.pathPrefixes: [] still sets the title" "$rendered" 'precmd_functions+=(__ztitle)'
+check "title.pathPrefixes: [] has no prefixes" "0" "$(grep -c '^  "' <<<"$rendered")"
+zshrc_fails "title.mode: unknown name" 'setting "title.mode" must be one of: none, path; got "off"' '{"title":{"mode":"off"}}'
+zshrc_fails "title.mode: not a string" 'setting "title.mode" must be string here, got boolean: false' '{"title":{"mode":false}}'
+zshrc_fails "title.pathPrefixes: not a list" 'setting "title.pathPrefixes" must be list here, got boolean' '{"title":{"pathPrefixes":true}}'
+zshrc_fails "title: not a map" 'setting "title" must be a map (it is a map in the definition; keys: mode, pathPrefixes), got boolean: false' '{"title":false}'
+zshrc_fails "old flat key" 'setting "historySize" is not defined' '{"historySize":10}'
+zshrc_fails "history.shared: not a boolean" 'setting "history.shared" must be boolean here, got string: "yes"' '{"history":{"shared":"yes"}}'
+zshrc_fails "paths: not a list" 'setting "paths" must be list here, got string' '{"paths":"/opt/bin"}'
+
+log ""
+log "-- the rendered file in zsh"
+if command -v zsh >/dev/null; then
+  zhome="$EXP_DIR/zhome"
+  mkdir -p "$zhome"
+  zshrc --override-data "$(setting '{"history":{"size":2000},"keymap":"vi","paths":["/opt/kdf-first","/opt/kdf-second"]}')" >"$zhome/.zshrc"
+  check "zsh -n" "status=0" "$(zsh -n "$zhome/.zshrc" 2>&1 && echo status=0)"
+  check "zsh -ic exit: no output, status 0" "status=0" "$(zsh_run "$zhome" exit)"
+  check "settings reach the shell" "2000 /opt/kdf-first /opt/kdf-second bindkey -A viins main status=0" \
+    "$(zsh_run "$zhome" 'print -rn -- "$HISTSIZE ${path[1]} ${path[2]} $(bindkey -lL main) "')"
+  check "helpers are removed, compinit ran" "0 1 status=0" \
+    "$(zsh_run "$zhome" 'print -rn -- "$+functions[__zrc_path_prepend] $+functions[compdef] "')"
+else
+  log "   zsh is not installed: skipped"
+fi
+
+log ""
+if [ ! -e "$MARKER" ]; then
+  log "-- apply path: skipped, $MARKER is missing (run this in the sandbox)"
+  finish
+fi
+
+log "-- apply path ($MARKER exists)"
+ignore() {
+  cz execute-template "$@" <"$EXP_SRC/.chezmoiignore" | grep -v '^[[:space:]]*$' | tr '\n' ' '
+}
+run init --promptDefaults >/dev/null
+check "flag off: .chezmoiignore ignores .zshrc" ".zshrc " "$(ignore --override-data "$off")"
+check "flag off: not managed" "" "$(run managed --override-data "$off" | grep -x '.zshrc')"
+run apply --force --override-data "$off" >/dev/null
+check "flag off: apply does not write it" "no" "$([ -e "$EXP_DIR/dst/.zshrc" ] && echo yes || echo no)"
+
+check "flag on: .chezmoiignore has no pattern" "" "$(ignore)"
+check "flag on: managed" ".zshrc" "$(run managed | grep -x '.zshrc')"
+run apply --force >/dev/null
+check "flag on: apply writes it" "yes" "$([ -s "$EXP_DIR/dst/.zshrc" ] && echo yes || echo no)"
+check "applied file is the rendered template" "same" \
+  "$(zshrc | cmp -s - "$EXP_DIR/dst/.zshrc" && echo same || echo different)"
+check "applied file: zsh -n" "status=0" "$(zsh -n "$EXP_DIR/dst/.zshrc" 2>&1 && echo status=0)"
+check "applied file: zsh -ic exit, no output, status 0" "status=0" "$(zsh_run "$EXP_DIR/dst" exit)"
+check "flag off later: the file is ignored, not removed" "yes" \
+  "$(run apply --force --override-data "$off" >/dev/null && [ -e "$EXP_DIR/dst/.zshrc" ] && echo yes || echo no)"
+
+finish

@@ -1,0 +1,22 @@
+{{- $keymap := includeTemplate "cdata/featureFlags/helpers/setting" (dict "context" . "flag" "shell/zsh" "key" "keymap" "type" "string") | fromJson -}}
+{{- $keymaps := dict "auto" "" "emacs" "-e" "vi" "-v" -}}
+{{- if not (hasKey $keymaps $keymap) -}}
+  {{- fail (printf "feature flag \"shell/zsh\": setting \"keymap\" must be one of: %s; got %q" (keys $keymaps | sortAlpha | join ", ") $keymap) -}}
+{{- end -}}
+{{- $keys := dict -}}
+{{- $_ := set $keys "^[[C" "vi-forward-char" -}}{{/* arrow-right */}}
+{{- $_ := set $keys "^[[D" "vi-backward-char" -}}{{/* arrow-left */}}
+{{- $_ := set $keys "^[[1;9C" "vi-forward-blank-word" -}}{{/* cmd+right */}}
+{{- $_ := set $keys "^[[1;2C" "vi-forward-word" -}}{{/* shift+right */}}
+{{- $_ := set $keys "^[[1;9D" "vi-backward-blank-word" -}}{{/* cmd+left */}}
+{{- $_ := set $keys "^[[1;2D" "vi-backward-word" -}}{{/* shift+left */}}
+{{- includeTemplate "zshrc/helpers/h2" "Zsh binding" }}
+{{- if ne $keymap "auto" }}
+
+## keymap: {{ $keymap }} (shell/zsh settings.keymap)
+bindkey {{ get $keymaps $keymap }}
+{{ end }}
+{{- range $key, $action := $keys }}
+bindkey {{ $key | squote }} {{ $action }}
+{{- end }}
+

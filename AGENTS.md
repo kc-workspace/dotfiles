@@ -1,0 +1,79 @@
+# Agent guide
+
+Personal dotfiles managed with [chezmoi](https://www.chezmoi.io). Read [README.md](README.md) for
+the layout, the data model and the helpers; [docs/REDESIGN.md](docs/REDESIGN.md) for the design.
+
+## Safety
+
+- This source is sandbox-only. Never run `chezmoi` against the real home, `~/.config/chezmoi` or
+  `~/.local/share/chezmoi` of the machine you work on.
+- Run chezmoi only through the isolated test runner (`tests/chezmoi/lib.sh`, `tests/source/lib.sh`:
+  the `cz` function) or inside the docker sandbox (`mise run sandbox:start ...`).
+- Keep the host guard intact: without `/etc/kdf-sandbox`, `home/.chezmoi.yaml.tmpl` must fail and
+  `home/.chezmoiignore` must render `**` and nothing else. New ignore patterns and helper calls go
+  in the marker-present branch.
+- Write probes as bash script files. Do not define short chezmoi-like function names in an
+  interactive shell: they can collide with the owner's aliases.
+
+## Commands
+
+```shell
+bash tests/chezmoi/run-all.sh           # chezmoi behavior the design relies on
+bash tests/source/run-all.sh            # the real home/: host guard, helpers, flags, data
+mise run sandbox:start alpine --apply   # init + apply in a container (also ubuntu, debian)
+docker exec kdf-sandbox-alpine-docker bash .local/share/chezmoi/tests/source/run-all.sh
+mise run sandbox:stop
+```
+
+Run both suites on the host after every change. Run the source suite in a sandbox container when
+the change touches data, templates or anything `chezmoi apply` writes; the host skips the apply path.
+
+## Feature flags
+
+- Define a flag only when something reads it. No definitions or layer entries for flags that are
+  not built yet.
+- A flag is `{value, settings}`. `value` is a boolean, integer or string. A setting is one of those,
+  a list of them (scalars only, no maps in a list), or a map of settings nested at most 2 levels
+  below `settings`. Group related settings in a map (`history.size`, `title.mode`); read them with
+  a dotted key.
+- Name a list setting in the plural (`paths`, `pathPrefixes`), a single value in the singular
+  (`keymap`, `size`). A choice is a string setting with named values (`title.mode: none | path`),
+  not a boolean, when more values may follow.
+- Disabled when `value` is `false`, `0` or `""`; enabled otherwise.
+- Later layer wins: `default` < `_base` < `_dynamic.<platform>.<name>` <
+  `_dynamic.<platform>.<name>/<variant>` < `_overrides`. Maps merge per key; scalars and lists are
+  replaced.
+- A flag name is `<namespace>/<name>` (lowercase letters, digits, `-`). It is also a directory
+  name, so it must work on Windows: never `:` or other characters outside that set.
+- Content of a flag (file parts, snippets) lives in `home/.featureFlags/<namespace>/<name>/` and
+  is read with `cdata/featureFlags/helpers/content`. `home/.chezmoitemplates/` holds logic only.
+  The flag directory is flat: `<file>.<ext>` only, grouped by a name prefix (`general-alias.tmpl`,
+  `cleanup-compinit.tmpl`), never sub-directories.
+- Steps to add one are in [README.md](README.md#add-a-flag).
+
+## Data files (`home/.chezmoidata`)
+
+- Block YAML for maps. Never a flow (JSON) map such as `{value: true}`; `{}` only for an empty map.
+- A flow list (`[a, b]`) is fine when it is short: scalars only, one line, at most 100 columns.
+  Longer lists, and lists where an item needs a comment, use block form.
+- Every profile / variant key of a platform stays in `dynamic/<platform>.yaml`, even when empty:
+  `chezmoi init` fails for a combination without a layer.
+
+## Templates
+
+- Managed templates and `.chezmoiignore` read flags and settings only through
+  `home/.chezmoitemplates/cdata/*/helpers/`. Only `cdata/*/internal/` (and `validateAll`) read
+  `_definitions`, `_base`, `_dynamic` and `_overrides`.
+- No hard-coded platform, profile or variant checks: use the `cdata/settings/helpers/`.
+- A helper starts with a doc comment (what it returns, one usage example), then one blank line,
+  then the code.
+- Helpers that return JSON are piped to `fromJson`; integers come back as `int64`.
+
+## Conventions
+
+- Versions are calver. `.chezmoiversion` and `mise.toml` pin chezmoi; keep them equal.
+- Comments in YAML, shell and zsh files start with `##`; `#` is for tool directives (shellcheck).
+- Every behavior change comes with a test under `tests/source/` (real source) or `tests/chezmoi/`
+  (chezmoi behavior the design relies on).
+- Update README.md when the layout, a helper or a flag changes.
+- Commit messages follow conventional commits. Commit and push only when the owner asks.

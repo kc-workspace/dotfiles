@@ -1,0 +1,51 @@
+{{- $flag := dict "context" . "flag" "shell/zsh" -}}
+{{- $mode := includeTemplate "cdata/featureFlags/helpers/setting" (merge (dict "key" "title.mode" "type" "string") $flag) | fromJson -}}
+{{- $prefixes := includeTemplate "cdata/featureFlags/helpers/setting" (merge (dict "key" "title.pathPrefixes" "type" "list") $flag) | fromJson -}}
+{{- $modes := list "none" "path" -}}
+{{- if not (has $mode $modes) -}}
+  {{- fail (printf "feature flag \"shell/zsh\": setting \"title.mode\" must be one of: %s; got %q" (join ", " $modes) $mode) -}}
+{{- end -}}
+{{- /* mode none: the terminal or a zsh framework sets the title, the section is not rendered */ -}}
+{{- if eq $mode "path" -}}
+{{- includeTemplate "zshrc/helpers/h2" "Zsh title" }}
+
+## "<label>:<directory>" (shell/zsh settings.title.pathPrefixes)
+__ztitle_mapping=(
+{{- range $prefixes }}
+  {{ . | toString | quote }}
+{{- end }}
+)
+
+function __ztitle_set() {
+  local title="$1"
+  echo -ne "\033]0;$title\007"
+}
+
+function __ztitle() {
+  local raw prefix prefix_path
+  for raw in "${__ztitle_mapping[@]}"; do
+    prefix="${raw%:*}"
+    prefix_path="${raw##*:}"
+    [[ -n "$prefix_path" ]] || continue
+    if [[ $PWD =~ ^"$prefix_path"$ ]]; then
+      __ztitle_set "$prefix ~"
+      return 0
+    fi
+    if [[ $PWD =~ ^"$prefix_path/" ]]; then
+      __ztitle_set "$prefix ${PWD#$prefix_path/}"
+      return 0
+    fi
+  done
+
+  if [[ $PWD == $HOME ]]; then
+    __ztitle_set "~"
+  elif [[ $PWD =~ ^$HOME ]]; then
+    __ztitle_set "~/${PWD#$HOME/}"
+  else
+    __ztitle_set "$PWD"
+  fi
+}
+
+precmd_functions+=(__ztitle)
+
+{{ end -}}

@@ -1,0 +1,15 @@
+_dynamic:
+  darwin:
+    machine:
+      featureFlags:
+        shell/zsh:
+          settings:
+            title:
+              pathPrefixes: ## personal and work directories exist on the mac only
+                - "[PS]:$HOME/Personal"
+                - "[ST]:$HOME/Works/Smartertravel"
+                - "[TMP]:/tmp"
+                - "[TMP]:${TMPDIR%/}"
+    machine/minimal: {}
+    machine/lite: {}
+    machine/full: {}

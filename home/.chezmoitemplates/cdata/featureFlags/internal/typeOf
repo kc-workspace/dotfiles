@@ -1,0 +1,20 @@
+{{- /*
+  internal: type name of a data value:
+  boolean | integer | string | list | map | null | non-integer number.
+  A number without a fraction is an integer whatever Go type it arrived as (YAML gives uint64 /
+  int64 / float64, JSON gives float64), so 2 and 2.0 are both the integer 2.
+
+  {{ $type := includeTemplate "cdata/featureFlags/internal/typeOf" $value }}
+*/ -}}
+
+{{- $kind := kindOf . -}}
+{{- if eq $kind "invalid" -}}null
+{{- else if eq $kind "bool" -}}boolean
+{{- else if eq $kind "string" -}}string
+{{- else if has $kind (list "int" "int8" "int16" "int32" "int64" "uint" "uint8" "uint16" "uint32" "uint64") -}}integer
+{{- else if has $kind (list "float32" "float64") -}}
+  {{- if eq (floor .) (float64 .) -}}integer{{- else -}}non-integer number{{- end -}}
+{{- else if eq $kind "slice" -}}list
+{{- else if eq $kind "map" -}}map
+{{- else -}}{{ $kind }}
+{{- end -}}

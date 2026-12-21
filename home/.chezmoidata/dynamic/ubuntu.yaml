@@ -1,0 +1,16 @@
+_dynamic:
+  linux/ubuntu:
+    machine: {}
+    machine/minimal: {}
+    machine/lite: {}
+    machine/full: {}
+
+    docker: {}
+    docker/none: {}
+    docker/minimal: {}
+    docker/lite: {}
+    docker/full: {}
+
+    actions: {}
+    actions/lite: {}
+    actions/full: {}

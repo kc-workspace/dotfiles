@@ -1,18 +1,26 @@
 # Contributing guides
 
-## Docker build
+## Sandbox
 
-To build docker image locally:
+This source applies only inside the docker sandbox; on any other machine the host guard makes
+chezmoi do nothing (see [README](README.md#host-guard)).
 
-```bash
-## Without GITHUB_TOKEN environment, mise might failed due to rate-limit exceed
-docker buildx build --file docker/Dockerfile --tag kamontat/dotfiles:local .
-## Assume you have $GITHUB_TOKEN environment set
-docker buildx build --file docker/Dockerfile --secret id=GITHUB_TOKEN --tag kamontat/dotfiles:local .
-## Other base images (debian uses docker/Dockerfile, alpine has its own Dockerfile)
-docker buildx build --file docker/Dockerfile --build-arg IMAGE=debian:latest --tag kamontat/dotfiles:local-debian .
-docker buildx build --file docker/Dockerfile.alpine --build-arg IMAGE=alpine:latest --tag kamontat/dotfiles:local-alpine .
+```shell
+mise run sandbox:start alpine --apply   # init + apply, then a shell in the container
+mise run sandbox:stop                   # throw it away
 ```
+
+More in [`sandbox/README.md`](sandbox/README.md).
+
+## Tests
+
+```shell
+bash tests/chezmoi/run-all.sh          # chezmoi behavior the design relies on
+bash tests/source/run-all.sh           # the real home/: host guard, helpers, shell/zsh, data
+```
+
+Both use an isolated temp source, destination, config and state. See
+[`tests/chezmoi/README.md`](tests/chezmoi/README.md) to add a scenario.
 
 ## Chezmoi templates
 
@@ -27,30 +35,3 @@ Supports function in templates:
 > https://www.chezmoi.io/reference/special-files/chezmoidata-format/
 
 YAML files are support YAML anchors for reusing configuration
-
-## Dependencies
-
-> Syntax: **dependencies**/`platform`/`os-family`
-
-- platforms: actions, docker, machine
-- os-families: darwin, linux/ubuntu, linux/debian, linux/alpine (docker only)
-
-Not all os-families are support on all platforms.
-
-## Benchmarking
-
-### Zsh
-
-```shell
-mise exec hyperfine -- hyperfine --warmup 3 "zsh -ic exit"
-```
-
-Our current configuration result:
-
-> hyperfine --warmup 3 "zsh -ic exit" --export-markdown /tmp/hyperfine.md --time-unit millisecond --shell none --min-runs 20
-| Command        |   Mean [ms] | Min [ms] | Max [ms] | Relative |
-| :------------- | ----------: | -------: | -------: | -------: |
-| `zsh -ic exit` | 441.8 ± 9.6 |    433.4 |    478.5 |     1.00 |
-
-<!-- LINKS SECTION -->
-

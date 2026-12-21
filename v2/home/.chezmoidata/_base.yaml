@@ -1,3 +1,0 @@
-_base:
-  featureFlags:
-    ssh::security: {value: true}

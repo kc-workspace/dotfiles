@@ -1,0 +1,56 @@
+{{- /*
+  internal: check one `settings` map (or a map nested in it) of a layer against the definition.
+  Fails the render with the flag, the layer and the dotted setting name; renders nothing.
+    settings  the map to check
+    shape     the same map in the definition (default.settings): it names the allowed keys, and
+              says which keys are maps
+    prefix    dotted name of the map ("" for settings itself, "history." for settings.history)
+    depth     0 for settings itself; maps nest at most 2 levels below it
+  A setting is a boolean, an integer, a string, a list of them, or a map of settings. A key that
+  is a map in the definition must be a map in every layer, and the other way round.
+
+  {{ includeTemplate "cdata/featureFlags/internal/validateSettings" (dict "flag" "shell/zsh" "where" $where "settings" $settings "shape" $shape "prefix" "" "depth" 0) }}
+*/ -}}
+
+{{- $flag := .flag -}}
+{{- $where := .where -}}
+{{- $shape := .shape -}}
+{{- $prefix := .prefix -}}
+{{- $depth := .depth -}}
+{{- $scalars := list "boolean" "integer" "string" -}}
+{{- $form := "a boolean, an integer, a string or a list of them" -}}
+{{- $defined := list -}}
+{{- range keys $shape | sortAlpha -}}
+  {{- $defined = append $defined (printf "%s%s" $prefix .) -}}
+{{- end -}}
+{{- range $key, $value := .settings -}}
+  {{- $name := printf "%s%s" $prefix $key -}}
+  {{- if contains "." $key -}}
+    {{- fail (printf "%s: setting %q: a key cannot contain a dot (a dot separates nested keys)" $where $name) -}}
+  {{- end -}}
+  {{- if not (hasKey $shape $key) -}}
+    {{- fail (printf "%s: setting %q is not defined in _definitions.featureFlags.%s.default.settings (defined: %s)" $where $name $flag (join ", " $defined | default "none")) -}}
+  {{- end -}}
+  {{- $expected := get $shape $key -}}
+  {{- $type := includeTemplate "cdata/featureFlags/internal/typeOf" $value -}}
+  {{- if eq $type "map" -}}
+    {{- if ge (int $depth) 2 -}}
+      {{- fail (printf "%s: setting %q is a map nested too deep: maps nest at most 2 levels below settings" $where $name) -}}
+    {{- end -}}
+    {{- if not (kindIs "map" $expected) -}}
+      {{- fail (printf "%s: setting %q must be %s (it is not a map in the definition), got map: %s" $where $name $form ($value | toJson)) -}}
+    {{- end -}}
+    {{- includeTemplate "cdata/featureFlags/internal/validateSettings" (dict "flag" $flag "where" $where "settings" $value "shape" $expected "prefix" (printf "%s." $name) "depth" (add1 (int $depth))) -}}
+  {{- else if kindIs "map" $expected -}}
+    {{- fail (printf "%s: setting %q must be a map (it is a map in the definition; keys: %s), got %s: %s" $where $name (keys $expected | sortAlpha | join ", " | default "none") $type ($value | toJson)) -}}
+  {{- else if eq $type "list" -}}
+    {{- range $index, $item := $value -}}
+      {{- $itemType := includeTemplate "cdata/featureFlags/internal/typeOf" $item -}}
+      {{- if not (has $itemType $scalars) -}}
+        {{- fail (printf "%s: setting %q must be %s, got a list with %s at index %d: %s" $where $name $form $itemType $index ($item | toJson)) -}}
+      {{- end -}}
+    {{- end -}}
+  {{- else if not (has $type $scalars) -}}
+    {{- fail (printf "%s: setting %q must be %s, got %s: %s" $where $name $form $type ($value | toJson)) -}}
+  {{- end -}}
+{{- end -}}
