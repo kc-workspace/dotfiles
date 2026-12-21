@@ -5,6 +5,8 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Calendar Versioning](https://calver.org) (`YYYY.M.MICRO`).
 
+## [2026.12.2](https://github.com/kc-workspace/dotfiles/compare/v2026.12.1...v2026.12.2) - 2026-12-21
+
 ## [2026.12.1](https://github.com/kc-workspace/dotfiles/compare/v2026.12.0...v2026.12.1) - 2026-12-14
 
 ### Added
