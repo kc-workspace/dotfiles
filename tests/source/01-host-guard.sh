@@ -67,15 +67,17 @@ else
 
   run init --promptDefaults >/dev/null
   check "init writes the config" "yes" "$([ -s "$EXP_CFG" ] && echo yes || echo no)"
-  check "managed lists nothing yet (empty source)" "" "$(run managed)"
+  ## the real targets (e.g. .zshrc) are checked by their own tests; here only the probes count
+  real="$(run managed)"
 
   add_probes
   check "managed lists the probes" \
-    ".chezmoiscripts/kdf-probe.sh .config .config/kdf-probe .config/kdf-probe/file .kdf-chezmoiremove .kdf-external .kdf-probe .kdf-remove kdf-probe.sh" \
-    "$(run managed | tr '\n' ' ')"
+    ".chezmoiscripts/kdf-probe.sh .config .config/kdf-probe .config/kdf-probe/file .kdf-chezmoiremove .kdf-external .kdf-probe .kdf-remove kdf-probe.sh " \
+    "$(run managed | grep -vxF -e "$real" | tr '\n' ' ')"
   run apply --force >/dev/null
   check "apply writes and removes the probes" \
-    "./.config ./.config/kdf-probe ./.config/kdf-probe/file ./.kdf-external ./.kdf-probe " "$(dst_files)"
+    "./.config ./.config/kdf-probe ./.config/kdf-probe/file ./.kdf-external ./.kdf-probe " \
+    "$(dst_files | tr ' ' '\n' | grep -vxF -e "./${real//$'\n'/$'\n'./}" | tr '\n' ' ' | sed 's/  *$/ /')"
   check "apply runs the scripts" "./ran-root ./ran-scripts " "$(ran)"
 fi
 

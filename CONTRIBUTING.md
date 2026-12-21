@@ -16,7 +16,7 @@ More in [`sandbox/README.md`](sandbox/README.md).
 
 ```shell
 bash tests/chezmoi/run-all.sh          # chezmoi behavior the design relies on
-bash tests/source/01-host-guard.sh     # host guard on the real home/
+bash tests/source/run-all.sh           # the real home/: host guard, helpers, shell/zsh, data
 ```
 
 Both use an isolated temp source, destination, config and state. See

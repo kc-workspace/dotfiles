@@ -1,0 +1,6 @@
+{{- includeTemplate "zshrc/helpers/h3" "Final compinit" }}
+
+## after every fpath change (general-path.tmpl); no plugin manager runs compinit for us.
+## -i skips insecure directories instead of asking
+autoload -Uz compinit
+compinit -i

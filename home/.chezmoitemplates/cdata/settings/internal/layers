@@ -1,0 +1,36 @@
+{{- /*
+  internal: the data layers in lookup order (later wins), each with the value found at `path`.
+  Only the `internal` templates of cdata (and featureFlags/helpers/validateAll) read the raw
+  data; managed templates go through the `helpers` templates. Fails when the platform or the
+  `<name>/<variant>` layer has no data; `<name>` alone is optional.
+
+  {{ $layers := includeTemplate "cdata/settings/internal/layers" (dict "context" . "path" (list "featureFlags" "shell/zsh")) | fromJson }}
+  -> [{"name": "_base", "found": true, "value": ...},
+      {"name": "_dynamic.<platform>.<name>", ...},
+      {"name": "_dynamic.<platform>.<name>/<variant>", ...},
+      {"name": "_overrides", ...}]
+*/ -}}
+
+{{- $context := .context -}}
+{{- $path := .path -}}
+{{- $s := includeTemplate "cdata/settings/internal/selectors" (dict "context" $context) | fromJson -}}
+{{- $platform := dig "_dynamic" $s.platform "" $context -}}
+{{- if not (kindIs "map" $platform) -}}
+  {{- fail (printf "no data for platform %s (expected _dynamic.%s in .chezmoidata/dynamic/)" $s.platform $s.platform) -}}
+{{- end -}}
+{{- $full := printf "%s/%s" $s.name $s.variant -}}
+{{- if not (hasKey $platform $full) -}}
+  {{- fail (printf "no data for profile %s on %s (expected _dynamic.%s.%s in .chezmoidata/dynamic/)" $full $s.platform $s.platform $full) -}}
+{{- end -}}
+{{- $roots := list
+  (dict "name" "_base" "root" (get $context "_base"))
+  (dict "name" (printf "_dynamic.%s.%s" $s.platform $s.name) "root" (get $platform $s.name))
+  (dict "name" (printf "_dynamic.%s.%s" $s.platform $full) "root" (get $platform $full))
+  (dict "name" "_overrides" "root" (get $context "_overrides"))
+-}}
+{{- $result := list -}}
+{{- range $roots -}}
+  {{- $hit := includeTemplate "cdata/settings/internal/lookup" (dict "root" .root "path" $path) | fromJson -}}
+  {{- $result = append $result (set $hit "name" .name) -}}
+{{- end -}}
+{{- $result | toJson -}}

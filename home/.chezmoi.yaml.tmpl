@@ -50,12 +50,16 @@
   {{- fail (printf "variant %q is not one of %s's variants: %s" $variant $name (join ", " $variants)) }}
 {{- end }}
 
-{{- /* every combination must exist as data (tests/chezmoi 10) */ -}}
-{{- $layers := dig $platform dict $dynamic }}
-{{- $full := printf "%s/%s" $name $variant }}
-{{- if not (hasKey $layers $full) }}
-  {{- fail (printf "no data for profile %s on %s (expected _dynamic.%s.%s in .chezmoidata/dynamic/)" $full $platform $platform $full) }}
-{{- end }}
+{{- /*
+  every combination must exist as data (tests/chezmoi 10). .chezmoitemplates is available during
+  init, .chezmoidata is not (tests/chezmoi 04): the layers helper gets the data read above and the
+  answers, and fails the same way a later render would. Flags are not resolved here.
+*/ -}}
+{{- $answers := dict "platform" $platform "profile" (dict "name" $name "variant" $variant) }}
+{{- $_ := includeTemplate "cdata/settings/internal/layers" (dict
+  "context" (dict "_dynamic" $dynamic "_overrides" (dict "settings" $answers))
+  "path" list
+) }}
 
 {{- printf "\n\n" -}}
 encryption: age

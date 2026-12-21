@@ -1,0 +1,18 @@
+{{- $flag := dict "context" . "flag" "shell/zsh" -}}
+{{- $share := includeTemplate "cdata/featureFlags/helpers/setting" (merge (dict "key" "history.shared" "type" "boolean") $flag) | fromJson -}}
+{{- $size := includeTemplate "cdata/featureFlags/helpers/setting" (merge (dict "key" "history.size" "type" "integer") $flag) | fromJson -}}
+{{- if lt $size 1 -}}
+  {{- fail (printf "feature flag \"shell/zsh\": setting \"history.size\" must be an integer >= 1, got %d" $size) -}}
+{{- end -}}
+{{- includeTemplate "zshrc/helpers/h2" "Zsh history" }}
+
+{{ if $share -}}
+setopt HIST_IGNORE_ALL_DUPS SHARE_HISTORY
+{{- else -}}
+setopt HIST_IGNORE_ALL_DUPS
+unsetopt SHARE_HISTORY
+{{- end }}
+export HISTSIZE={{ $size }}
+export SAVEHIST={{ $size }}
+export HISTFILE="$HOME/.zsh_history"
+

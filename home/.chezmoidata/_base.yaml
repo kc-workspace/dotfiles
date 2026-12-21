@@ -1,3 +1,4 @@
 _base:
   featureFlags:
-    ssh::security: {value: true}
+    shell/zsh:
+      value: true

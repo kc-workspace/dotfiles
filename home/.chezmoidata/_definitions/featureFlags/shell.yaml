@@ -1,0 +1,20 @@
+_definitions:
+  featureFlags:
+    ## --- shell --------------------------------------------------------------
+    shell/zsh:
+      description: Core zsh config (~/.zshrc); no plugin manager, plugins or tool integrations
+      default:
+        value: false
+        settings:
+          keymap: auto ## auto (zsh decides, from $EDITOR / $VISUAL) | emacs | vi
+          history:
+            shared: true ## share history between running shells
+            size: 1000 ## lines kept in memory and in ~/.zsh_history (integer >= 1)
+          paths: [] ## extra PATH entries, first one wins; expanded by zsh ("$HOME/bin")
+          title:
+            ## none: zsh does not set the terminal title (the terminal or a zsh framework does)
+            ## path: the current path
+            mode: path
+            ## for mode path: "<label>:<directory>" shows `<label> <path below directory>`;
+            ## expanded by zsh, an empty directory is skipped
+            pathPrefixes: ["[TMP]:/tmp", "[TMP]:${TMPDIR%/}"]

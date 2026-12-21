@@ -1,7 +1,14 @@
 # Redesign: chezmoidata v2
 
-> Status: **draft**. Source: `docs/data-v2.yaml` (v2 data), `docs/data-v1.yaml` (v1 data dump). Prototype: `home/`.
-> chezmoi behavior it relies on: `tests/chezmoi/`. Try it only in the sandbox: `sandbox/README.md`.
+> Status: **in progress**. The data lives in `home/.chezmoidata/`; `docs/data-v1.yaml` is the v1
+> data dump, for comparison. chezmoi behavior the design relies on: `tests/chezmoi/`. Try it only
+> in the sandbox: `sandbox/README.md`.
+>
+> Built: data layers, profiles and variants, the feature flag model with its helpers, flag content
+> (`home/.featureFlags/`), global settings helpers, and the first flag, `shell/zsh`. Flags are
+> added one at a time; a flag is defined only when something reads it. Sections marked
+> **not built** are still a proposal. Flag names in the v1 sections and in proposals that are not
+> built keep their v1 form (`nvim::cli:install`); they get a `<namespace>/<name>` name when built.
 
 ## Goal
 
@@ -34,7 +41,7 @@
 
 ## Problems found in v1
 
-These are the gaps the v2 design must answer. Several are not mentioned in `data-v2.yaml` yet.
+These are the gaps the v2 design must answer.
 
 1. **A flag cannot be turned off by a more specific layer.** `settings.featureFlags` is a list and
    lists concatenate, so a flag enabled in `_base` (e.g. `git::personal:config`) is on for every
@@ -91,11 +98,15 @@ Example:
 _dynamic:
   linux/debian:
     machine:          # shared by every machine variant on debian
-      featureFlags: [1, 2, 3]
-    machine/lite:     # only what this variant adds
-      featureFlags: [4, 5, 6]
+      featureFlags:
+        a: { value: true }
+    machine/lite:     # what this variant changes
+      featureFlags:
+        b: { value: true }
     machine/full:
-      featureFlags: [4, 5, 6, 7, 8, 9]
+      featureFlags:
+        b: { value: true, settings: { size: 2 } }
+        c: { value: true }
 ```
 
 - Grouping by platform keeps each platform's config in one place. The cost is that shared variant
@@ -107,45 +118,126 @@ _dynamic:
 
 ### Feature flag model
 
-Flags move from a **list** to a **map**, so every layer can set `true` or `false`:
+Flags move from a **list** to a **map**, so every layer can set a value:
 
 ```yaml
+## home/.chezmoidata/_definitions/featureFlags/<namespace>.yaml
 _definitions:
   featureFlags:
-    ## Syntax: <namespace>::<name>[:<subname>]; no `/`, `=`, `,`
-    nvim::cli:install:
-      description: Install neovim CLI
+    shell/zsh:
+      description: Core zsh config (~/.zshrc)
+      requires: []            # other flags that must be enabled
       default:
-        value: false          # bool | string | null
-        settings: {}
-      requires: []            # other flags that must be enabled (new)
-      conflicts: []           # flags that must be disabled (new)
-      content:                # replaces whenEnable / whenDisable
-        enable: { type: file, name: index }
-        disable: null
-      packages:               # flag → packages, per manager (new, single place)
-        brew: [neovim]
-        apk: [neovim]
+        value: false          # boolean | integer | string
+        settings:             # <key>: boolean | integer | string | list of them | map
+          keymap: auto
+          history:
+            shared: true
+            size: 1000
+          paths: []
+          title:
+            mode: path        # none | path
+            pathPrefixes: ["[TMP]:/tmp"]
 
+## home/.chezmoidata/_base.yaml, dynamic/<platform>.yaml, or _overrides in chezmoi.yaml
 _base:
   featureFlags:
-    nvim::cli:install:
+    shell/zsh:
       value: true
-      settings: {}
+      settings:
+        history:
+          size: 5000          # history.shared keeps its default
 ```
 
-Resolution for flag `F`:
+Naming:
+
+- A flag is `<namespace>/<name>`: lowercase letters, digits and `-`. The name is also the
+  directory of its content (`home/.featureFlags/<namespace>/<name>/`), so it has to be a valid
+  path on every platform; `::` (v1) is not, `:` is forbidden in Windows file names. No converter
+  sits between the name and the directory.
+- A flag cannot be the directory of another flag (`shell/zsh` next to `shell/zsh/extra`).
+- A list setting has a plural key (`paths`, `pathPrefixes`), a single value a singular one. A
+  choice is a string with named values (`title.mode: none | path`) rather than a boolean.
+- A flag is defined when something reads it, not before.
+
+Resolution for flag `F` (built: `home/.chezmoitemplates/cdata/featureFlags/`, tested by
+`tests/source/02-feature-flags.sh`):
 
 1. Start from `_definitions.featureFlags.F.default`.
-2. Deep-merge `_base.featureFlags.F`, then `_dynamic.<platform>.<name>.featureFlags.F`, then
-   `_dynamic.<platform>.<name>/<variant>.featureFlags.F`, then `_overrides.featureFlags.F`.
-3. **Enabled** = `value` is truthy (`true` or non-empty string).
-4. Fail rendering if `F` is not in `_definitions`, or if `requires` / `conflicts` are violated.
+2. Apply `_base.featureFlags.F`, then `_dynamic.<platform>.<name>.featureFlags.F`, then
+   `_dynamic.<platform>.<name>/<variant>.featureFlags.F`, then `_overrides.featureFlags.F`; later
+   wins. `value` is replaced. `settings` merges per key, nested maps too; a scalar or a list is
+   replaced as a whole.
+3. **Value** is a scalar: boolean, integer or string. A number without a fraction is an integer
+   however it was written (`2`, `2.0`, YAML or JSON) and comes out as `2`; any other number (`2.5`)
+   is rejected.
+4. **Settings** is a map whose values are a boolean, an integer, a string, a list of them, or a
+   map of settings. Maps nest at most 2 levels below `settings` (`settings.a.b.c`); a list holds
+   scalars only. A layer can only set keys (at any level) that
+   `_definitions.featureFlags.F.default.settings` defines. A key that is a map in the definition
+   is a map in every layer, and a scalar or list key never becomes a map. Keys have no dot.
+5. **Enabled**: disabled when `value` is `false`, `0` or `""`; enabled otherwise. So the strings
+   `"false"` and `"0"` are enabled, and so is `-1`.
+6. Rendering fails, naming the flag, the layer and the allowed forms, when: `F` is not in
+   `_definitions`; a layer breaks rule 3 or 4, or has a key other than `value` / `settings`; `F` is
+   enabled and a flag in its `requires` is not (checked through the whole chain; a cycle fails too).
+
+Templates read flags only through the helpers (all take `(dict "context" . "flag" "<flag>")`;
+all but `content` return JSON, so pipe to `fromJson`):
+
+| Helper | Returns |
+|---|---|
+| `cdata/featureFlags/helpers/get` | `{name, description, enabled, value, settings, requires}` |
+| `cdata/featureFlags/helpers/isEnabled` | `true` / `false` |
+| `cdata/featureFlags/helpers/value` | the value |
+| `cdata/featureFlags/helpers/setting` (`"key" "<key>"`, optional `"type" "boolean\|integer\|string\|list\|map"`) | one setting; a dotted key reads a nested one (`history.size`); a list stays a list; fails on another type when `type` is given |
+| `cdata/featureFlags/helpers/content` (`"name" "<file without extension>"`) | plain text of a content file of the flag; nothing while the flag is disabled |
+
+Integers come back as `int64`; sprig functions that need `int` (`until`, `repeat`) take `(int $n)`.
+
+Only the `internal/` templates read the raw layers; managed templates go through `helpers/`.
+`cdata/featureFlags/helpers/validateAll` checks every flag name in `_definitions` (naming rules
+above) and every `featureFlags` entry of every layer, active or not (name is defined, value /
+settings rules). `.chezmoiignore` calls it once per command, so a
+misspelled flag name in any layer fails `apply` / `diff` / `status` / `managed`.
+
+#### Flag content
+
+What a flag writes lives next to it, not in `.chezmoitemplates` (which holds logic only):
+
+```
+home/.featureFlags/<namespace>/<name>/<file>.<ext>
+home/.featureFlags/shell/zsh/general-history.tmpl
+home/.featureFlags/shell/zsh/cleanup-compinit.tmpl
+```
+
+The flag directory is flat: files are grouped by a name prefix, not by sub-directories.
+
+`content` looks for `<name>.tmpl` (rendered with the root data as `.`), then `<name>.txt`, then
+`<name>` (both included as is). It fails when no file matches, when the flag is not defined and
+when the name has a directory or an extension. A target file is assembled from the content of one or
+more flags, in a fixed order: `home/dot_zshrc.tmpl` lists the parts of `shell/zsh`, and a later
+flag adds its own part from its own directory.
+
+Not built: `conflicts`; `packages` (flag → packages per manager, see below); encrypted content
+(`.age`) and 1Password references.
 
 ### Global settings
 
-Same layers and the same merge as flags. Candidates to move **out** of `settings` and **into**
-flags so lite/full becomes plain flag data:
+Same layers and the same merge as flags. Built in `home/.chezmoitemplates/cdata/settings/`
+(tested by `tests/source/03-settings.sh`); every helper takes `(dict "context" .)`:
+
+| Helper | Returns |
+|---|---|
+| `cdata/settings/helpers/platform` | plain string, e.g. `linux/alpine` |
+| `cdata/settings/helpers/profileName` | plain string, e.g. `docker` |
+| `cdata/settings/helpers/variant` | plain string, e.g. `lite` |
+| `cdata/settings/helpers/get` (`"key" "a.b"` or a list of keys, optional `"default"`) | JSON of `settings.<key>` merged over `_base` < `_dynamic.<platform>.<name>` < `<name>/<variant>` < `_overrides`; fails when no layer sets it and no default is given |
+
+`platform`, `profile.name` and `profile.variant` select the `_dynamic` layers, so they are read
+from `_overrides.settings` (saved by `chezmoi init`) and cannot be set by `_base` or `_dynamic`.
+
+Candidates to move **out** of `settings` and **into** flags so lite/full becomes plain flag data:
 
 | v1 setting | v2 flag |
 |---|---|
@@ -157,21 +249,17 @@ What stays in `settings`: `profile.name`, `profile.variant`, `platform`, and per
 
 ### Merge rules (one table for every layer)
 
-| Type | `_base` → `<name>` → `<name>/<variant>` | → `_overrides` |
-|---|---|---|
-| map + map | deep merge, later layer wins per key | same |
-| scalar | later layer wins | same |
-| list + list | **concatenate, drop duplicates** | **replace** (chezmoi native, test 02) |
-| list + `{ $remove: [...] }` | remove items (opt-in) | remove items (opt-in) |
+| Type | Every layer (`_base` → `<name>` → `<name>/<variant>` → `_overrides`) |
+|---|---|
+| map + map | merge per key, later layer wins |
+| scalar | later layer wins |
+| list | **replaced** by the later layer (chezmoi native, test 02) |
 
-- Concatenating within the static layers lets `<name>` hold what every variant shares, and each
-  variant list only what it adds. Repeating an item (`4, 5, 6` in both `lite` and `full`) is
-  harmless.
-- `_overrides` replaces because that is how `--override-data` / `--override-data-file` already behave.
-- Concatenation can only add. A more specific layer that must **drop** an item (problems 1 and 2:
-  `machine/minimal` dropping a flag from `machine`, alpine dropping a brew package from `_base`)
-  uses `$remove`, or flags become a map (`flag: {value: false}`, see
-  [Feature flag model](#feature-flag-model)). Either needs a change in `global/internal/mergeDeep`.
+- One rule for every layer, the same one `--override-data` / `--override-data-file` already follow.
+- A layer that sets a list must repeat the items it keeps from the layers before it. This also
+  answers problems 1 and 2: flags are a map (`flag: {value: false}` turns one off), and a later
+  layer drops a list item by not repeating it.
+- Not built: concatenating lists across layers, and `$remove` / `$append`.
 
 ### Package managers per platform
 
@@ -188,6 +276,10 @@ _definitions:
 ```
 
 ### Secrets
+
+**Not built.** Decision so far: the profile variant decides whether encrypted content is decrypted
+and 1Password is read, rather than separate `secret::*` flags. The notes below are the earlier
+proposal.
 
 When a flag needs secret content and `secret::age:enable` / `secret::onepassword:enable` is off:
 
@@ -245,20 +337,23 @@ Rules:
 
 ```
 home/
+  .chezmoi.yaml.tmpl       # prompts, saves platform / profile.name / profile.variant
+  .chezmoiignore           # targets of disabled flags; calls validateAll
   .chezmoidata/
-    _definitions/          # schema (profiles, platforms, flags)
-    base/                  # _base values, split by namespace (ai, git, nvim, ...)
-    dynamic/               # <platform>.yaml (holds every <name> and <name>/<variant>)
-    overrides/             # (empty in repo) runtime only
-  .chezmoitemplates/
-    cdata/                 # chezmoi data templates
-      featureFlags/{helpers,internal}/
-      settings/{helpers,internal}/
-    shell/ zshrc/          # migrate to flag content over time
-  .contents/
-    featureFlags/<flag>/   # flag content (was .content/flags/<flag>/)
-    cdata/<preset>.yaml    # optional ad-hoc data for --override-data-file
+    _definitions/
+      profiles.yaml        # names, variants, default variant
+      featureFlags/<namespace>.yaml
+    _base.yaml             # _base values
+    dynamic/<platform>.yaml  # every <name> and <name>/<variant> of a platform
+  .chezmoitemplates/       # logic only
+    cdata/featureFlags/{helpers,internal}/
+    cdata/settings/{helpers,internal}/
+  .featureFlags/
+    <namespace>/<name>/    # content of the flag <namespace>/<name>
 ```
+
+Data files are block YAML: no flow (JSON) map except the empty `{}`, and a flow list only when it
+is short (one line).
 
 ### Profiles and variants
 
@@ -310,10 +405,10 @@ Variants are cumulative (`none ⊂ minimal ⊂ lite ⊂ full`):
 
 | Variant | Adds | Use |
 |---|---|---|
-| `none` | nothing: dotfiles only, every flag off, no package installs | shared or borrowed server; "all off" baseline in the CI render matrix |
+| `none` | nothing: dotfiles only, no package installs (flags enabled in `_base`, such as `shell/zsh`, stay on) | shared or borrowed server; "all off" baseline in the CI render matrix |
 | `minimal` | usable shell, small installs: `ssh::security:config`, `git::personal:config` (no email), `zinit::plugins:install`, `nvim::cli:install` | IoT, Raspberry Pi, small VM |
 | `lite` | heavy installs, no secrets: toolchains (node, go, python, uv), `nvim::plugins:install`, `ai::*:enable`, `aws::enable`, `kube::personal:config` | docker image, PR CI |
-| `full` | secrets: age flags (`git::sign`, `ssh::{github,gitlab,bitbucket,homepi}`), and on `machine` the 1Password app flags (`git::onepassword`, `ssh::onepassword`) | own machine, main CI |
+| `full` | secrets: age flags (`git/sign`, `ssh/{github,gitlab,bitbucket,homepi}`), and on `machine` the 1Password app flags (`git/onepassword`, `ssh/onepassword`) | own machine, main CI |
 
 Notes:
 
@@ -378,14 +473,17 @@ generated from data.
 
 ## Migration plan
 
-1. Add `_definitions` and the new `mergeDeep` rules (`$append` / `$remove`), keep v1 data working.
-2. Convert `settings.featureFlags` list → `featureFlags` map; read both during migration.
+The source was restarted empty and is rebuilt one flag at a time, so steps 1, 2 and 6 are done
+and the rest happens per flag.
+
+1. Add `_definitions` and the one merge rule (see [Merge rules](#merge-rules-one-table-for-every-layer)). **Done.**
+2. Convert `settings.featureFlags` list → `featureFlags` map. **Done** (no v1 list is read).
 3. Move flag → package mappings into `_definitions.featureFlags.<flag>.packages`.
 4. Add `cdata/dependencies/render` and the `~/.local/state/kdf/dependencies/*` state files; switch
    dependency scripts to the hash + thin install command.
-5. Move `age` / `onepassword` to `secret::*` flags; add `profile.variant` and per-variant data;
+5. Move `age` / `onepassword` to `secret/*` flags; add `profile.variant` and per-variant data;
    update README and CI (`--promptString "variant=full"` on main).
-6. Rename directories (`.content/flags` → `.contents/featureFlags`, templates → `cdata/`).
+6. Rename directories (`.content/flags` → `.featureFlags`, templates → `cdata/`). **Done.**
 7. Add CI render matrix; then remove v1 code paths.
 8. Migrate cached `chezmoi.yaml` (`_overrides.settings.featureFlags` list) — users must re-run
    `chezmoi init` or the template converts the old list.
@@ -394,11 +492,8 @@ generated from data.
 
 - Work flags (`*::stm:*`): part of `machine/full`, a separate variant, or chosen per machine with the
   flag prompt? They are both secret and work-only, a second axis next to variant.
-- Flags in layers: list (as in the `_dynamic` example, needs `$remove` to drop) or map (as in the
-  feature flag model)?
 - Unclassified flags: `ai::copilot:enable`; does `kube::personal:config` hold secrets; does
   `git::sign:config` need 1Password?
-- Flag `value` as string: which flags need non-bool values, and where do they read them?
 - Should `docker` and `actions` profiles share a base (both non-interactive)?
 - Dependency scripts: move to `run_onchange_after_`, or keep `before_` with inline rendering?
 - State file location: `~/.local/state/kdf/` (XDG state) or under `~/.config/kdf/`?

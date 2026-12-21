@@ -8,8 +8,14 @@
   Without the marker this file must render `**` and nothing else: a `!pattern` line beats `**`
   (excludes take priority). Every other pattern goes inside the else branch.
 */ -}}
+
 {{- if not (stat "/etc/kdf-sandbox") }}
 **
 {{- else }}
-{{- /* patterns for the sandbox go here */ -}}
+{{- /* patterns for the sandbox go here; flags only through the cdata helpers (.chezmoitemplates/cdata/) */ -}}
+{{- /* every flag entry of every layer is checked here once per chezmoi command (typo names, bad values) */ -}}
+{{- includeTemplate "cdata/featureFlags/helpers/validateAll" (dict "context" .) -}}
+{{- if not (includeTemplate "cdata/featureFlags/helpers/isEnabled" (dict "context" . "flag" "shell/zsh") | fromJson) }}
+.zshrc
+{{- end }}
 {{- end }}

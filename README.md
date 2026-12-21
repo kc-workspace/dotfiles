@@ -2,9 +2,15 @@
 
 Personal dotfiles for [kamontat](https://github.com/kamontat), managed with
 [chezmoi](https://www.chezmoi.io). This is v2: the data model from
-[`docs/REDESIGN.md`](docs/REDESIGN.md), built up from an empty source.
-**No files are managed yet**: only the config template and data exist, so `chezmoi init` writes
-chezmoi's own config (`~/.config/chezmoi/chezmoi.yaml`) and `chezmoi apply` writes nothing.
+[`docs/REDESIGN.md`](docs/REDESIGN.md), built up from an empty source one feature flag at a time.
+`chezmoi init` writes chezmoi's own config (`~/.config/chezmoi/chezmoi.yaml`); `chezmoi apply`
+writes what the enabled flags manage:
+
+| Flag | Manages | Settings |
+|---|---|---|
+| `shell/zsh` | `~/.zshrc`: core zsh only (env, PATH, history, aliases, key bindings, completion, title) | `keymap`, `history.shared`, `history.size`, `paths`, `title.mode`, `title.pathPrefixes` |
+
+`_definitions` holds only flags that manage something; a flag is defined in the epic that builds it.
 
 ```
 .chezmoiroot                        # home
@@ -12,23 +18,30 @@ chezmoi's own config (`~/.config/chezmoi/chezmoi.yaml`) and `chezmoi apply` writ
 mise.toml                           # tools, sandbox:start / sandbox:stop
 docs/
   REDESIGN.md                       # the design
-  data-v2.yaml                      # v2 data in one file (split into home/.chezmoidata)
   data-v1.yaml                      # v1 data dump, for comparison
 sandbox/                            # docker sandbox, the only place this source applies
 tests/
   chezmoi/                          # chezmoi behavior the design relies on
-  source/                           # checks on the real source (host guard)
+  source/                           # checks on the real source (host guard, helpers, shell/zsh)
 home/
   .chezmoi.yaml.tmpl                # host guard, profile.name / profile.variant / platform
-  .chezmoiignore                    # host guard
+  .chezmoiignore                    # host guard, targets of disabled flags
+  dot_zshrc.tmpl                    # ~/.zshrc (shell/zsh), assembled from flag content
+  .featureFlags/<namespace>/<name>/  # content files of a flag; the flag name is the directory
   .chezmoidata/
     _definitions/profiles.yaml      # names, variants, default variant
-    _definitions/featureFlags/*.yaml  # one file per namespace (secret, command, package, ...)
+    _definitions/featureFlags/*.yaml  # one file per namespace (shell); only flags in use
     _base.yaml                      # _base
     dynamic/<platform>.yaml         # _dynamic.<platform>.<name> and <name>/<variant>
+  .chezmoitemplates/
+    cdata/featureFlags/helpers/     # get, isEnabled, value, setting, content, validateAll
+    cdata/settings/helpers/         # platform, profileName, variant, get
+    cdata/*/internal/               # read the raw data layers (with validateAll, the only ones)
+    zshrc/helpers/                  # h1, h2, h3 headings of ~/.zshrc
 ```
 
-The data files are split from [`docs/data-v2.yaml`](docs/data-v2.yaml); edit them in `home/.chezmoidata`.
+Edit the data in `home/.chezmoidata`; [`docs/data-v1.yaml`](docs/data-v1.yaml) is the previous data, kept as the
+reference for flags still to build.
 
 ## Try it
 
@@ -51,7 +64,8 @@ The sandbox image has a root-owned marker file, `/etc/kdf-sandbox` (`sandbox/Doc
    no files, directories, removals, scripts or externals.
 
 Without the marker `.chezmoiignore` must render `**` and nothing else (a `!pattern` line would beat
-it); other patterns go in its marker-present branch.
+it); other patterns go in its marker-present branch. Helper calls go there too, so a machine with
+an older `chezmoi.yaml` (no saved profile) never evaluates them.
 
 Not covered:
 
@@ -70,7 +84,8 @@ Not covered:
    otherwise machine).
 5. `profile.variant`: default from `_definitions.profiles.<name>.defaultVariant`.
 6. `platform`: detected (`darwin`, `linux/<os-release id>`).
-7. Fails if `_dynamic.<platform>.<name>/<variant>` does not exist.
+7. Fails if `_dynamic.<platform>.<name>/<variant>` does not exist (through the `cdata` layer
+   helper: `.chezmoitemplates` is available during `init`, [`tests/chezmoi`](tests/chezmoi/README.md) 04).
 8. Saves the answers in `chezmoi.yaml` under `data._overrides.settings`.
 
 These are the only prompts, asked in that order (`platform`, `profile`, `variant`) and saved once.
@@ -79,21 +94,133 @@ Without a TTY, `--promptDefaults` takes the detected / default values and
 saved answer with `--prompt` plus `--promptString` (see [`tests/chezmoi`](tests/chezmoi/README.md) 06, 07). Invalid values fail
 with the allowed list.
 
+## Feature flags
+
+A flag is defined once in `_definitions.featureFlags` and set by any layer:
+
+```yaml
+## home/.chezmoidata/_definitions/featureFlags/<namespace>.yaml
+_definitions:
+  featureFlags:
+    shell/zsh:
+      description: Core zsh config (~/.zshrc)
+      requires: []              ## flags that must be enabled when this one is
+      default:
+        value: false            ## boolean | integer | string
+        settings:               ## <key>: boolean | integer | string | list of them | map
+          keymap: auto
+          history:              ## a map of settings, at most 2 levels below settings
+            size: 1000
+          paths: []
+
+## home/.chezmoidata/_base.yaml, dynamic/<platform>.yaml, or _overrides in chezmoi.yaml
+_base:
+  featureFlags:
+    shell/zsh:
+      value: true
+      settings:
+        history:
+          size: 5000            ## history.shared keeps its default: maps merge per key
+```
+
+Data files use block YAML. Flow (JSON) syntax only for a short list (`[a, b]`: one line, at
+most 100 columns) and for the empty map `{}`; never for a map with content (checked by
+`tests/source/05-data-resolves.sh`).
+
+- Layers, later wins: `default` < `_base` < `_dynamic.<platform>.<name>` <
+  `_dynamic.<platform>.<name>/<variant>` < `_overrides`. Maps merge per key (nested maps too); a
+  scalar or a list is replaced by the later layer.
+- A setting is a boolean, an integer, a string, a list of them, or a map of settings. Maps nest at
+  most 2 levels below `settings`; a list holds scalars only. A key that is a map in the definition
+  is a map in every layer, and a scalar or list key never becomes a map. Keys have no dot.
+- Disabled when `value` is `false`, `0` or `""`; enabled otherwise. The strings `"false"` and `"0"`
+  are **enabled**.
+- An integer stays an integer (`2`, also when written `2.0`); other numbers (`2.5`) are rejected.
+- The render fails with the flag and the layer when: the flag is not defined, `value` is not a
+  scalar, a list holds a non-scalar, a map is nested too deep or sits where the definition has none (or
+  the other way round), a setting key (at any level) is not in `default.settings`, or an enabled flag `requires` a disabled one.
+
+One run with another value:
+`chezmoi apply --override-data '{"_overrides":{"featureFlags":{"shell/zsh":{"settings":{"keymap":"vi"}}}}}'`.
+
+### Helpers
+
+Templates and `.chezmoiignore` read flags and settings only through these (usage is at the top of
+each file in `home/.chezmoitemplates/cdata/`). Every helper takes `(dict "context" . ...)`. The
+flag helpers and `settings/helpers/get` return JSON: pipe to `fromJson`.
+
+```
+{{ $flag := dict "context" . "flag" "shell/zsh" }}
+{{ if includeTemplate "cdata/featureFlags/helpers/isEnabled" $flag | fromJson }}...{{ end }}
+{{ $zsh := includeTemplate "cdata/featureFlags/helpers/get" $flag | fromJson }}  {{/* .enabled .value .settings */}}
+{{ $value := includeTemplate "cdata/featureFlags/helpers/value" $flag | fromJson }}
+{{ $size := includeTemplate "cdata/featureFlags/helpers/setting" (dict "context" . "flag" "shell/zsh" "key" "history.size" "type" "integer") | fromJson }}
+
+{{ includeTemplate "cdata/featureFlags/helpers/content" (dict "context" . "flag" "shell/zsh" "name" "general-history") }}  {{/* plain text */}}
+
+{{ includeTemplate "cdata/settings/helpers/platform" (dict "context" .) }}     {{/* plain string */}}
+{{ includeTemplate "cdata/settings/helpers/profileName" (dict "context" .) }}  {{/* plain string */}}
+{{ includeTemplate "cdata/settings/helpers/variant" (dict "context" .) }}      {{/* plain string */}}
+{{ $x := includeTemplate "cdata/settings/helpers/get" (dict "context" . "key" "a.b" "default" 1) | fromJson }}
+```
+
+`setting` takes a dotted key for a nested setting and keeps the type (a list stays a list); with
+`type` (`boolean`, `integer`, `string`, `list`, `map`) it fails on any other type. An integer comes back as `int64`: sprig functions that need `int`
+(`until`, `repeat`) take `(int $n)`.
+
+`content` returns a file of the flag from `home/.featureFlags/<flag>/<name>` (flat directory, no
+sub-directories; group files with a name prefix such as `general-` and `cleanup-`; `<name>.tmpl` is
+rendered with the root data, `<name>.txt` or `<name>` is included as is) and nothing while the
+flag is disabled. A flag name is `<namespace>/<name>` (lowercase letters, digits, `-`): the same
+string is its directory, on every platform.
+
+Only the `internal/` templates read `_definitions` / `_base` / `_dynamic` / `_overrides`; managed
+templates go through `helpers/`. `cdata/featureFlags/helpers/validateAll` checks every flag entry
+of every layer (active or not: name defined, value / settings rules); `.chezmoiignore` calls it
+once, so `apply`, `diff`, `status` and `managed` all fail on a misspelled flag name
+(`execute-template` alone does not read `.chezmoiignore`). `settings/helpers/get` resolves `settings.<key>` through the same layers.
+
+### Add a flag
+
+1. Define it in `home/.chezmoidata/_definitions/featureFlags/<namespace>.yaml` (`default.value`,
+   every setting key with its default). Define a flag only when something reads it.
+2. Enable it in `_base.yaml` or a `dynamic/<platform>.yaml` layer.
+3. Put what the flag writes in `home/.featureFlags/<namespace>/<name>/`, add the target under
+   `home/` and read the flag through the helpers (`content` for the files).
+4. Add a line to the marker-present branch of `home/.chezmoiignore` that ignores the target while
+   the flag is disabled (see `.zshrc`). Disabling a flag later leaves an applied file in place.
+5. Add a test under `tests/source/` (see `04-shell-zsh.sh`).
+
 ## Tests
 
 Both run chezmoi against an isolated temp source, destination, config and state, so they are safe
 on any machine.
 
 ```shell
-bash tests/chezmoi/run-all.sh          # chezmoi behavior the design relies on
-bash tests/source/01-host-guard.sh     # host guard on the real home/ (in the sandbox: the opposite)
+bash tests/chezmoi/run-all.sh   # chezmoi behavior the design relies on
+bash tests/source/run-all.sh    # the real home/: host guard, helpers, shell/zsh, data
+```
+
+| `tests/source/` | Checks |
+|---|---|
+| `01-host-guard.sh` | without the marker nothing is managed or applied (in the sandbox: the opposite) |
+| `02-feature-flags.sh` | flag helpers: layers, types, enabled rule, every validation failure |
+| `03-settings.sh` | settings helpers: platform, profile name, variant, generic getter |
+| `04-shell-zsh.sh` | `~/.zshrc` per setting, `zsh -n`, `zsh -ic exit`; the apply path only in the sandbox |
+| `05-data-resolves.sh` | every flag entry of every layer is valid (`validateAll`, with negative cases); every defined flag resolves for every `_dynamic` layer combination |
+
+On the host the marker is missing, so the apply path is skipped. In the sandbox the same scripts
+are at `~/.local/share/chezmoi/tests/`:
+
+```shell
+mise run sandbox:start alpine --apply </dev/null
+docker exec kdf-sandbox-alpine-docker bash .local/share/chezmoi/tests/source/run-all.sh
 ```
 
 ## Next
 
-- Flag helper in `.chezmoitemplates/` (merge `_definitions` default, `_base`, `<name>`,
-  `<name>/<variant>`, `_overrides`, with the list rules from `docs/REDESIGN.md`), and `requires` checks.
-- Then add managed files one namespace at a time.
+- Add managed files one flag at a time (see [Add a flag](#add-a-flag)).
+- Not built: flag `conflicts`, `content`, `packages`, secrets (see `docs/REDESIGN.md`).
 
 ## Contributing
 

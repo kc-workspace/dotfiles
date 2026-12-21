@@ -1,0 +1,40 @@
+{{- /*
+  Global setting `settings.<key>`, resolved through the layers
+  (_base < _dynamic.<platform>.<name> < _dynamic.<platform>.<name>/<variant> < _overrides).
+  Maps merge per key; scalars and lists are replaced by the later layer.
+  `key` is a dotted string ("profile.name") or a list of keys. Returns JSON: pipe to fromJson.
+  Fails when no layer sets the key, unless `default` is given.
+  An integer comes back as int64: use (int $n) for functions that need int (until, repeat).
+
+  {{ $name := includeTemplate "cdata/settings/helpers/get" (dict "context" . "key" "profile.name") | fromJson }}
+  {{ $x := includeTemplate "cdata/settings/helpers/get" (dict "context" . "key" "some.key" "default" 10) | fromJson }}
+*/ -}}
+
+{{- if not (kindIs "map" .) -}}{{- fail "cdata helpers need the root data: pass (dict \"context\" . ...)" -}}{{- end -}}
+{{- $path := get . "key" -}}
+{{- if kindIs "string" $path -}}{{- $path = splitList "." $path -}}{{- end -}}
+{{- $usage := "cdata/settings/helpers/get: key is required (a dotted string like \"profile.name\", or a list of keys; no empty part)" -}}
+{{- if or (not (kindIs "slice" $path)) (not $path) -}}{{- fail $usage -}}{{- end -}}
+{{- range $path -}}
+  {{- if or (not (kindIs "string" .)) (not .) -}}{{- fail $usage -}}{{- end -}}
+{{- end -}}
+{{- $layers := includeTemplate "cdata/settings/internal/layers" (dict "context" (get . "context") "path" (prepend $path "settings")) | fromJson -}}
+{{- $found := false -}}
+{{- $value := "" -}}
+{{- range $layers -}}
+  {{- if .found -}}
+    {{- if $found -}}
+      {{- $value = includeTemplate "cdata/settings/internal/merge" (dict "dst" $value "src" .value) | fromJson -}}
+    {{- else -}}
+      {{- $value = .value -}}
+      {{- $found = true -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- if not $found -}}
+  {{- if not (hasKey . "default") -}}
+    {{- fail (printf "settings.%s is not set in any layer (_base, _dynamic, _overrides) and no default was given" (join "." $path)) -}}
+  {{- end -}}
+  {{- $value = get . "default" -}}
+{{- end -}}
+{{- $value | toJson -}}

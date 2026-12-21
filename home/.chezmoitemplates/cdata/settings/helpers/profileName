@@ -1,0 +1,8 @@
+{{- /*
+  Profile name chosen at `chezmoi init`: machine | docker | actions.
+  Returns the plain string (no fromJson).
+
+  {{ if eq (includeTemplate "cdata/settings/helpers/profileName" (dict "context" .)) "machine" }}...{{ end }}
+*/ -}}
+
+{{- (includeTemplate "cdata/settings/internal/selectors" . | fromJson).name -}}
