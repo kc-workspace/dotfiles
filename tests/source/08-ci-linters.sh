@@ -87,6 +87,11 @@ check ".mega-linter.yml enables exactly the four linters" \
   "$(block ENABLE_LINTERS "$megalinter" | grep '^  - ' | xargs)"
 check ".mega-linter.yml disables no linter (opt-in only)" "" \
   "$(grep -E '^(DISABLE|DISABLE_LINTERS|ENABLE):' "$megalinter")"
+## every setting, exactly: an added FILTER_REGEX_EXCLUDE, a linter ARGUMENTS or CONFIG_FILE, or
+## VALIDATE_ALL_CODEBASE: false could quietly lint fewer files or nothing
+check ".mega-linter.yml: exactly these settings (a new one needs this test)" \
+  "ENABLE_LINTERS: - ACTION_ACTIONLINT - BASH_SHELLCHECK - YAML_YAMLLINT - MARKDOWN_MARKDOWNLINT LINTER_RULES_PATH: . MARKDOWN_MARKDOWNLINT_CONFIG_FILE: .markdownlint.yaml VALIDATE_ALL_CODEBASE: true IGNORE_GITIGNORED_FILES: true FORMATTERS_DISABLE_ERRORS: false APPLY_FIXES: none GITHUB_COMMENT_REPORTER: false GITHUB_STATUS_REPORTER: false EMAIL_REPORTER: false FILEIO_REPORTER: false CONFIG_REPORTER: false FLAVOR_SUGGESTIONS: false PRINT_ALPACA: false SHOW_ELAPSED_TIME: true" \
+  "$(grep -v -e '^ *##' -e '^ *$' "$megalinter" | sed 's/^ *//' | one_line)"
 ## a linter error must fail the job: no DISABLE_ERRORS (global or per linter), and formatter
 ## errors (markdownlint) count as errors
 check ".mega-linter.yml: the only *DISABLE_ERRORS* setting is FORMATTERS_DISABLE_ERRORS: false" \
@@ -245,15 +250,18 @@ pinned() { sed -n "s/^\"\{0,1\}$1\"\{0,1\} *= *\"\([^\"]*\)\"$/\1/p" "$mise_toml
 ## git ls-remote <url> refs/tags/<tag> refs/tags/<tag>^{}
 cat >"$pins/stubs/git" <<'STUB'
 #!/usr/bin/env bash
+[ -z "${STUB_EXIT_git:-}" ] || exit "$STUB_EXIT_git"
 printf '%s\t%s\n' "$STUB_TAG_SHA" "$3"
 [ -z "${STUB_PEELED_SHA:-}" ] || printf '%s\t%s\n' "$STUB_PEELED_SHA" "$4"
 STUB
 cat >"$pins/stubs/curl" <<'STUB'
 #!/usr/bin/env bash
+[ -z "${STUB_EXIT_curl:-}" ] || exit "$STUB_EXIT_curl"
 printf 'runs:\n  using: "docker"\n  image: "docker://%s"\n' "$STUB_IMAGE"
 STUB
 cat >"$pins/stubs/docker" <<'STUB'
 #!/usr/bin/env bash
+[ -z "${STUB_EXIT_docker:-}" ] || exit "$STUB_EXIT_docker"
 printf '%s\nbuilt with go\nShellCheck - shell script analysis tool\nversion: %s\nlicense: GPL\nyamllint %s\n%s\n' \
   "$STUB_ACTIONLINT" "$STUB_SHELLCHECK" "$STUB_YAMLLINT" "$STUB_MARKDOWNLINT"
 STUB
@@ -285,5 +293,10 @@ for tool in ACTIONLINT SHELLCHECK YAMLLINT MARKDOWNLINT; do
     "$(pins_check "STUB_$tool=0.0.1")"
 done
 check "an argument: status 2" "2" "$(pins_check -- x)"
+## a network or docker error fails closed with the documented status, not the tool's own
+check "git ls-remote fails (exit 128): status 2" "2" "$(pins_check STUB_EXIT_git=128)"
+check "curl fails (exit 22): status 2" "2" "$(pins_check STUB_EXIT_curl=22)"
+check "docker run fails (exit 125): status 2" "2" "$(pins_check STUB_EXIT_docker=125)"
+check "the action names no image: status 2" "2" "$(pins_check STUB_IMAGE=)"
 
 finish

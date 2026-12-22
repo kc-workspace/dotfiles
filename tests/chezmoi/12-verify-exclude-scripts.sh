@@ -30,6 +30,9 @@ check "verify --exclude scripts passes right after the apply" "0" \
 echo "edited" >>"$dst/.plain"
 check "verify --exclude scripts still fails on a changed file" "1" \
   "$(status verify --exclude scripts)"
+run apply --force >/dev/null
+check "verify --exclude scripts passes again after the re-apply" "0" \
+  "$(status verify --exclude scripts)"
 rm "$dst/.plain"
 check "verify --exclude scripts still fails on a missing file" "1" \
   "$(status verify --exclude scripts)"

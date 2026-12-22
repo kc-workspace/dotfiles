@@ -16,7 +16,9 @@
 ##   MEGALINTER_REPO_URL  git repository of the action (default: GitHub)
 ##   MEGALINTER_RAW_URL   raw file URL prefix of that repository (default: GitHub)
 ##
-## Exit status: 0 every pin agrees, 1 a pin differs, 2 usage or a pin that cannot be read.
+## Exit status: 0 every pin agrees, 1 a pin differs, 2 usage, or something that cannot be read: a
+## pin, the tag (git), the action (curl) or the image (docker). A network or docker error is
+## status 2, never 0: the check fails closed.
 
 set -euo pipefail
 
@@ -42,12 +44,14 @@ check() {
     failed=1
   fi
 }
+## unreadable <what> - stop with status 2: something could not be read
+unreadable() {
+  echo "cannot read $1" >&2
+  exit 2
+}
 ## need <name> <value> - stop with status 2 when a pin could not be read
 need() {
-  [ -n "$2" ] || {
-    echo "cannot read $1" >&2
-    exit 2
-  }
+  [ -n "$2" ] || unreadable "$1"
 }
 
 pin="$(sed -n 's|^ *uses: oxsecurity/megalinter/flavors/\([a-z_]*\)@\([0-9a-f]\{40\}\)  # \(v[0-9.]*\)$|\1 \2 \3|p' "$workflow")"
@@ -57,19 +61,23 @@ image="$(grep -o 'ghcr\.io/oxsecurity/megalinter-[a-z_]*:v[0-9.]*' "$mise_toml" 
 need "the MegaLinter image in $mise_toml" "$image"
 
 ## 1. the tag's commit; an annotated tag is peeled (refs/tags/<tag>^{})
-refs="$(git ls-remote "$repo_url" "refs/tags/$tag" "refs/tags/$tag^{}")"
+refs="$(git ls-remote "$repo_url" "refs/tags/$tag" "refs/tags/$tag^{}")" ||
+  unreadable "the tags of $repo_url (git ls-remote failed)"
 tag_sha="$(awk -v ref="refs/tags/$tag^{}" '$2 == ref { print $1 }' <<<"$refs")"
 [ -n "$tag_sha" ] || tag_sha="$(awk -v ref="refs/tags/$tag" '$2 == ref { print $1 }' <<<"$refs")"
 check "action commit is the commit of $tag" "$tag_sha" "$sha"
 
 ## 2. the image of the action at that commit
-action_image="$(curl -fsSL "$raw_url/$sha/flavors/$flavor/action.yml" |
-  sed -n 's|^ *image: *"\{0,1\}docker://\([^"]*\)"\{0,1\} *$|\1|p')"
+action_yml="$(curl -fsSL "$raw_url/$sha/flavors/$flavor/action.yml")" ||
+  unreadable "flavors/$flavor/action.yml at $sha (curl failed)"
+action_image="$(sed -n 's|^ *image: *"\{0,1\}docker://\([^"]*\)"\{0,1\} *$|\1|p' <<<"$action_yml")"
 check "image of the action is the image in $mise_toml" "$image" "$action_image"
+need "the image of flavors/$flavor/action.yml at $sha" "$action_image"
 
 ## 3. the linter versions in that image
 versions="$(docker run --rm --entrypoint sh "$action_image" -c \
-  'actionlint -version; shellcheck --version; yamllint --version; markdownlint --version')"
+  'actionlint -version; shellcheck --version; yamllint --version; markdownlint --version')" ||
+  unreadable "the linter versions in $action_image (docker run failed)"
 ## pinned <tool key> - the version mise.toml pins for a [tools] key (quoted or not)
 pinned() {
   sed -n "s|^\"\{0,1\}$1\"\{0,1\} *= *\"\([^\"]*\)\"$|\1|p" "$mise_toml"

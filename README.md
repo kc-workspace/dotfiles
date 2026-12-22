@@ -376,9 +376,11 @@ mise run linters:yamllint        # one: actionlint, shellcheck, yamllint, markdo
 The tasks run `scripts/linters.sh`, which picks the files the way MegaLinter does (tracked files
 plus new ones git does not ignore). mise installs the linters at the versions pinned in
 `mise.toml`, the versions in the MegaLinter image of the pinned release
-(`ghcr.io/oxsecurity/megalinter-documentation:<tag>`). yamllint comes through mise's `pypi`
-backend and markdownlint-cli through `npm`: they need uv (or pipx) and node from your global mise
-config or `PATH`.
+(`ghcr.io/oxsecurity/megalinter-documentation:<tag>`). For v10.2.0: actionlint 1.7.12,
+shellcheck 0.11.0, yamllint 1.38.0, markdownlint-cli 0.49.1. shellcheck stays at 0.11.0 although
+0.12.0 is out: it moves to 0.12.0 with the first MegaLinter release that ships it. yamllint comes
+through mise's `pypi` backend and markdownlint-cli through `npm`: they need uv (or pipx) and node
+from your global mise config or `PATH`.
 
 Two checks keep these pins in step with CI:
 
