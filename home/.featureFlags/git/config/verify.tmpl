@@ -1,15 +1,16 @@
-{{- $flag := dict "context" . "flag" "git/config" -}}
-{{- $editor := includeTemplate "cdata/featureFlags/helpers/setting" (merge (dict "key" "editor" "type" "string") $flag) | fromJson -}}
-{{- $branch := includeTemplate "cdata/featureFlags/helpers/setting" (merge (dict "key" "defaultBranch" "type" "string") $flag) | fromJson -}}
 ## git/config checks of kdf-verify.sh (home/dot_local/bin/executable_kdf-verify.sh.tmpl): included
 ## while the flag is enabled; report helpers from ~/.local/bin/.kdf-utils/report.sh.
 ## The checks read ~/.gitconfig with `git config --file`, so only this file counts (no system or
 ## repository config). The settings were filled in at apply time. They do not compare the file
 ## with a fresh render: tests/source/07-git-config.sh does that on the apply path.
 
+{{ $flag := dict "context" . "flag" "git/config" -}}
+{{- $editor := includeTemplate "cdata/featureFlags/helpers/setting" (merge (dict "key" "editor" "type" "string") $flag) | fromJson -}}
+{{- $branch := includeTemplate "cdata/featureFlags/helpers/setting" (merge (dict "key" "defaultBranch" "type" "string") $flag) | fromJson -}}
+{{- /* shell single quotes: each ' becomes '\'' so any value is safe */ -}}
 gitcfg_file="$HOME/.gitconfig"
 gitcfg_editor={{ $editor | replace "'" "'\\''" | printf "'%s'" }}
-gitcfg_branch={{ $branch | squote }}
+gitcfg_branch={{ $branch | replace "'" "'\\''" | printf "'%s'" }}
 
 ## gitcfg_get <key> - the value of a key in ~/.gitconfig; nothing when it is not set
 gitcfg_get() {

@@ -90,6 +90,13 @@ log ""
 log "-- flag and settings (defaults)"
 check "enabled in _base" "true" \
   "$(render '{{ includeTemplate "cdata/featureFlags/helpers/isEnabled" (dict "context" . "flag" "git/config") }}')"
+check "off by default (the definition)" "false" \
+  "$(render '{{ index ._definitions.featureFlags "git/config" "default" "value" }}')"
+check "off by default (resolved without the _base entry)" "false" \
+  "$(sed '/^    git\/config:$/,/^      value: true$/d' "$EXP_SRC/.chezmoidata/_base.yaml" >"$EXP_DIR/base.yaml" &&
+    cp "$EXP_DIR/base.yaml" "$EXP_SRC/.chezmoidata/_base.yaml" &&
+    render '{{ includeTemplate "cdata/featureFlags/helpers/isEnabled" (dict "context" . "flag" "git/config") }}';
+    cp "$REPO/home/.chezmoidata/_base.yaml" "$EXP_SRC/.chezmoidata/_base.yaml")"
 check "disabled by _overrides" "false" \
   "$(render '{{ includeTemplate "cdata/featureFlags/helpers/isEnabled" (dict "context" . "flag" "git/config") }}' --override-data "$off")"
 check "no requires: shell/zsh off keeps git/config on" "true" \
@@ -127,14 +134,58 @@ check "defaultBranch: / . _ - allowed" "release/v2.0_x-y" "$(git_get "$rendered"
 
 log ""
 log "-- settings the template rejects"
-gitconfig_fails "editor: empty" 'setting "editor" must be a command on one line, got ""' '{"editor":""}'
-gitconfig_fails "editor: blank" 'setting "editor" must be a command on one line, got "  "' '{"editor":"  "}'
-gitconfig_fails "editor: two lines" 'setting "editor" must be a command on one line, got "vim\n[user]"' '{"editor":"vim\n[user]"}'
+e='setting "editor" must be a command on one line without control characters'
+gitconfig_fails "editor: empty" "$e, got \"\"" '{"editor":""}'
+gitconfig_fails "editor: blank" "$e, got \"  \"" '{"editor":"  "}'
+gitconfig_fails "editor: newline" "$e, got \"vim\\n[user]\"" '{"editor":"vim\n[user]"}'
+gitconfig_fails "editor: carriage return" "$e, got \"vim\\r\"" '{"editor":"vim\r"}'
+gitconfig_fails "editor: NUL" "$e, got \"vim\\x00\"" '{"editor":"vim\u0000"}'
+gitconfig_fails "editor: tab" "$e, got \"vim\\t-f\"" '{"editor":"vim\t-f"}'
+gitconfig_fails "editor: DEL" "$e, got \"vim\\x7f\"" '{"editor":"vim\u007f"}'
 gitconfig_fails "editor: not a string" 'setting "editor" must be string here, got boolean' '{"editor":true}'
-gitconfig_fails "defaultBranch: empty" 'setting "defaultBranch" must be a branch name' '{"defaultBranch":""}'
-gitconfig_fails "defaultBranch: a space" 'setting "defaultBranch" must be a branch name of letters, digits, `.`, `_`, `/` and `-`, got "my branch"' '{"defaultBranch":"my branch"}'
 gitconfig_fails "defaultBranch: not a string" 'setting "defaultBranch" must be string here, got integer' '{"defaultBranch":1}'
 gitconfig_fails "unknown setting" 'setting "pullRebase" is not defined' '{"pullRebase":true}'
+
+log ""
+log "-- defaultBranch: the rules of git check-ref-format --branch"
+b='setting "defaultBranch" must be a branch name git accepts'
+## branch_fails <rule> <name> - the name is rejected with the rule
+branch_fails() {
+  gitconfig_fails "defaultBranch: $2 ($1)" "$b ($1), got \"$2\"" "{\"defaultBranch\":\"$2\"}"
+}
+branch_fails 'only letters, digits, `.`, `_`, `/` and `-`' ""
+branch_fails 'only letters, digits, `.`, `_`, `/` and `-`' "my branch"
+branch_fails 'only letters, digits, `.`, `_`, `/` and `-`' "a~1"
+branch_fails "not HEAD" "HEAD"
+branch_fails 'no leading `-`' "-x"
+branch_fails 'no leading or trailing `/`' "/x"
+branch_fails 'no leading or trailing `/`' "x/"
+branch_fails 'no leading or trailing `/`' "/x/"
+branch_fails 'no `//`' "a//b"
+branch_fails 'no `..`' "a..b"
+branch_fails 'no trailing `.`' "main."
+branch_fails 'no trailing `.`' "."
+branch_fails 'no part (between `/`) that starts with `.`' ".hidden"
+branch_fails 'no part (between `/`) that starts with `.`' "feat/.x"
+branch_fails 'no part (between `/`) that ends with `.lock`' "main.lock"
+branch_fails 'no part (between `/`) that ends with `.lock`' "a.lock/b"
+for name in main release/1.0 feat_x x-y HEADS head a.b/c.d lock.x; do
+  rendered="$(gitconfig --override-data "$(setting "{\"defaultBranch\":\"$name\"}")")"
+  check "defaultBranch: $name accepted" "$name" "$(git_get "$rendered" init.defaultBranch)"
+done
+## git agrees with the template on every name above (when git is new enough for --branch)
+if git check-ref-format --branch main >/dev/null 2>&1; then
+  agree=""
+  for name in "my branch" "a~1" HEAD -x /x x/ /x/ a//b a..b main. . .hidden feat/.x main.lock a.lock/b; do
+    git check-ref-format --branch "$name" >/dev/null 2>&1 && agree+="[$name] "
+  done
+  check "git check-ref-format --branch rejects every rejected name" "" "$agree"
+  agree=""
+  for name in main release/1.0 feat_x x-y HEADS head a.b/c.d lock.x; do
+    git check-ref-format --branch "$name" >/dev/null 2>&1 || agree+="[$name] "
+  done
+  check "git check-ref-format --branch accepts every accepted name" "" "$agree"
+fi
 
 log ""
 log "-- flag off"
@@ -176,7 +227,9 @@ check "applied file: git reads exactly the expected keys" "$expected_list" "$(gi
 run apply --force --override-data "$(setting '{"editor":"nano","defaultBranch":"trunk"}')" >/dev/null
 check "applied with other settings" "nano trunk" \
   "$(git config --file "$target" --get core.editor) $(git config --file "$target" --get init.defaultBranch)"
-check "flag off later: the file is ignored, not removed" "yes" \
-  "$(run apply --force --override-data "$off" >/dev/null && [ -e "$target" ] && echo yes || echo no)"
+cp "$target" "$EXP_DIR/before.gitconfig"
+run apply --force --override-data "$off" >/dev/null
+check "flag off later: the file is ignored, not removed or changed" "same" \
+  "$(cmp -s "$EXP_DIR/before.gitconfig" "$target" && echo same || echo different)"
 
 finish

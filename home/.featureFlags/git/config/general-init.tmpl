@@ -1,6 +1,34 @@
 {{- $branch := includeTemplate "cdata/featureFlags/helpers/setting" (dict "context" . "flag" "git/config" "key" "defaultBranch" "type" "string") | fromJson -}}
+{{- /*
+  The rules of `git check-ref-format --branch` that apply to these characters (git is not called
+  at render time): a name git rejects here makes every `git init` fail.
+*/ -}}
+{{- $why := "" -}}
 {{- if not (regexMatch "^[A-Za-z0-9._/-]+$" $branch) -}}
-  {{- fail (printf "feature flag \"git/config\": setting \"defaultBranch\" must be a branch name of letters, digits, `.`, `_`, `/` and `-`, got %q" $branch) -}}
+  {{- $why = "only letters, digits, `.`, `_`, `/` and `-`" -}}
+{{- else if eq $branch "HEAD" -}}
+  {{- $why = "not HEAD" -}}
+{{- else if hasPrefix "-" $branch -}}
+  {{- $why = "no leading `-`" -}}
+{{- else if or (hasPrefix "/" $branch) (hasSuffix "/" $branch) -}}
+  {{- $why = "no leading or trailing `/`" -}}
+{{- else if contains "//" $branch -}}
+  {{- $why = "no `//`" -}}
+{{- else if contains ".." $branch -}}
+  {{- $why = "no `..`" -}}
+{{- else if hasSuffix "." $branch -}}
+  {{- $why = "no trailing `.`" -}}
+{{- else -}}
+  {{- range splitList "/" $branch -}}
+    {{- if and (not $why) (hasPrefix "." .) -}}
+      {{- $why = "no part (between `/`) that starts with `.`" -}}
+    {{- else if and (not $why) (hasSuffix ".lock" .) -}}
+      {{- $why = "no part (between `/`) that ends with `.lock`" -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- if $why -}}
+  {{- fail (printf "feature flag \"git/config\": setting \"defaultBranch\" must be a branch name git accepts (%s), got %q" $why $branch) -}}
 {{- end -}}
 [init]
 	defaultBranch = {{ $branch }}
