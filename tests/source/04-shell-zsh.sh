@@ -78,29 +78,38 @@ mapping() {
 }
 use_config "darwin" "machine" "full"
 check "darwin machine: [PS] and [ST], then the default title.pathPrefixes" \
-  '[PS]:/h/Projects/personal|[ST]:/h/Projects/smartertravel|[TMP]:/tmp|[TMP]:/t|' "$(mapping)"
+  '[PS]:/h/Projects/Personal|[ST]:/h/Projects/Smartertravel|[TMP]:/tmp|[TMP]:/t|' "$(mapping)"
+check "darwin machine/minimal: [PS] and [ST]" '[PS]:/h/Projects/Personal|[ST]:/h/Projects/Smartertravel|[TMP]:/tmp|[TMP]:/t|' \
+  "$(mapping --override-data "$(profile_override darwin machine minimal)")"
 use_config "linux/alpine" "docker" "lite"
-check "linux/alpine docker/lite: [PS], no [ST]" '[PS]:/h/Projects/personal|[TMP]:/tmp|[TMP]:/t|' "$(mapping)"
-for combination in "linux/ubuntu machine full" "linux/debian docker minimal" "linux/ubuntu actions lite"; do
+check "linux/alpine docker/lite: [PS] and [ST]" '[PS]:/h/Projects/Personal|[ST]:/h/Projects/Smartertravel|[TMP]:/tmp|[TMP]:/t|' "$(mapping)"
+for combination in "linux/ubuntu machine lite" "linux/ubuntu machine full" "linux/debian docker full" \
+  "linux/ubuntu docker lite" "linux/ubuntu actions lite" "linux/ubuntu actions full"; do
   # shellcheck disable=SC2086 # split into the three arguments
-  check "$combination: [PS], no [ST]" '[PS]:/h/Projects/personal|[TMP]:/tmp|[TMP]:/t|' \
-    "$(mapping --override-data "$(profile_override $combination)")"
+  check "$combination: [PS] and [ST]" '[PS]:/h/Projects/Personal|[ST]:/h/Projects/Smartertravel|[TMP]:/tmp|[TMP]:/t|' "$(mapping --override-data "$(profile_override $combination)")"
+done
+for combination in "linux/ubuntu machine minimal" "linux/alpine docker minimal" "linux/debian docker minimal" \
+  "linux/ubuntu docker minimal"; do
+  # shellcheck disable=SC2086 # split into the three arguments
+  check "$combination: [PS], no [ST]" '[PS]:/h/Projects/Personal|[TMP]:/tmp|[TMP]:/t|' "$(mapping --override-data "$(profile_override $combination)")"
 done
 for platform in linux/alpine linux/debian linux/ubuntu; do
   check "$platform docker/none: neither" '[TMP]:/tmp|[TMP]:/t|' \
     "$(mapping --override-data "$(profile_override "$platform" docker none)")"
 done
+## the cases below change one flag or setting on top of docker/minimal (kamontat/directory only)
+use_config "linux/alpine" "docker" "minimal"
 check "shortName and name from a later layer change the label and the folder" \
   '[ME]:/h/Projects/home|[TMP]:/tmp|[TMP]:/t|' \
   "$(mapping --override-data "$(flag_override kamontat/directory '{"settings":{"shortName":"me","name":"home"}}')")"
-check "config/directories root from a later layer" '[PS]:/h/src/kc/personal|[TMP]:/tmp|[TMP]:/t|' \
+check "config/directories root from a later layer" '[PS]:/h/src/kc/Personal|[TMP]:/tmp|[TMP]:/t|' \
   "$(mapping --override-data "$(flag_override config/directories '{"settings":{"root":"src/kc"}}')")"
 check "kamontat/directory off: no [PS]" '[TMP]:/tmp|[TMP]:/t|' \
   "$(mapping --override-data "$(flag_override kamontat/directory '{"value":false}')")"
 check "smartertravel/directory on: [ST] after [PS]" \
-  '[PS]:/h/Projects/personal|[ST]:/h/Projects/smartertravel|[TMP]:/tmp|[TMP]:/t|' \
+  '[PS]:/h/Projects/Personal|[ST]:/h/Projects/Smartertravel|[TMP]:/tmp|[TMP]:/t|' \
   "$(mapping --override-data "$(flag_override smartertravel/directory '{"value":true}')")"
-check "title.pathPrefixes after the folders" '[PS]:/h/Projects/personal|[X]:/x|' \
+check "title.pathPrefixes after the folders" '[PS]:/h/Projects/Personal|[X]:/x|' \
   "$(mapping --override-data "$(setting '{"title":{"pathPrefixes":["[X]:/x"]}}')")"
 ## dir_mapping <root> - the entries for a config/directories root from a later layer
 dir_mapping() {
@@ -110,14 +119,15 @@ dir_mapping() {
 ## backticks and quotes included); the folder is still written in single quotes after "$HOME",
 ## so only $HOME is expanded
 check_contains "entry: only \$HOME expanded, the folder in single quotes" "$(zshrc)" \
-  '  "[PS]:$HOME"'"'/Projects/personal'"
+  '  "[PS]:$HOME"'"'/Projects/Personal'"
 check "root with every accepted punctuation: literal" \
-  '[PS]:/h/src/kc.v2_x-y/personal|[TMP]:/tmp|[TMP]:/t|' "$(dir_mapping 'src/kc.v2_x-y')"
-check "title.pathPrefixes stay expanded by zsh" '[PS]:/h/Projects/personal|[H]:/h/x|[T]:/t|' \
+  '[PS]:/h/src/kc.v2_x-y/Personal|[TMP]:/tmp|[TMP]:/t|' "$(dir_mapping 'src/kc.v2_x-y')"
+check "title.pathPrefixes stay expanded by zsh" '[PS]:/h/Projects/Personal|[H]:/h/x|[T]:/t|' \
   "$(mapping --override-data "$(setting '{"title":{"pathPrefixes":["[H]:$HOME/x","[T]:${TMPDIR%/}"]}}')")"
 rendered="$(zshrc --override-data "$(flag_override kamontat/directory '{"settings":{"shortName":"PS"}}')" 2>&1 || true)"
 check "a bad directory setting fails the title render" "yes" \
   "$([[ "$rendered" == *'setting "shortName" must be lowercase letters and digits; got "PS"'* ]] && echo yes || echo no)"
+use_config "linux/alpine" "docker" "lite"
 
 log ""
 log "-- settings the template rejects"
@@ -130,7 +140,7 @@ check "title.mode: none renders no title section" "0" "$(grep -c -e 'Zsh title' 
 check_contains "title.mode: none keeps the next section" "$rendered" '### Cleanup'
 rendered="$(zshrc --override-data "$(setting '{"title":{"pathPrefixes":[]}}')")"
 check_contains "title.pathPrefixes: [] still sets the title" "$rendered" 'precmd_functions+=(__ztitle)'
-check "title.pathPrefixes: [] leaves only the folders" '[PS]:/h/Projects/personal|' \
+check "title.pathPrefixes: [] leaves only the folders" '[PS]:/h/Projects/Personal|[ST]:/h/Projects/Smartertravel|' \
   "$(mapping --override-data "$(setting '{"title":{"pathPrefixes":[]}}')")"
 zshrc_fails "title.mode: unknown name" 'setting "title.mode" must be one of: none, path; got "off"' '{"title":{"mode":"off"}}'
 zshrc_fails "title.mode: not a string" 'setting "title.mode" must be string here, got boolean: false' '{"title":{"mode":false}}'

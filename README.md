@@ -11,8 +11,8 @@ writes what the enabled flags manage:
 | `shell/zsh` | `~/.zshrc`: core zsh only (env, PATH, history, aliases, key bindings, completion, title) | `keymap`, `history.shared`, `history.size`, `paths`, `title.mode`, `title.pathPrefixes` |
 | `vcs/git` | `~/.gitconfig`: plain git settings (core, init, log, blame, colors, aliases, push, pull, column, rerere, branch); no identity, signing, credentials, git-lfs or `includeIf` | `editor`, `defaultBranch` |
 | `config/directories` | nothing alone (on by default): the root folder of the `<group>/directory` flags | `root` (relative to `$HOME`, `Projects`) |
-| `kamontat/directory` | `~/<root>/<name>` (`~/Projects/personal`), created on apply, never removed, listed in `~/.local/share/kdf/directories.txt`; zsh title prefix `[PS]` | `name`, `shortName` |
-| `smartertravel/directory` | `~/<root>/<name>` (`~/Projects/smartertravel`, mac only), created on apply, never removed, listed in `~/.local/share/kdf/directories.txt`; zsh title prefix `[ST]` | `name`, `shortName` |
+| `kamontat/directory` | `~/<root>/<name>` (`~/Projects/Personal`; every layer except docker `none`), created on apply, never removed, listed in `~/.local/share/kdf/directories.txt`; zsh title prefix `[PS]` | `name`, `shortName` |
+| `smartertravel/directory` | `~/<root>/<name>` (`~/Projects/Smartertravel`; the mac, and lite or higher elsewhere: not linux `machine/minimal`, docker `minimal` or `none`), created on apply, never removed, listed in `~/.local/share/kdf/directories.txt`; zsh title prefix `[ST]` | `name`, `shortName` |
 
 A folder deleted by hand is not created again by a plain `chezmoi apply`: the script is
 `run_onchange_`, so it runs only when its text (the folder list) changes. `kdf-verify.sh` reports
@@ -200,7 +200,7 @@ flag helpers and `settings/helpers/get` return JSON: pipe to `fromJson`.
 
 `directories/helpers/path` takes one `<group>/directory` flag and returns
 `{"path": "<root>/<name>", "shortName": "<shortName>"}`: `root` from `config/directories`, the
-path relative to `$HOME` (`Projects/personal`). Both `root` and `name` take an allowlist: a
+path relative to `$HOME` (`Projects/Personal`). Both `root` and `name` take an allowlist: a
 `name`, and each `/`-separated segment of `root`, is letters, digits, `.`, `_` and `-` only and not
 `.` or `..`; `root` has no empty segment (no leading, trailing or double `/`). Anything else (a
 space, `~`, `$`, `:`, glob or regex characters, quotes) fails the render: the zsh title splits its

@@ -85,8 +85,8 @@ else
     "./.config ./.config/kdf-probe ./.config/kdf-probe/file ./.kdf-external ./.kdf-probe " \
     "$(dst_files | tr ' ' '\n' | grep -vxF -e "./${real//$'\n'/$'\n'./}" | tr '\n' ' ' | sed 's/  *$/ /')"
   check "apply runs the scripts" "./ran-root ./ran-scripts " "$(ran)"
-  check "apply runs the real script (~/Projects/personal in the HOME of cz)" "yes" \
-    "$([ -d "$EXP_DIR/home/Projects/personal" ] && echo yes || echo no)"
+  check "apply runs the real script (~/Projects/Personal in the HOME of cz)" "yes" \
+    "$([ -d "$EXP_DIR/home/Projects/Personal" ] && echo yes || echo no)"
 fi
 
 finish

@@ -281,18 +281,18 @@ list() { printf 'includeTemplate "cdata/featureFlags/helpers/list" (dict "contex
 check "list: names, sorted" "config/directories kamontat/directory shell/zsh smartertravel/directory test/a-off test/b-on test/c-int vcs/git " \
   "$(render "{{ range $(list '') }}{{ .name }} {{ end }}")"
 check "list: resolved like get (enabled, value, description)" \
-  "config/directories=true:true kamontat/directory=true:true shell/zsh=true:true smartertravel/directory=false:false test/a-off=false:false:a is off test/b-on=true:true:b is on test/c-int=true:2: vcs/git=true:true " \
+  "config/directories=true:true kamontat/directory=true:true shell/zsh=true:true smartertravel/directory=true:true test/a-off=false:false:a is off test/b-on=true:true:b is on test/c-int=true:2: vcs/git=true:true " \
   "$(render "{{ range $(list '') }}{{ .name }}={{ .enabled }}:{{ .value }}{{ if hasPrefix \"test/\" .name }}:{{ .description }}{{ end }} {{ end }}")"
-check "list enabled true: only enabled" "config/directories kamontat/directory shell/zsh test/b-on test/c-int vcs/git " \
+check "list enabled true: only enabled" "config/directories kamontat/directory shell/zsh smartertravel/directory test/b-on test/c-int vcs/git " \
   "$(render "{{ range $(list '"enabled" true') }}{{ .name }} {{ end }}")"
-check "list enabled false: only disabled" "smartertravel/directory test/a-off " \
+check "list enabled false: only disabled" "test/a-off " \
   "$(render "{{ range $(list '"enabled" false') }}{{ .name }} {{ end }}")"
-check "list: follows the layers" "config/directories kamontat/directory shell/zsh test/a-off test/c-int vcs/git " \
+check "list: follows the layers" "config/directories kamontat/directory shell/zsh smartertravel/directory test/a-off test/c-int vcs/git " \
   "$(render "{{ range $(list '"enabled" true') }}{{ .name }} {{ end }}" \
     --override-data '{"_overrides":{"featureFlags":{"test/a-off":{"value":true},"test/b-on":{"value":false}}}}')"
 check "list: empty when nothing matches" "[]" \
   "$(render '{{ includeTemplate "cdata/featureFlags/helpers/list" (dict "context" . "enabled" false) }}' \
-    --override-data '{"_overrides":{"featureFlags":{"test/a-off":{"value":true},"smartertravel/directory":{"value":true}}}}')"
+    --override-data "$(flag_override test/a-off '{"value":true}')")"
 check_fails "list: enabled must be a boolean" 'cdata/featureFlags/helpers/list: enabled must be true or false' \
   "{{ $(list '"enabled" "yes"') }}"
 check_fails "list: needs the root data" 'cdata helpers need the root data' \

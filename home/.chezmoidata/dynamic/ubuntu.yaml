@@ -1,7 +1,11 @@
 _dynamic:
   linux/ubuntu:
     machine: {}
-    machine/minimal: {}
+    machine/minimal:
+      featureFlags:
+        ## minimal: the personal projects folder only
+        smartertravel/directory:
+          value: false
     machine/lite: {}
     machine/full: {}
 
@@ -13,7 +17,13 @@ _dynamic:
           value: false
         kamontat/directory:
           value: false
-    docker/minimal: {}
+        smartertravel/directory:
+          value: false
+    docker/minimal:
+      featureFlags:
+        ## minimal: the personal projects folder only
+        smartertravel/directory:
+          value: false
     docker/lite: {}
     docker/full: {}
 

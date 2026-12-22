@@ -4,5 +4,9 @@ _base:
       value: true
     vcs/git:
       value: true
+    ## project folders: both on by default; minimal variants of linux and docker none turn
+    ## them off in dynamic/<platform>.yaml
     kamontat/directory:
+      value: true
+    smartertravel/directory:
       value: true

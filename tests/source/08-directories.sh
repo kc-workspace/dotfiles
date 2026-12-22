@@ -47,8 +47,8 @@ tree() {
   (cd "$1" && find . -mindepth 1 | sort | tr '\n' '|')
 }
 
-kp='mkdir -p "$HOME"/'"'Projects/personal'"
-sp='mkdir -p "$HOME"/'"'Projects/smartertravel'"
+kp='mkdir -p "$HOME"/'"'Projects/Personal'"
+sp='mkdir -p "$HOME"/'"'Projects/Smartertravel'"
 
 log ""
 log "-- flags (definitions and layers)"
@@ -65,19 +65,33 @@ enabled() {
 }
 check "darwin machine/full: all three" "true true true " "$(enabled darwin machine full)"
 check "darwin machine/minimal: all three" "true true true " "$(enabled darwin machine minimal)"
-for combination in "linux/alpine docker lite" "linux/debian docker minimal" "linux/ubuntu docker full" \
-  "linux/ubuntu machine full" "linux/ubuntu actions lite"; do
+check "darwin machine/lite: all three" "true true true " "$(enabled darwin machine lite)"
+## linux: lite or higher gets both folders, minimal the personal one only
+for platform in linux/alpine linux/debian linux/ubuntu; do
+  for variant in lite full; do
+    check "$platform docker/$variant: all three" "true true true " "$(enabled "$platform" docker "$variant")"
+  done
+  check "$platform docker/minimal: root and personal only" "true true false " "$(enabled "$platform" docker minimal)"
+done
+check "linux/ubuntu machine/minimal: root and personal only" "true true false " "$(enabled linux/ubuntu machine minimal)"
+for combination in "linux/ubuntu machine lite" "linux/ubuntu machine full" "linux/ubuntu actions lite" \
+  "linux/ubuntu actions full"; do
   # shellcheck disable=SC2086 # split into the three arguments
-  check "$combination: root and personal only" "true true false " "$(enabled $combination)"
+  check "$combination: all three" "true true true " "$(enabled $combination)"
 done
 for platform in linux/alpine linux/debian linux/ubuntu; do
   check "$platform docker/none: none" "false false false " "$(enabled "$platform" docker none)"
 done
 
+
+## from here on the config is docker/minimal (kamontat/directory only); a case turns other flags
+## on or off with an override
+use_config "linux/alpine" "docker" "minimal"
+
 log ""
 log "-- cdata/directories/helpers/path"
-check "kamontat/directory" '{"path":"Projects/personal","shortName":"ps"}' "$(path_of kamontat/directory)"
-check "smartertravel/directory" '{"path":"Projects/smartertravel","shortName":"st"}' "$(path_of smartertravel/directory)"
+check "kamontat/directory" '{"path":"Projects/Personal","shortName":"ps"}' "$(path_of kamontat/directory)"
+check "smartertravel/directory" '{"path":"Projects/Smartertravel","shortName":"st"}' "$(path_of smartertravel/directory)"
 check "settings from a later layer" '{"path":"src/kc/home.v2_x-y","shortName":"me2"}' \
   "$(path_of kamontat/directory --override-data \
     '{"_overrides":{"featureFlags":{"config/directories":{"settings":{"root":"src/kc"}},"kamontat/directory":{"settings":{"name":"home.v2_x-y","shortName":"me2"}}}}}')"
@@ -121,7 +135,7 @@ log ""
 log "-- the script, rendered"
 rendered="$(script)"
 check "starts with the shebang" "#!/usr/bin/env bash" "$(head -n 1 <<<"$rendered")"
-check "linux/alpine docker/lite: one mkdir (kamontat)" "$kp|" "$(mkdirs "$rendered")"
+check "linux/alpine docker/minimal: one mkdir (kamontat)" "$kp|" "$(mkdirs "$rendered")"
 check "bash -n" "status=0" "$(bash -n <<<"$rendered" 2>&1 && echo status=0)"
 check "no template text left" "0" "$(grep -c -e '{{' -e '<no value>' <<<"$rendered")"
 check "darwin machine/full: two mkdir" "$kp|$sp|" \
@@ -135,7 +149,7 @@ for platform in linux/alpine linux/debian linux/ubuntu; do
     "$(script --override-data "$(profile_override "$platform" docker none)" | wc -c | tr -d ' ')"
 done
 rendered="$(script --override-data '{"_overrides":{"featureFlags":{"config/directories":{"settings":{"root":"src/kc.v2_x-y"}}}}}')"
-check "root with every accepted punctuation, in single quotes" 'mkdir -p "$HOME"/'"'src/kc.v2_x-y/personal'|" "$(mkdirs "$rendered")"
+check "root with every accepted punctuation, in single quotes" 'mkdir -p "$HOME"/'"'src/kc.v2_x-y/Personal'|" "$(mkdirs "$rendered")"
 
 log ""
 log "-- the state file ~/.local/share/kdf/directories.txt and the script hash"
@@ -152,18 +166,20 @@ state_lines() {
 hash_of() {
   sed -n 's/^## directories hash: //p' <<<"$1"
 }
-kl='Projects/personal  # flag: kamontat/directory'
-sl='Projects/smartertravel  # flag: smartertravel/directory'
+kl='Projects/Personal  # flag: kamontat/directory'
+sl='Projects/Smartertravel  # flag: smartertravel/directory'
 header='## ~/.local/share/kdf/directories.txt: the folders of the enabled <group>/directory feature flags,'
 rendered_state="$(state)"
 check "header first" "$header" "$(head -n 1 <<<"$rendered_state")"
 check "no template text left" "0" "$(grep -c -e '{{' -e '<no value>' <<<"$rendered_state")"
-check "linux/alpine docker/lite: personal only" "$kl|" "$(state_lines)"
-check "darwin machine/full: personal, then smartertravel" "$kl|$sl|" \
+check "linux/alpine docker/minimal: Personal only" "$kl|" "$(state_lines)"
+check "linux/alpine docker/lite: Personal, then Smartertravel" "$kl|$sl|" \
+  "$(state_lines --override-data "$(profile_override linux/alpine docker lite)")"
+check "darwin machine/full: Personal, then Smartertravel" "$kl|$sl|" \
   "$(state_lines --override-data "$(profile_override darwin machine full)")"
-for combination in "linux/ubuntu machine full" "linux/debian docker minimal" "linux/ubuntu actions lite"; do
+for combination in "linux/ubuntu machine minimal" "linux/debian docker minimal"; do
   # shellcheck disable=SC2086 # split into the three arguments
-  check "$combination: personal only" "$kl|" "$(state_lines --override-data "$(profile_override $combination)")"
+  check "$combination: Personal only" "$kl|" "$(state_lines --override-data "$(profile_override $combination)")"
 done
 for platform in linux/alpine linux/debian linux/ubuntu; do
   check "$platform docker/none: the header only" \
@@ -174,7 +190,7 @@ for platform in linux/alpine linux/debian linux/ubuntu; do
 done
 check "order is fixed: smartertravel alone keeps its line" "$sl|" \
   "$(state_lines --override-data '{"_overrides":{"featureFlags":{"kamontat/directory":{"value":false},"smartertravel/directory":{"value":true}}}}')"
-check "overrides change the lines" 'src/kc/home  # flag: kamontat/directory|src/kc/smartertravel  # flag: smartertravel/directory|' \
+check "overrides change the lines" 'src/kc/home  # flag: kamontat/directory|src/kc/Smartertravel  # flag: smartertravel/directory|' \
   "$(state_lines --override-data '{"_overrides":{"featureFlags":{"config/directories":{"settings":{"root":"src/kc"}},"kamontat/directory":{"settings":{"name":"home"}},"smartertravel/directory":{"value":true}}}}')"
 check "a bad setting fails the state file too" "yes" \
   "$(out="$(state --override-data "$(flag_override kamontat/directory '{"settings":{"name":"a/b"}}')" 2>&1)"; [[ "$out" == *'setting "name" must be one folder name'* ]] && echo yes || echo no)"
@@ -202,15 +218,15 @@ log "-- the script, run with bash on a temp HOME"
 shome="$EXP_DIR/shome"
 mkdir -p "$shome"
 both="$(script --override-data "$(profile_override darwin machine full)")"
-check "creates both folders" "status=0 ./Projects|./Projects/personal|./Projects/smartertravel|" \
+check "creates both folders" "status=0 ./Projects|./Projects/Personal|./Projects/Smartertravel|" \
   "$(run_script "$shome" "$both") $(tree "$shome")"
 check "runs again without an error" "status=0" "$(run_script "$shome" "$both")"
-touch "$shome/Projects/smartertravel/keep"
+touch "$shome/Projects/Smartertravel/keep"
 check "only creates: a later run without smartertravel keeps its folder and files" \
-  "status=0 ./Projects|./Projects/personal|./Projects/smartertravel|./Projects/smartertravel/keep|" \
+  "status=0 ./Projects|./Projects/Personal|./Projects/Smartertravel|./Projects/Smartertravel/keep|" \
   "$(run_script "$shome" "$(script)") $(tree "$shome")"
 rm -rf "$shome" && mkdir -p "$shome"
-check "a root with every accepted punctuation" "status=0 ./src|./src/kc.v2_x-y|./src/kc.v2_x-y/personal|" \
+check "a root with every accepted punctuation" "status=0 ./src|./src/kc.v2_x-y|./src/kc.v2_x-y/Personal|" \
   "$(run_script "$shome" "$rendered") $(tree "$shome")"
 
 log ""
@@ -223,24 +239,26 @@ log "-- apply path ($MARKER exists)"
 ## the script runs with the HOME of cz ($EXP_DIR/home), not the destination
 ahome="$EXP_DIR/home"
 run init --promptDefaults >/dev/null
-off='{"_overrides":{"featureFlags":{"config/directories":{"value":false},"kamontat/directory":{"value":false}}}}'
+## init detects the profile (docker or actions, both folders by default); the cases set the flags
+off='{"_overrides":{"featureFlags":{"config/directories":{"value":false},"kamontat/directory":{"value":false},"smartertravel/directory":{"value":false}}}}'
+st_off="$(flag_override smartertravel/directory '{"value":false}')"
 run apply --force --override-data "$off" >/dev/null
 check "no group flag: the empty script creates nothing" "no" "$([ -e "$ahome/Projects" ] && echo yes || echo no)"
-run apply --force >/dev/null
-check "kamontat/directory: ~/Projects/personal only" "./Projects/personal|" \
+run apply --force --override-data "$st_off" >/dev/null
+check "kamontat/directory: ~/Projects/Personal only" "./Projects/Personal|" \
   "$(tree "$ahome" | tr '|' '\n' | grep '^./Projects/' | tr '\n' '|')"
 st_on="$(flag_override smartertravel/directory '{"value":true}')"
 run apply --force --override-data "$st_on" >/dev/null
-check "smartertravel/directory on: both" "./Projects/personal|./Projects/smartertravel|" \
+check "smartertravel/directory on: both" "./Projects/Personal|./Projects/Smartertravel|" \
   "$(tree "$ahome" | tr '|' '\n' | grep '^./Projects/' | tr '\n' '|')"
-touch "$ahome/Projects/smartertravel/keep"
-run apply --force >/dev/null
+touch "$ahome/Projects/Smartertravel/keep"
+run apply --force --override-data "$st_off" >/dev/null
 check "smartertravel/directory off later: its folder and its file stay" \
-  "./Projects/personal|./Projects/smartertravel|./Projects/smartertravel/keep|" \
+  "./Projects/Personal|./Projects/Smartertravel|./Projects/Smartertravel/keep|" \
   "$(tree "$ahome" | tr '|' '\n' | grep '^./Projects/' | tr '\n' '|')"
 run apply --force --override-data "$off" >/dev/null
 check "every flag off later: nothing removed" \
-  "./Projects/personal|./Projects/smartertravel|./Projects/smartertravel/keep|" \
+  "./Projects/Personal|./Projects/Smartertravel|./Projects/Smartertravel/keep|" \
   "$(tree "$ahome" | tr '|' '\n' | grep '^./Projects/' | tr '\n' '|')"
 check "nothing in the destination" "no" "$([ -e "$EXP_DIR/dst/Projects" ] && echo yes || echo no)"
 state_file="$EXP_DIR/dst/.local/share/kdf/directories.txt"
@@ -253,21 +271,21 @@ run apply --force --override-data "$st_on" >/dev/null
 check "state file managed" ".local/share/kdf/directories.txt" "$(run managed | grep -xF .local/share/kdf/directories.txt)"
 check "state file is the rendered template" "same" \
   "$(state --override-data "$st_on" | cmp -s - "$state_file" && echo same || echo different)"
-check "every folder in the state file exists" "./Projects/personal|./Projects/smartertravel|" \
+check "every folder in the state file exists" "./Projects/Personal|./Projects/Smartertravel|" \
   "$(sed -n 's/^\(.*\)  # flag: .*$/\1/p' "$state_file" | while IFS= read -r d; do [ -d "$ahome/$d" ] && printf './%s|' "$d"; done)"
 check "diff after the apply: empty" "" "$(run diff --no-pager --override-data "$st_on")"
-diff_out="$(run diff --no-pager --exclude=scripts)"
+diff_out="$(run diff --no-pager --exclude=scripts --override-data "$st_off")"
 check "diff when smartertravel goes off: its line removed from the state file" "yes" \
   "$(grep -qxF -- "-$sl" <<<"$diff_out" && grep -qxF -- " $kl" <<<"$diff_out" && echo yes || echo no)"
 
 log ""
 log "-- apply path: a folder deleted by hand (README, recovery)"
 run apply --force >/dev/null
-rm -r "$ahome/Projects/personal"
+rm -r "$ahome/Projects/Personal"
 run apply --force >/dev/null
-check "run_onchange_: a plain apply does not create it again" "no" "$([ -d "$ahome/Projects/personal" ] && echo yes || echo no)"
+check "run_onchange_: a plain apply does not create it again" "no" "$([ -d "$ahome/Projects/Personal" ] && echo yes || echo no)"
 run state delete --bucket=entryState --key="$EXP_DIR/dst/.chezmoiscripts/directories.sh" >/dev/null
 run apply --force >/dev/null
-check "after state delete of the script entry, apply creates it" "yes" "$([ -d "$ahome/Projects/personal" ] && echo yes || echo no)"
+check "after state delete of the script entry, apply creates it" "yes" "$([ -d "$ahome/Projects/Personal" ] && echo yes || echo no)"
 
 finish

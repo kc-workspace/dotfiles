@@ -9,6 +9,6 @@ _definitions:
         value: false
         settings:
           ## folder under config/directories root
-          name: smartertravel
+          name: Smartertravel
           ## short id, terminal title prefix [ST] (lowercase letters and digits)
           shortName: st

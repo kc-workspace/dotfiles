@@ -1,10 +1,6 @@
 _dynamic:
   darwin:
-    machine:
-      featureFlags:
-        ## work projects exist on the mac only
-        smartertravel/directory:
-          value: true
+    machine: {}
     machine/minimal: {}
     machine/lite: {}
     machine/full: {}
