@@ -88,22 +88,37 @@ check "no step of the lint job has a condition" "" "$(job lint | grep -E '^     
 ## workflow, job or step level, and no `with:` (the action has no inputs; `entrypoint` / `args`
 ## of a docker action would change the run)
 lint_env_allowed=""
-## env_keys - the keys of every `env:` block in the text on stdin, one per line; a flow map
-## (`env: {...}`) or a value (`env: ${{ ... }}`) prints `<inline env>`
+## key_re <name> - an extended regex for a YAML key <name> at the start of a (trimmed) line, in
+## any spelling YAML accepts: plain, "quoted" or 'quoted', spaces before the colon, after `- `
+key_re() { printf '^(- +)?("%s"|\x27%s\x27|%s) *:( |$)' "$1" "$1" "$1"; }
+## env_keys - the keys of every `env:` block in the text on stdin, one per line, without quotes;
+## a flow map (`env: {...}`) or a value (`env: ${{ ... }}`) prints `<inline env>`
 env_keys() {
-  awk '
+  awk -v env_re="$(key_re env)" '
     /^ *(#|$)/ { next }
     {
       match($0, /^ */); indent = RLENGTH; line = substr($0, indent + 1)
       if (on && indent <= env_indent) on = 0
-      if (on) { if (key_indent < 0) key_indent = indent; if (indent == key_indent) { sub(/:.*/, "", line); print line }; next }
-      if (line ~ /^(- )?env:/) {
-        rest = line; sub(/^(- )?env: */, "", rest)
+      if (on) {
+        if (key_indent < 0) key_indent = indent
+        if (indent == key_indent) { sub(/ *:.*/, "", line); gsub(/["\047]/, "", line); print line }
+        next
+      }
+      if (line ~ env_re) {
+        rest = line; sub(/^[^:]*: */, "", rest)
         if (rest != "") { print "<inline env>"; next }
-        on = 1; env_indent = indent + (line ~ /^- / ? 2 : 0); key_indent = -1
+        match(line, /^(- +)?/); on = 1; env_indent = indent + RLENGTH; key_indent = -1
       }
     }
   '
+}
+## top_level <file> - the top-level blocks of a workflow file (each key with the lines below it)
+## whose key is <key> in any spelling
+top_level() {
+  awk -v re="$(key_re "$2")" '
+    /^[^ #]/ { on = ($0 ~ re) }
+    on { print }
+  ' "$1"
 }
 ## not_allowed - the lines on stdin that are not in $lint_env_allowed
 not_allowed() {
@@ -113,12 +128,15 @@ not_allowed() {
   done
 }
 check "no workflow-level env (it reaches the lint job)" "" \
-  "$(sed -n '/^env:/,/^[^ #]/p' "$workflow" | sed '$d' | env_keys | not_allowed | one_line)$(grep -E '^env: *[^ ]' "$workflow")"
+  "$(top_level "$workflow" env | env_keys | not_allowed | one_line)"
 check "no env on the lint job or its steps, except the allow-list" "" \
   "$(job lint | env_keys | not_allowed | one_line)"
-check "no with: in the lint job (MegaLinter has no inputs)" "" "$(job lint | grep -nE '^ *(- )?with:')"
-check "no step writes \$GITHUB_ENV (it would set env for MegaLinter)" "" \
-  "$(grep -n 'GITHUB_ENV' "$workflow" "$REPO/scripts/check-megalinter-pins.sh")"
+check "no with: in the lint job (MegaLinter has no inputs)" "" \
+  "$(job lint | sed 's/^ *//' | grep -nE "$(key_re with)")"
+## $GITHUB_ENV carries over to the later steps of the same job only: the lint job and the pin
+## script it runs must not touch it; lite and full may
+check "nothing in the lint job or the pin script writes \$GITHUB_ENV (it would set env for MegaLinter)" "" \
+  "$(job lint | grep -n 'GITHUB_ENV'; grep -n 'GITHUB_ENV' "$REPO/scripts/check-megalinter-pins.sh")"
 check ".mega-linter.yml enables exactly the four linters" \
   "- ACTION_ACTIONLINT - BASH_SHELLCHECK - YAML_YAMLLINT - MARKDOWN_MARKDOWNLINT" \
   "$(block ENABLE_LINTERS "$megalinter" | grep '^  - ' | xargs)"

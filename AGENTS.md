@@ -43,8 +43,9 @@ configs are `.yamllint.yml` and `.markdownlint.yaml` (actionlint, shellcheck: de
 `mise.toml` pins the versions of the MegaLinter release the action uses: change both together
 (the job's first step, `mise run linters:pins`, fails until they agree).
 MegaLinter is configured only in `.mega-linter.yml`: no MegaLinter setting in the workflow (no
-`env:` at workflow, job or step level that reaches the lint job, no `with:` on the action, nothing
-written to `$GITHUB_ENV`); `tests/source/08-ci-linters.sh` fails on any.
+`env:` at workflow level or on the lint job or its steps, in any spelling of the key, no `with:` on
+the action, and nothing in the lint job or `scripts/check-megalinter-pins.sh` writing
+`$GITHUB_ENV`; `lite` and `full` may use it); `tests/source/08-ci-linters.sh` fails on any.
 Fix what a linter reports. Turn a rule off for the whole repository in its config file, with the
 reason above it. An inline directive (`# shellcheck disable=...`, `# yamllint disable-line ...`)
 is allowed for one line or one file, with the reason in a comment next to it (on the same line,
