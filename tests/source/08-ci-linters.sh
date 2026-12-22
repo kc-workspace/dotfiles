@@ -82,6 +82,43 @@ check "steps: the pin check, then MegaLinter" \
 check "the pin check runs scripts/check-megalinter-pins.sh" "run: scripts/check-megalinter-pins.sh" \
   "$(job lint | sed -n '/name: Check MegaLinter pins/,/run:/p' | grep 'run:' | sed 's/^ *//')"
 check "no step of the lint job has a condition" "" "$(job lint | grep -E '^        if:')"
+## MegaLinter is configured only in .mega-linter.yml: it also reads its settings from the
+## environment (FILTER_REGEX_EXCLUDE, DISABLE_ERRORS, VALIDATE_ALL_CODEBASE, MEGALINTER_CONFIG,
+## ...), so the workflow may give the lint job no environment except the allow-list below, at
+## workflow, job or step level, and no `with:` (the action has no inputs; `entrypoint` / `args`
+## of a docker action would change the run)
+lint_env_allowed=""
+## env_keys - the keys of every `env:` block in the text on stdin, one per line; a flow map
+## (`env: {...}`) or a value (`env: ${{ ... }}`) prints `<inline env>`
+env_keys() {
+  awk '
+    /^ *(#|$)/ { next }
+    {
+      match($0, /^ */); indent = RLENGTH; line = substr($0, indent + 1)
+      if (on && indent <= env_indent) on = 0
+      if (on) { if (key_indent < 0) key_indent = indent; if (indent == key_indent) { sub(/:.*/, "", line); print line }; next }
+      if (line ~ /^(- )?env:/) {
+        rest = line; sub(/^(- )?env: */, "", rest)
+        if (rest != "") { print "<inline env>"; next }
+        on = 1; env_indent = indent + (line ~ /^- / ? 2 : 0); key_indent = -1
+      }
+    }
+  '
+}
+## not_allowed - the lines on stdin that are not in $lint_env_allowed
+not_allowed() {
+  local key
+  while IFS= read -r key; do
+    [[ " $lint_env_allowed " == *" $key "* ]] || printf '%s\n' "$key"
+  done
+}
+check "no workflow-level env (it reaches the lint job)" "" \
+  "$(sed -n '/^env:/,/^[^ #]/p' "$workflow" | sed '$d' | env_keys | not_allowed | one_line)$(grep -E '^env: *[^ ]' "$workflow")"
+check "no env on the lint job or its steps, except the allow-list" "" \
+  "$(job lint | env_keys | not_allowed | one_line)"
+check "no with: in the lint job (MegaLinter has no inputs)" "" "$(job lint | grep -nE '^ *(- )?with:')"
+check "no step writes \$GITHUB_ENV (it would set env for MegaLinter)" "" \
+  "$(grep -n 'GITHUB_ENV' "$workflow" "$REPO/scripts/check-megalinter-pins.sh")"
 check ".mega-linter.yml enables exactly the four linters" \
   "- ACTION_ACTIONLINT - BASH_SHELLCHECK - YAML_YAMLLINT - MARKDOWN_MARKDOWNLINT" \
   "$(block ENABLE_LINTERS "$megalinter" | grep '^  - ' | xargs)"
