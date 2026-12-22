@@ -82,12 +82,13 @@ check "settings from a later layer" '{"path":"src/kc/home.v2_x-y","shortName":"m
   "$(path_of kamontat/directory --override-data \
     '{"_overrides":{"featureFlags":{"config/directories":{"settings":{"root":"src/kc"}},"kamontat/directory":{"settings":{"name":"home.v2_x-y","shortName":"me2"}}}}}')"
 root_e='feature flag "config/directories": setting "root" must be a folder relative to $HOME'
-for root in /abs '~/x' '$HOME/x' 'a/../b' '..' '' Projects/ ./Projects a//b Projects/. a:b / 'a*' 'a?' 'a[b' 'a]b' 'a(b' 'a)b' 'a\\b' 'a\tb'; do
-  path_fails "root: \"$root\"" "$root_e: folder names joined by one \`/\` (no empty, \`.\` or \`..\` segment, no leading or trailing \`/\`), without \`~\`, \`\$\`, \`:\`, \`*\`, \`?\`, \`[\`, \`]\`, \`(\`, \`)\`, \`\\\` or a control character; got \"$root\"" \
+for root in /abs '~/x' '$HOME/x' 'a/../b' '..' '' Projects/ ./Projects a//b Projects/. a:b / 'a*' 'a?' 'a[b' 'a]b' 'a(b' 'a)b' 'a\\b' 'a\tb' \
+  'a+b' 'a{b' 'a}b' 'a|b' 'a^b' 'a b' 'a`b' "it's" 'a#b' 'a!b' 'a;b' 'a&b' 'a,b' 'a=b' 'a@b' 'a%b' 'é'; do
+  path_fails "root: \"$root\"" "$root_e: folder names of letters, digits, \`.\`, \`_\` and \`-\` joined by one \`/\` (no empty, \`.\` or \`..\` segment, no leading or trailing \`/\`); got \"$root\"" \
     kamontat/directory "$(flag_override config/directories "{\"settings\":{\"root\":\"$root\"}}")"
 done
 name_e='feature flag "kamontat/directory": setting "name" must be one folder name of letters, digits, `.`, `_` and `-` (not `.` or `..`)'
-for name in a/b .. . '' 'a b' '~x' a:b 'a*' 'a?' 'a[b' 'a]b' 'a(b' 'a)b' 'a\\b'; do
+for name in a/b .. . '' 'a b' '~x' a:b 'a*' 'a?' 'a[b' 'a]b' 'a(b' 'a)b' 'a\\b' 'a+b' 'a{b' 'a}b' 'a|b' 'a^b' 'a`b' "it's" '$x'; do
   path_fails "name: \"$name\"" "$name_e; got \"$name\"" kamontat/directory \
     "$(flag_override kamontat/directory "{\"settings\":{\"name\":\"$name\"}}")"
 done
@@ -133,8 +134,8 @@ for platform in linux/alpine linux/debian linux/ubuntu; do
   check "$platform docker/none: renders empty (0 bytes)" "0" \
     "$(script --override-data "$(profile_override "$platform" docker none)" | wc -c | tr -d ' ')"
 done
-rendered="$(script --override-data '{"_overrides":{"featureFlags":{"config/directories":{"settings":{"root":"it'"'"'s dir"}}}}}')"
-check "root with a ' stays one shell word" 'mkdir -p "$HOME"/'"'it'\\''s dir/personal'|" "$(mkdirs "$rendered")"
+rendered="$(script --override-data '{"_overrides":{"featureFlags":{"config/directories":{"settings":{"root":"src/kc.v2_x-y"}}}}}')"
+check "root with every accepted punctuation, in single quotes" 'mkdir -p "$HOME"/'"'src/kc.v2_x-y/personal'|" "$(mkdirs "$rendered")"
 
 log ""
 log "-- the state file ~/.local/share/kdf/directories.txt and the script hash"
@@ -209,7 +210,7 @@ check "only creates: a later run without smartertravel keeps its folder and file
   "status=0 ./Projects|./Projects/personal|./Projects/smartertravel|./Projects/smartertravel/keep|" \
   "$(run_script "$shome" "$(script)") $(tree "$shome")"
 rm -rf "$shome" && mkdir -p "$shome"
-check "a root with a ' and a space" "status=0 ./it's dir|./it's dir/personal|" \
+check "a root with every accepted punctuation" "status=0 ./src|./src/kc.v2_x-y|./src/kc.v2_x-y/personal|" \
   "$(run_script "$shome" "$rendered") $(tree "$shome")"
 
 log ""

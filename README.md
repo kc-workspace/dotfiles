@@ -200,11 +200,12 @@ flag helpers and `settings/helpers/get` return JSON: pipe to `fromJson`.
 
 `directories/helpers/path` takes one `<group>/directory` flag and returns
 `{"path": "<root>/<name>", "shortName": "<shortName>"}`: `root` from `config/directories`, the
-path relative to `$HOME` (`Projects/personal`). It fails the render on a `root` that is not
-folder names joined by one `/` (empty, a leading, trailing or double `/`, a `.` or `..` segment) or
-that has `~`, `$`, `:`, `*`, `?`, `[`, `]`, `(`, `)`, `\` or a control character (the zsh title
-splits on `:` and matches with `=~`), on a `name` that is not one folder name (letters, digits,
-`.`, `_`, `-`; not `.` or `..`), and on a `shortName` that is not lowercase letters and digits. It does not check
+path relative to `$HOME` (`Projects/personal`). Both `root` and `name` take an allowlist: a
+`name`, and each `/`-separated segment of `root`, is letters, digits, `.`, `_` and `-` only and not
+`.` or `..`; `root` has no empty segment (no leading, trailing or double `/`). Anything else (a
+space, `~`, `$`, `:`, glob or regex characters, quotes) fails the render: the zsh title splits its
+entry at `:` and matches the folder with `=~`, and the state file has one folder per line. A
+`shortName` must be lowercase letters and digits. It does not check
 that the flag is enabled. The zsh title writes the folder in shell single quotes after `"$HOME"`,
 so nothing in it is expanded.
 
@@ -282,11 +283,11 @@ bash tests/source/run-all.sh    # the real home/: host guard, helpers, flags, da
 | `01-host-guard.sh` | without the marker nothing is managed or applied (in the sandbox: the opposite) |
 | `02-feature-flags.sh` | flag helpers: layers, types, enabled rule, every validation failure, `content` (also `optional`), `list` |
 | `03-settings.sh` | settings helpers: platform, profile name, variant, generic getter |
-| `04-shell-zsh.sh` | `~/.zshrc` per setting, `zsh -n`, `zsh -ic exit`; the title prefixes of the `<group>/directory` folders per layer combination, before `title.pathPrefixes`, read back by zsh (a backtick, quotes or a glob in `root` stay literal); the apply path only in the sandbox |
+| `04-shell-zsh.sh` | `~/.zshrc` per setting, `zsh -n`, `zsh -ic exit`; the title prefixes of the `<group>/directory` folders per layer combination, before `title.pathPrefixes`, read back by zsh (only `$HOME` expanded, the folder in single quotes); the apply path only in the sandbox |
 | `05-data-resolves.sh` | every flag entry of every layer is valid (`validateAll`, with negative cases); every defined flag resolves for every `_dynamic` layer combination |
-| `06-apply-verify.sh` | `~/.local/bin/kdf-verify.sh`: not managed and refusing to run without the marker; in the sandbox, managed and executable, equal to a fresh render, refuses arguments, checks each `KDF_VERIFY_EXPECT_*` (alone, all three, mismatch, empty), the information, flags and summary parts, no colors without a terminal, the helper files (managed, missing), passes on the home a real apply leaves, fails on the right check for each other saved answer and each broken config or `~/.zshrc` or `~/.gitconfig`, and skips each while its flag is disabled; the `<group>/directory` folder checks (passes, folder removed or a file, flag disabled, `smartertravel/directory` enabled, a root with a `'`; the state file missing, without the line, with another folder) |
+| `06-apply-verify.sh` | `~/.local/bin/kdf-verify.sh`: not managed and refusing to run without the marker; in the sandbox, managed and executable, equal to a fresh render, refuses arguments, checks each `KDF_VERIFY_EXPECT_*` (alone, all three, mismatch, empty), the information, flags and summary parts, no colors without a terminal, the helper files (managed, missing), passes on the home a real apply leaves, fails on the right check for each other saved answer and each broken config or `~/.zshrc` or `~/.gitconfig`, and skips each while its flag is disabled; the `<group>/directory` folder checks (passes, folder removed or a file, flag disabled, `smartertravel/directory` enabled, another root; the state file missing, without the line, with another folder) |
 | `07-vcs-git.sh` | `~/.gitconfig`: every key git reads (exactly the managed sections, none of the left-out ones), off by default, both settings, rejected settings (`editor` with a control character, `defaultBranch` against the `git check-ref-format --branch` rules); the apply path only in the sandbox (not written and an existing file left alone while disabled) |
-| `08-directories.sh` | `config/directories`, `kamontat/directory`, `smartertravel/directory`: enabled per layer combination, `cdata/directories/helpers/path` (every rejected `root`, `name`, `shortName`, including empty, `.` and `..` segments and `:`), `requires`, the state file `~/.local/share/kdf/directories.txt` per layer combination (header only for docker `none`, fixed order, overrides), the script (one `mkdir -p` per state line, empty when none, its hash changes exactly when the list does, run with bash on a temp HOME: creates, never removes); the apply path only in the sandbox (folders created and equal to the state file, `diff` shows a removed state line, an empty script runs nothing, disabling a flag leaves its folder and files, the recovery command for a folder deleted by hand) |
+| `08-directories.sh` | `config/directories`, `kamontat/directory`, `smartertravel/directory`: enabled per layer combination, `cdata/directories/helpers/path` (the `root` and `name` allowlist: a rejected case for each character group, empty, `.` and `..` segments; `shortName`), `requires`, the state file `~/.local/share/kdf/directories.txt` per layer combination (header only for docker `none`, fixed order, overrides), the script (one `mkdir -p` per state line, empty when none, its hash changes exactly when the list does, run with bash on a temp HOME: creates, never removes); the apply path only in the sandbox (folders created and equal to the state file, `diff` shows a removed state line, an empty script runs nothing, disabling a flag leaves its folder and files, the recovery command for a folder deleted by hand) |
 
 On the host the marker is missing, so the apply path is skipped. In the sandbox the same scripts
 are at `~/.local/share/chezmoi/tests/`:

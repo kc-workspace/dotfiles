@@ -106,12 +106,13 @@ check "title.pathPrefixes after the folders" '[PS]:/h/Projects/personal|[X]:/x|'
 dir_mapping() {
   mapping --override-data "$(flag_override config/directories "{\"settings\":{\"root\":$(printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g; s/^/"/; s/$/"/')}}")"
 }
-check "root with a backtick: literal, no command substitution" \
-  '[PS]:/h/a`echo INJECTED`b/personal|[TMP]:/tmp|[TMP]:/t|' "$(dir_mapping 'a`echo INJECTED`b')"
-check "root with quotes, ;, &, | and #: literal" \
-  "[PS]:/h/it's \"x\"; y & z | #w/personal|[TMP]:/tmp|[TMP]:/t|" "$(dir_mapping "it's \"x\"; y & z | #w")"
-check "root with a space, ! and {}: literal" \
-  '[PS]:/h/my dir!{a,b}/personal|[TMP]:/tmp|[TMP]:/t|' "$(dir_mapping 'my dir!{a,b}')"
+## root and name accept only letters, digits, . _ - and / (08 rejects every other character,
+## backticks and quotes included); the folder is still written in single quotes after "$HOME",
+## so only $HOME is expanded
+check_contains "entry: only \$HOME expanded, the folder in single quotes" "$(zshrc)" \
+  '  "[PS]:$HOME"'"'/Projects/personal'"
+check "root with every accepted punctuation: literal" \
+  '[PS]:/h/src/kc.v2_x-y/personal|[TMP]:/tmp|[TMP]:/t|' "$(dir_mapping 'src/kc.v2_x-y')"
 check "title.pathPrefixes stay expanded by zsh" '[PS]:/h/Projects/personal|[H]:/h/x|[T]:/t|' \
   "$(mapping --override-data "$(setting '{"title":{"pathPrefixes":["[H]:$HOME/x","[T]:${TMPDIR%/}"]}}')")"
 rendered="$(zshrc --override-data "$(flag_override kamontat/directory '{"settings":{"shortName":"PS"}}')" 2>&1 || true)"

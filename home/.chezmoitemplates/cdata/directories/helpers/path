@@ -3,11 +3,11 @@
   flag's setting `name`, relative to $HOME, and the flag's `shortName` (terminal title prefix).
   Returns JSON {"path": "<root>/<name>", "shortName": "<shortName>"}: pipe to fromJson. Does not
   check whether the flag is enabled (call isEnabled first). Fails the render when:
-    root       (config/directories) is not folder names joined by one `/`: empty, a leading,
-               trailing or double `/` (an empty segment), a `.` or `..` segment; or has `~`, `$`,
-               `:`, `*`, `?`, `[`, `]`, `(`, `)`, `\` or a control character (`:` splits the zsh
-               title entry "<label>:<directory>", the title matches it with `=~`, and the state
-               file has one folder per line)
+    root       (config/directories) is not folder names joined by one `/`, each by the rule of
+               `name` (an allowlist): so no empty segment (a leading, trailing or double `/`),
+               no `.` or `..` segment, and nothing but letters, digits, `.`, `_` and `-` (the zsh
+               title splits its entry at `:` and matches the folder with `=~`, the state file has
+               one folder per line)
     name       is not letters, digits, `.`, `_` and `-` only, or is `.` / `..`
     shortName  is not lowercase letters and digits only
 
@@ -21,8 +21,14 @@
 {{- $name := includeTemplate "cdata/featureFlags/helpers/setting" (dict "context" $context "flag" $flag "key" "name" "type" "string") | fromJson -}}
 {{- $short := includeTemplate "cdata/featureFlags/helpers/setting" (dict "context" $context "flag" $flag "key" "shortName" "type" "string") | fromJson -}}
 {{- $segments := splitList "/" $root -}}
-{{- if or (has "" $segments) (has "." $segments) (has ".." $segments) (regexMatch "[~$:*?\\[\\]()\\\\[:cntrl:]]" $root) -}}
-  {{- fail (printf "feature flag \"config/directories\": setting \"root\" must be a folder relative to $HOME: folder names joined by one `/` (no empty, `.` or `..` segment, no leading or trailing `/`), without `~`, `$`, `:`, `*`, `?`, `[`, `]`, `(`, `)`, `\\` or a control character; got %q" $root) -}}
+{{- $bad := false -}}
+{{- range $segments -}}
+  {{- if or (not (regexMatch "^[A-Za-z0-9._-]+$" .)) (has . (list "." "..")) -}}
+    {{- $bad = true -}}
+  {{- end -}}
+{{- end -}}
+{{- if $bad -}}
+  {{- fail (printf "feature flag \"config/directories\": setting \"root\" must be a folder relative to $HOME: folder names of letters, digits, `.`, `_` and `-` joined by one `/` (no empty, `.` or `..` segment, no leading or trailing `/`); got %q" $root) -}}
 {{- end -}}
 {{- if or (not (regexMatch "^[A-Za-z0-9._-]+$" $name)) (has $name (list "." "..")) -}}
   {{- fail (printf "feature flag %q: setting \"name\" must be one folder name of letters, digits, `.`, `_` and `-` (not `.` or `..`); got %q" $flag $name) -}}
