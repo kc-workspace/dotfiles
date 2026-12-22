@@ -136,12 +136,13 @@ script="$EXP_DIR/alone/kdf-verify.sh"
 check_refused "helper file missing" "$EXP_DIR/alone/.kdf-utils/report.sh is missing" "$(verify)"
 script="$applied"
 
-## reset_home - the temp home as the apply left it: saved config and ~/.zshrc
+## reset_home - the temp home as the apply left it: saved config, ~/.zshrc and ~/.gitconfig
 reset_home() {
   rm -rf "$vhome"
   mkdir -p "$vhome/.config/chezmoi"
   cp "$EXP_CFG" "$vhome/.config/chezmoi/chezmoi.yaml"
   cp "$EXP_DIR/dst/.zshrc" "$vhome/.zshrc"
+  cp "$EXP_DIR/dst/.gitconfig" "$vhome/.gitconfig"
 }
 vconfig="$vhome/.config/chezmoi/chezmoi.yaml"
 ## edit <file> <sed expression> - change a file of the temp home in place (portable sed)
@@ -154,8 +155,8 @@ log "-- the applied home"
 reset_home
 output="$(verify)"
 check "verified" "status 0: " "status $(status_of "$output"): $(failed_checks "$output")"
-check "summary: 4 answers + 6 shell/zsh checks, 3 expect variables skipped" \
-  "10 passed, 0 failed, 3 skipped" "$(summary_of "$output")"
+check "summary: 4 answers + 7 vcs/git + 6 shell/zsh checks, 3 expect variables skipped" \
+  "17 passed, 0 failed, 3 skipped" "$(summary_of "$output")"
 check "last line" "apply verified" "$(last_line "$output")"
 flags="$(render '{{ len (includeTemplate "cdata/featureFlags/helpers/list" (dict "context" . "enabled" true) | fromJson) }} enabled, {{ len (includeTemplate "cdata/featureFlags/helpers/list" (dict "context" . "enabled" false) | fromJson) }} disabled')"
 check "sections, in order" "== Information|== Expected data|== Feature flags ($flags)|== Summary|" \
@@ -174,9 +175,12 @@ description="$(render '{{ (includeTemplate "cdata/featureFlags/helpers/get" (dic
 check "flags: shell/zsh with its description" "yes" "$(has_line "$output" "-- shell/zsh: $description")"
 check "flags: its checks under it" "-- shell/zsh: $description|  file: $vhome/.zshrc|  PASS  exists|" \
   "$(sed -n '/^-- shell\/zsh: /,/^  PASS  exists$/p' <<<"$output" | tr '\n' '|')"
+git_description="$(render '{{ (includeTemplate "cdata/featureFlags/helpers/get" (dict "context" . "flag" "vcs/git") | fromJson).description }}')"
+check "flags: vcs/git with its checks under it" "-- vcs/git: $git_description|  file: $vhome/.gitconfig|  PASS  exists|" \
+  "$(sed -n '/^-- vcs\/git: /,/^  PASS  exists$/p' <<<"$output" | tr '\n' '|')"
 mkdir -p "$EXP_DIR/xdg/chezmoi"
 mv "$vconfig" "$EXP_DIR/xdg/chezmoi/chezmoi.yaml"
-check_passes "config under XDG_CONFIG_HOME" "10 passed, 0 failed, 3 skipped" XDG_CONFIG_HOME="$EXP_DIR/xdg"
+check_passes "config under XDG_CONFIG_HOME" "17 passed, 0 failed, 3 skipped" XDG_CONFIG_HOME="$EXP_DIR/xdg"
 
 log ""
 log "-- through a symlink in another directory"
@@ -202,11 +206,11 @@ p="KDF_VERIFY_EXPECT_PLATFORM" n="KDF_VERIFY_EXPECT_PROFILE_NAME" v="KDF_VERIFY_
 output="$(verify)"
 check "unset: each skipped" "yes yes yes" "$(has_line "$output" "  SKIP  expected platform ($p not set)") $(has_line \
   "$output" "  SKIP  expected profile name ($n not set)") $(has_line "$output" "  SKIP  expected profile variant ($v not set)")"
-check_passes "empty: skipped" "10 passed, 0 failed, 3 skipped" "$p=" "$n=" "$v="
-check_passes "platform alone: matches" "11 passed, 0 failed, 2 skipped" "$p=$platform"
-check_passes "profile name alone: matches" "11 passed, 0 failed, 2 skipped" "$n=$name"
-check_passes "profile variant alone: matches" "11 passed, 0 failed, 2 skipped" "$v=$variant"
-check_passes "all three: match" "13 passed, 0 failed, 0 skipped" "$p=$platform" "$n=$name" "$v=$variant"
+check_passes "empty: skipped" "17 passed, 0 failed, 3 skipped" "$p=" "$n=" "$v="
+check_passes "platform alone: matches" "18 passed, 0 failed, 2 skipped" "$p=$platform"
+check_passes "profile name alone: matches" "18 passed, 0 failed, 2 skipped" "$n=$name"
+check_passes "profile variant alone: matches" "18 passed, 0 failed, 2 skipped" "$v=$variant"
+check_passes "all three: match" "20 passed, 0 failed, 0 skipped" "$p=$platform" "$n=$name" "$v=$variant"
 check_fails_on "platform alone: other" "expected platform ($p);" "$p=other"
 check_fails_on "profile name alone: other" "expected profile name ($n);" "$n=other"
 other_variant="full"
@@ -217,7 +221,7 @@ check_fails_on "all three, variant other: only the variant" "expected profile va
 output="$(verify "$v=$other_variant")"
 check "mismatch: expected and actual" "yes yes" "$(has_line "$output" "        expected: $other_variant") $(has_line \
   "$output" "        actual:   $variant")"
-check "mismatch: summary and last line" "10 passed, 1 failed, 2 skipped|apply verification FAILED" \
+check "mismatch: summary and last line" "17 passed, 1 failed, 2 skipped|apply verification FAILED" \
   "$(summary_of "$output")|$(last_line "$output")"
 
 log ""
@@ -265,7 +269,7 @@ managed="managed file: missing lines (header, sections, final compinit);"
 reset_home && rm "$vhome/.zshrc"
 check_fails_on "missing" "exists;"
 output="$(verify)"
-check "missing: summary" "4 passed, 1 failed, 4 skipped" "$(summary_of "$output")"
+check "missing: summary" "11 passed, 1 failed, 4 skipped" "$(summary_of "$output")"
 reset_home && : >"$vhome/.zshrc"
 check_fails_on "empty" "exists;"
 reset_home && echo 'if then' >>"$vhome/.zshrc"
@@ -287,15 +291,60 @@ check "one fake header line: rejected as not the managed file" "status 1, yes" \
   "status $(status_of "$output"), $([[ "$(failed_checks "$output")" == "$managed"* ]] && echo yes || echo no)"
 
 log ""
+log "-- broken ~/.gitconfig"
+gblock="managed file: vcs/git block;"
+gparse="git config --list;"
+reset_home && rm "$vhome/.gitconfig"
+check_fails_on "missing" "exists;"
+output="$(verify)"
+check "missing: summary" "10 passed, 1 failed, 4 skipped" "$(summary_of "$output")"
+reset_home && : >"$vhome/.gitconfig"
+check_fails_on "empty" "exists;"
+reset_home && echo '[core' >>"$vhome/.gitconfig"
+check_fails_on "git cannot read it" "${gparse}core.editor (setting editor);init.defaultBranch (setting defaultBranch);fixed settings: missing keys;"
+reset_home && edit "$vhome/.gitconfig" '/^## --- vcs\/git: /d'
+check_fails_on "block line removed" "$gblock"
+reset_home && edit "$vhome/.gitconfig" 's/^\teditor = .*/\teditor = nano/'
+check_fails_on "other editor" "core.editor (setting editor);"
+reset_home && edit "$vhome/.gitconfig" 's/^\tdefaultBranch = .*/\tdefaultBranch = trunk/'
+check_fails_on "other default branch" "init.defaultBranch (setting defaultBranch);"
+reset_home && edit "$vhome/.gitconfig" '/^\tautoSetupRemote = /d'
+check_fails_on "a fixed key removed" "fixed settings: missing keys;"
+reset_home && echo '## {{ .left }}' >>"$vhome/.gitconfig"
+check_fails_on "template text left" "no template text left;"
+## settings filled in at apply time: a script rendered with other settings expects them
+render_bin "$EXP_DIR/gitset" --override-data "$(flag_override vcs/git '{"settings":{"editor":"it'"'"'s \"ed\"","defaultBranch":"trunk"}}')"
+script="$EXP_DIR/gitset/kdf-verify.sh"
+check "rendered with other settings: bash -n" "status=0" "$(bash -n "$script" 2>&1 && echo status=0)"
+reset_home
+check_fails_on "rendered with other settings: the applied home differs" \
+  "core.editor (setting editor);init.defaultBranch (setting defaultBranch);"
+output="$(verify)"
+check "the expected editor, quotes kept" "yes" "$(has_line "$output" "        expected: it's \"ed\"")"
+script="$applied"
+
+log ""
+log "-- vcs/git disabled: listed, ~/.gitconfig not checked"
+render_bin "$EXP_DIR/nogit" --override-data "$(flag_override vcs/git '{"value":false}')"
+script="$EXP_DIR/nogit/kdf-verify.sh"
+reset_home && rm "$vhome/.gitconfig"
+output="$(verify)"
+check ".gitconfig missing: verified" "status 0: 10 passed, 0 failed, 3 skipped" \
+  "status $(status_of "$output"): $(summary_of "$output")"
+check "listed as disabled" "-- disabled, not checked|  vcs/git|" \
+  "$(sed -n '/^-- disabled, not checked$/,/^$/p' <<<"$output" | sed '/^$/d' | tr '\n' '|')"
+script="$applied"
+
+log ""
 log "-- shell/zsh disabled: listed, ~/.zshrc not checked"
 render_bin "$EXP_DIR/nozsh" --override-data "$(flag_override shell/zsh '{"value":false}')"
 script="$EXP_DIR/nozsh/kdf-verify.sh"
 reset_home && rm "$vhome/.zshrc"
 output="$(verify)"
-check ".zshrc missing: verified" "status 0: 4 passed, 0 failed, 3 skipped" \
+check ".zshrc missing: verified" "status 0: 11 passed, 0 failed, 3 skipped" \
   "status $(status_of "$output"): $(summary_of "$output")"
-check "flags section" "== Feature flags (0 enabled, 1 disabled)|-- disabled, not checked|  shell/zsh|" \
-  "$(sed -n '/^== Feature flags/,/^$/p' <<<"$output" | sed '/^$/d' | tr '\n' '|')"
+check "flags section" "== Feature flags (1 enabled, 1 disabled)|-- disabled, not checked|  shell/zsh|" \
+  "$(sed -n -e '/^== Feature flags/p' -e '/^-- disabled, not checked$/,/^$/p' <<<"$output" | sed '/^$/d' | tr '\n' '|')"
 reset_home && echo 'if then' >>"$vhome/.zshrc"
 check "broken .zshrc: verified" "status 0" "status $(status_of "$(verify)")"
 reset_home && rm "$vconfig"
@@ -308,7 +357,7 @@ render_bin "$EXP_DIR/noverify"
 script="$EXP_DIR/noverify/kdf-verify.sh"
 reset_home && rm "$vhome/.zshrc"
 output="$(verify)"
-check "listed with a note, nothing checked" "status 0: 4 passed, 0 failed, 3 skipped" \
+check "listed with a note, nothing checked" "status 0: 11 passed, 0 failed, 3 skipped" \
   "status $(status_of "$output"): $(summary_of "$output")"
 check "the note" "yes" "$(has_line "$output" "  no checks (no verify file in .featureFlags/shell/zsh/)")"
 check "under the flag" "yes" "$(has_line "$output" "-- shell/zsh: $description")"

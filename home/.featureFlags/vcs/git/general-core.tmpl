@@ -1,0 +1,9 @@
+{{- $editor := includeTemplate "cdata/featureFlags/helpers/setting" (dict "context" . "flag" "vcs/git" "key" "editor" "type" "string") | fromJson -}}
+{{- /* no control character (newline, CR, NUL, tab, ...): one plain line that git and a shell read as given */ -}}
+{{- if or (not (trim $editor)) (regexMatch "[[:cntrl:]]" $editor) -}}
+  {{- fail (printf "feature flag \"vcs/git\": setting \"editor\" must be a command on one line without control characters, got %q" $editor) -}}
+{{- end -}}
+{{- /* a git config value in double quotes: escape \ and " (git-config(1), Syntax) */ -}}
+[core]
+	editor = "{{ $editor | replace "\\" "\\\\" | replace "\"" "\\\"" }}"
+	fsmonitor = false

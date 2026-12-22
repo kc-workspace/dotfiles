@@ -5,8 +5,8 @@
 > in the sandbox: `sandbox/README.md`.
 >
 > Built: data layers, profiles and variants, the feature flag model with its helpers, flag content
-> (`home/.featureFlags/`), global settings helpers, and the first flag, `shell/zsh`. Flags are
-> added one at a time; a flag is defined only when something reads it. Sections marked
+> (`home/.featureFlags/`), global settings helpers, and the flags `shell/zsh` and `vcs/git`.
+> Flags are added one at a time; a flag is defined only when something reads it. Sections marked
 > **not built** are still a proposal. Flag names in the v1 sections and in proposals that are not
 > built keep their v1 form (`nvim::cli:install`); they get a `<namespace>/<name>` name when built.
 
@@ -156,6 +156,9 @@ Naming:
   path on every platform; `::` (v1) is not, `:` is forbidden in Windows file names. No converter
   sits between the name and the directory.
 - A flag cannot be the directory of another flag (`shell/zsh` next to `shell/zsh/extra`).
+- The namespace is a topic for a generic flag (`shell/zsh`, `vcs/git`) and the group's name for a
+  flag specific to a person or an organization: `<group-name>/<name>`, such as `kamontat/git`,
+  `kamontat/ssh` or `smartertravel/aws`.
 - A list setting has a plural key (`paths`, `pathPrefixes`), a single value a singular one. A
   choice is a string with named values (`title.mode: none | path`) rather than a boolean.
 - A flag is defined when something reads it, not before.
@@ -217,7 +220,9 @@ The flag directory is flat: files are grouped by a name prefix, not by sub-direc
 `<name>` (both included as is). It fails when no file matches, when the flag is not defined and
 when the name has a directory or an extension. A target file is assembled from the content of one or
 more flags, in a fixed order: `home/dot_zshrc.tmpl` lists the parts of `shell/zsh`, and a later
-flag adds its own part from its own directory.
+flag adds its own part from its own directory. `home/dot_gitconfig.tmpl` has one block per flag
+(`vcs/git` today), each rendered only while its flag is enabled, so a later flag of another
+namespace (a group flag such as `kamontat/git`, a user identity) works alone or next to `vcs/git`.
 
 Not built: `conflicts`; `packages` (flag → packages per manager, see below); encrypted content
 (`.age`) and 1Password references.

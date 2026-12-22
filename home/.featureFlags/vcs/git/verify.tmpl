@@ -1,0 +1,48 @@
+## vcs/git checks of kdf-verify.sh (home/dot_local/bin/executable_kdf-verify.sh.tmpl): included
+## while the flag is enabled; report helpers from ~/.local/bin/.kdf-utils/report.sh.
+## The checks read ~/.gitconfig with `git config --file`, so only this file counts (no system or
+## repository config). The settings were filled in at apply time. They do not compare the file
+## with a fresh render: tests/source/07-vcs-git.sh does that on the apply path.
+
+{{ $flag := dict "context" . "flag" "vcs/git" -}}
+{{- $editor := includeTemplate "cdata/featureFlags/helpers/setting" (merge (dict "key" "editor" "type" "string") $flag) | fromJson -}}
+{{- $branch := includeTemplate "cdata/featureFlags/helpers/setting" (merge (dict "key" "defaultBranch" "type" "string") $flag) | fromJson -}}
+{{- /* shell single quotes: each ' becomes '\'' so any value is safe */ -}}
+gitcfg_file="$HOME/.gitconfig"
+gitcfg_editor={{ $editor | replace "'" "'\\''" | printf "'%s'" }}
+gitcfg_branch={{ $branch | replace "'" "'\\''" | printf "'%s'" }}
+
+## gitcfg_get <key> - the value of a key in ~/.gitconfig; nothing when it is not set
+gitcfg_get() {
+  git config --file "$gitcfg_file" --get "$1" 2>/dev/null
+}
+
+## gitcfg_missing_keys <key>... - the given keys that ~/.gitconfig does not set; "none" when all are
+gitcfg_missing_keys() {
+  local key missing=""
+  for key in "$@"; do
+    git config --file "$gitcfg_file" --get "$key" >/dev/null 2>&1 || missing+="[$key] "
+  done
+  printf '%s' "${missing:-none}"
+}
+
+kdf_note "file: $gitcfg_file"
+kdf_check "exists" "yes" "$([ -s "$gitcfg_file" ] && echo yes || echo no)"
+if [ -s "$gitcfg_file" ]; then
+  kdf_check "managed file: vcs/git block" "yes" \
+    "$(grep -qxF '## --- vcs/git: plain settings ------------------------------------------------' "$gitcfg_file" && echo yes || echo no)"
+  kdf_check "no template text left" "0" "$(grep -c -e '{{ "{{" }}' -e '<no value>' "$gitcfg_file")"
+  if command -v git >/dev/null 2>&1; then
+    kdf_check "git config --list" "status=0" \
+      "$(git config --file "$gitcfg_file" --list >/dev/null 2>&1 && echo status=0 || echo "status=$?")"
+    kdf_check "core.editor (setting editor)" "$gitcfg_editor" "$(gitcfg_get core.editor)"
+    kdf_check "init.defaultBranch (setting defaultBranch)" "$gitcfg_branch" "$(gitcfg_get init.defaultBranch)"
+    kdf_check "fixed settings: missing keys" "none" "$(gitcfg_missing_keys core.fsmonitor log.decorate \
+      blame.coloring color.ui color.interactive.help alias.st push.autoSetupRemote pull.rebase \
+      column.ui rerere.enabled branch.sort)"
+  else
+    kdf_skip "the git config checks" "git is not on PATH"
+  fi
+else
+  kdf_skip "the other ~/.gitconfig checks" "no ~/.gitconfig"
+fi

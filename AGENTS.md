@@ -56,6 +56,9 @@ kdf-verify.sh template while the flag is enabled) and their cases to
   replaced.
 - A flag name is `<namespace>/<name>` (lowercase letters, digits, `-`). It is also a directory
   name, so it must work on Windows: never `:` or other characters outside that set.
+- The namespace is a topic for a generic flag (`shell/zsh`, `vcs/git`), and the group's name for a
+  flag specific to a person or an organization (`<group-name>/<name>`: `kamontat/git`,
+  `kamontat/ssh`, `smartertravel/aws`).
 - Content of a flag (file parts, snippets) lives in `home/.featureFlags/<namespace>/<name>/` and
   is read with `cdata/featureFlags/helpers/content`. `home/.chezmoitemplates/` holds logic only.
   The flag directory is flat: `<file>.<ext>` only, grouped by a name prefix (`general-alias.tmpl`,
