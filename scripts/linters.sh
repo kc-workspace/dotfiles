@@ -2,7 +2,7 @@
 
 ## Runs the linters of the CI job `lint` (MegaLinter, .mega-linter.yml) locally, on the same files
 ## and with the same config files. Run it through mise (`mise run linters`, or
-## `mise run linters:<name>`): mise puts the versions pinned in mise.toml on PATH, the versions of
+## `mise run linters:<name>`): mise puts the versions pinned in .mise/config.toml on PATH, the versions of
 ## the MegaLinter image.
 ##
 ## Usage: scripts/linters.sh [all|actionlint|shellcheck|yamllint|markdownlint]...  (default: all)

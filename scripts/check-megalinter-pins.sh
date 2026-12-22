@@ -6,9 +6,9 @@
 ##   1. the commit the action is pinned to in .github/workflows/main.yaml is the commit of the tag
 ##      in the comment after it (`uses: oxsecurity/megalinter/flavors/<flavor>@<sha>  # <tag>`)
 ##   2. the image the action runs at that commit (flavors/<flavor>/action.yml) is the image named
-##      in mise.toml
+##      in .mise/config.toml
 ##   3. the versions of actionlint, shellcheck, yamllint and markdownlint-cli in that image equal
-##      the versions mise.toml pins
+##      the versions .mise/config.toml pins
 ##
 ## Usage: scripts/check-megalinter-pins.sh (no arguments)
 ##
@@ -27,7 +27,7 @@ cd "$(dirname "$0")/.."
 repo_url="${MEGALINTER_REPO_URL:-https://github.com/oxsecurity/megalinter.git}"
 raw_url="${MEGALINTER_RAW_URL:-https://raw.githubusercontent.com/oxsecurity/megalinter}"
 workflow=".github/workflows/main.yaml"
-mise_toml="mise.toml"
+mise_config=".mise/config.toml"
 
 [ "$#" -eq 0 ] || {
   sed -n '13p' "$0" | sed 's/^## //' >&2
@@ -57,8 +57,8 @@ need() {
 pin="$(sed -n 's|^ *uses: oxsecurity/megalinter/flavors/\([a-z_]*\)@\([0-9a-f]\{40\}\)  # \(v[0-9.]*\)$|\1 \2 \3|p' "$workflow")"
 need "the MegaLinter action in $workflow" "$pin"
 read -r flavor sha tag <<<"$pin"
-image="$(grep -o 'ghcr\.io/oxsecurity/megalinter-[a-z_]*:v[0-9.]*' "$mise_toml" | head -1)"
-need "the MegaLinter image in $mise_toml" "$image"
+image="$(grep -o 'ghcr\.io/oxsecurity/megalinter-[a-z_]*:v[0-9.]*' "$mise_config" | head -1)"
+need "the MegaLinter image in $mise_config" "$image"
 
 ## 1. the tag's commit; an annotated tag is peeled (refs/tags/<tag>^{})
 refs="$(git ls-remote "$repo_url" "refs/tags/$tag" "refs/tags/$tag^{}")" ||
@@ -71,16 +71,16 @@ check "action commit is the commit of $tag" "$tag_sha" "$sha"
 action_yml="$(curl -fsSL "$raw_url/$sha/flavors/$flavor/action.yml")" ||
   unreadable "flavors/$flavor/action.yml at $sha (curl failed)"
 action_image="$(sed -n 's|^ *image: *"\{0,1\}docker://\([^"]*\)"\{0,1\} *$|\1|p' <<<"$action_yml")"
-check "image of the action is the image in $mise_toml" "$image" "$action_image"
+check "image of the action is the image in $mise_config" "$image" "$action_image"
 need "the image of flavors/$flavor/action.yml at $sha" "$action_image"
 
 ## 3. the linter versions in that image
 versions="$(docker run --rm --entrypoint sh "$action_image" -c \
   'actionlint -version; shellcheck --version; yamllint --version; markdownlint --version')" ||
   unreadable "the linter versions in $action_image (docker run failed)"
-## pinned <tool key> - the version mise.toml pins for a [tools] key (quoted or not)
+## pinned <tool key> - the version .mise/config.toml pins for a [tools] key (quoted or not)
 pinned() {
-  sed -n "s|^\"\{0,1\}$1\"\{0,1\} *= *\"\([^\"]*\)\"$|\1|p" "$mise_toml"
+  sed -n "s|^\"\{0,1\}$1\"\{0,1\} *= *\"\([^\"]*\)\"$|\1|p" "$mise_config"
 }
 check "actionlint" "$(pinned actionlint)" "$(sed -n '1p' <<<"$versions")"
 check "shellcheck" "$(pinned shellcheck)" "$(sed -n 's/^version: //p' <<<"$versions")"

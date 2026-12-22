@@ -1,6 +1,6 @@
 ## yamllint: the YAML rules of AGENTS.md (Data files, Conventions). Read by MegaLinter
 ## (YAML_YAMLLINT) and by `mise run linters:yamllint` (same yamllint version, pinned in
-## mise.toml). Go templates (*.tmpl) are not linted: yamllint only reads *.yml and *.yaml.
+## .mise/config.toml). Go templates (*.tmpl) are not linted: yamllint only reads *.yml and *.yaml.
 ## Rules: https://yamllint.readthedocs.io/en/stable/rules.html
 
 extends: default

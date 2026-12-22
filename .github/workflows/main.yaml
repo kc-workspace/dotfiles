@@ -138,14 +138,15 @@ jobs:
     steps:
       - *checkout
       - name: Check MegaLinter pins
-        ## The pinned commit is the commit of its tag, the action runs the image mise.toml names,
-        ## and that image has the linter versions mise.toml pins (what `mise run linters` uses).
+        ## The pinned commit is the commit of its tag, the action runs the image .mise/config.toml
+        ## names, and that image has the linter versions it pins (what `mise run linters` uses).
         ## The image is already pulled: the runner pulls a docker action's image at job start.
         run: scripts/check-megalinter-pins.sh
       - name: Lint
         ## MegaLinter, flavor documentation (it has all four linters). Opt-in: .mega-linter.yml
         ## enables only actionlint, shellcheck, yamllint and markdownlint, each with its config file
-        ## at the repository root. `mise run linters` runs the same versions locally (mise.toml).
+        ## at the repository root. `mise run linters` runs the same versions locally
+        ## (.mise/config.toml).
         ## The pinned commit with its tag is longer than 100 columns.
         # yamllint disable-line rule:line-length
         uses: oxsecurity/megalinter/flavors/documentation@f2fe8c1cba37091848df3e524066c8c23ef353ed  # v10.2.0

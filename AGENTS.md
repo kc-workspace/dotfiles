@@ -40,8 +40,8 @@ checked by kdf-verify.sh) and `~/.local/bin/kdf-verify.sh`
 (installed by that apply). Keep its job names `lite` and `full`: they are the required status
 checks. The job `lint` runs MegaLinter with only the four linters of `.mega-linter.yml`; their
 configs are `.yamllint.yml` and `.markdownlint.yaml` (actionlint, shellcheck: defaults), and
-`mise.toml` pins the versions of the MegaLinter release the action uses: change both together
-(the job's first step, `mise run linters:pins`, fails until they agree).
+`.mise/config.toml` pins the versions of the MegaLinter release the action uses: change both
+together (the job's first step, `mise run linters:pins`, fails until they agree).
 MegaLinter is configured only in `.mega-linter.yml`: no MegaLinter setting in the workflow (no
 `env:` at workflow level or on the lint job or its steps, in any spelling of the key, no `with:` on
 the action, and nothing in the lint job or `scripts/check-megalinter-pins.sh` writing
@@ -101,7 +101,10 @@ flag is enabled) and their cases to `tests/source/06-apply-verify.sh`.
 
 ## Conventions
 
-- Versions are calver. `.chezmoiversion` and `mise.toml` pin chezmoi; keep them equal.
+- Versions are calver. `.chezmoiversion` and `.mise/config.toml` pin chezmoi; keep them equal.
+- mise: tools in `.mise/config.toml` (no root `mise.toml`), tasks as file tasks in `.mise/tasks/`
+  (`<group>/<name>` is the task `<group>:<name>`, `<group>/_default` is `<group>`). A task file is
+  a thin wrapper that runs a script of `scripts/` or `sandbox/`.
 - Comments, by purpose:
   - `{{/* */}}`: internal, chezmoi-specific notes (rendering, helpers, the host guard, how the
     source works). Not installed.

@@ -2,9 +2,10 @@
 
 ## CI and linters: what .github/workflows/main.yaml must keep (triggers, the apply without
 ## --purge-binary and the `chezmoi verify` after it in both jobs, the MegaLinter job), that
-## .mega-linter.yml enables exactly the four linters, that mise.toml pins the versions of the same
-## MegaLinter release, and how scripts/linters.sh (`mise run linters`) picks files and reports a
-## failure. The linters are replaced by stubs: no linter needs to be installed.
+## .mega-linter.yml enables exactly the four linters, that .mise/config.toml pins the versions of
+## the same MegaLinter release, that the mise tasks (.mise/tasks/) wrap the scripts, and how
+## scripts/linters.sh (`mise run linters`) picks files and reports a failure. The linters are
+## replaced by stubs: no linter needs to be installed.
 
 # shellcheck disable=SC2016 # workflow text in single quotes is meant literally
 # shellcheck source=SCRIPTDIR/lib.sh
@@ -13,7 +14,8 @@ title "08 CI and linters"
 
 workflow="$REPO/.github/workflows/main.yaml"
 megalinter="$REPO/.mega-linter.yml"
-mise_toml="$REPO/mise.toml"
+mise_config="$REPO/.mise/config.toml"
+tasks_dir="$REPO/.mise/tasks"
 
 ## job <name> - the lines of one job of the workflow (from `  <name>:` to the next job)
 job() {
@@ -159,27 +161,49 @@ for file in .yamllint.yml .markdownlint.yaml .markdownlintignore; do
 done
 
 log ""
-log "-- mise.toml pins the linters of the same MegaLinter release"
-check "the image named in mise.toml has the tag of the action ($tag)" \
+log "-- .mise/config.toml pins the linters of the same MegaLinter release"
+check "the image named in .mise/config.toml has the tag of the action ($tag)" \
   "megalinter-documentation:$tag" \
-  "$(grep -o 'megalinter-documentation:v[0-9.]*' "$mise_toml")"
-check "megalinter release named in mise.toml" "megalinter $tag" \
-  "$(grep -o 'megalinter v[0-9.]*' "$mise_toml")"
+  "$(grep -o 'megalinter-documentation:v[0-9.]*' "$mise_config")"
+check "megalinter release named in .mise/config.toml" "megalinter $tag" \
+  "$(grep -o 'megalinter v[0-9.]*' "$mise_config")"
 for tool in actionlint shellcheck '"pypi:yamllint"' '"npm:markdownlint-cli"'; do
   check "pinned: $tool" "yes" \
-    "$(grep -Eq "^$tool +=  *\"[0-9]+\.[0-9]+\.[0-9]+\"$" "$mise_toml" && echo yes || echo no)"
+    "$(grep -Eq "^$tool +=  *\"[0-9]+\.[0-9]+\.[0-9]+\"$" "$mise_config" && echo yes || echo no)"
 done
-## task_run <task> - the run line of a mise task
-task_run() {
-  grep -A2 -F -e "[tasks.$1]" -e "[tasks.\"$1\"]" "$mise_toml" | sed -n 's/^run = //p'
-}
-check "task linters runs all four" '"scripts/linters.sh all"' "$(task_run linters)"
-for linter in actionlint shellcheck yamllint markdownlint; do
-  check "task linters:$linter runs $linter" "\"scripts/linters.sh $linter\"" \
-    "$(task_run "linters:$linter")"
-done
-check "task linters:pins runs the pin check" '"scripts/check-megalinter-pins.sh"' \
-  "$(task_run linters:pins)"
+
+log ""
+log "-- mise: .mise/config.toml and file tasks in .mise/tasks/, no root mise.toml"
+check "no mise.toml at the repository root (the config is .mise/config.toml)" "no" \
+  "$([ -e "$REPO/mise.toml" ] && echo yes || echo no)"
+check "no other mise config at the root (.mise.toml, mise.local.toml)" "" \
+  "$(cd "$REPO" && ls -d .mise.toml mise.local.toml .mise.local.toml 2>/dev/null)"
+check ".mise/config.toml defines no task (tasks are files in .mise/tasks/)" "" \
+  "$(grep -n '^\[tasks' "$mise_config")"
+## task_exec <task file> - the exec line of a file task (its only command)
+task_exec() { sed -n 's/^exec //p' "$tasks_dir/$1"; }
+check "task files are executable" "yes" "$(
+  for f in sandbox/start sandbox/stop linters/_default linters/pins linters/actionlint \
+    linters/shellcheck linters/yamllint linters/markdownlint; do
+    [ -x "$tasks_dir/$f" ] || echo "no: $f"
+  done | grep . || echo yes
+)"
+check "task sandbox:start runs sandbox.sh start with every argument" \
+  '"$root/sandbox/sandbox.sh" start "$@"' "$(task_exec sandbox/start)"
+check "task sandbox:stop runs sandbox.sh stop with every argument" \
+  '"$root/sandbox/sandbox.sh" stop "$@"' "$(task_exec sandbox/stop)"
+check "task linters:pins runs the pin check" '"$root/scripts/check-megalinter-pins.sh" "$@"' \
+  "$(task_exec linters/pins)"
+## the list mise prints, when mise is installed (not on the CI runner or in the sandbox images)
+if command -v mise >/dev/null 2>&1 && (cd "$REPO" && mise --version) >/dev/null 2>&1; then
+  listed="$(cd "$REPO" && MISE_TRUSTED_CONFIG_PATHS="$REPO" mise tasks ls --no-header 2>/dev/null |
+    awk '{ print $1 }' | grep -E '^(sandbox|linters)(:|$)' | LC_ALL=C sort | one_line)"
+  check "mise tasks lists every task" \
+    "linters linters:actionlint linters:markdownlint linters:pins linters:shellcheck linters:yamllint sandbox:start sandbox:stop" \
+    "$listed"
+else
+  log "  SKIP  mise tasks: mise is not on PATH"
+fi
 
 log ""
 log "-- .yamllint.yml encodes the YAML rules of AGENTS.md"
@@ -202,7 +226,7 @@ flatten() {
 check "yamllint config: exactly these rules (a changed rule needs this test and AGENTS.md)" \
   "extends=default rules.braces.forbid=non-empty rules.brackets.forbid=false rules.line-length.max=100 rules.comments-indentation.level=error rules.comments.level=error rules.document-start=disable rules.truthy.level=error rules.truthy.allowed-values[]=\"true\" rules.truthy.allowed-values[]=\"false\" rules.truthy.check-keys=false" \
   "$(flatten "$REPO/.yamllint.yml" | one_line)"
-## from the repository, so a mise shim finds the version mise.toml pins
+## from the repository, so a mise shim finds the version .mise/config.toml pins
 if (cd "$REPO" && yamllint --version) >/dev/null 2>&1; then
   ## yamllint_ok <yaml> - "ok" when yamllint accepts the text with the repository config
   yamllint_ok() {
@@ -234,6 +258,8 @@ log "-- scripts/linters.sh with stub linters"
 repo="$EXP_DIR/repo"
 mkdir -p "$repo/scripts" "$repo/.github/workflows" "$repo/docs" "$repo/bin" "$repo/home"
 cp "$REPO/scripts/linters.sh" "$repo/scripts/"
+mkdir -p "$repo/.mise/tasks"
+cp -R "$tasks_dir/linters" "$repo/.mise/tasks/"
 printf 'on: push\n' >"$repo/.github/workflows/ci.yaml"
 printf 'a: 1\n' >"$repo/docs/data.yml"
 printf '# Title\n' >"$repo/README.md"
@@ -289,19 +315,37 @@ check "one linter by name: only that one runs" "0 (not run)" \
   "$(lint -- shellcheck) $(args yamllint)"
 check "unknown linter: status 2, nothing runs" "2 (not run)" "$(lint -- eslint) $(args actionlint)"
 
+## the file tasks around it (what `mise run linters` and `mise run linters:<name>` start)
+## task <file> - run a copied task file with the stubs first on PATH; prints the status
+task() {
+  local rc=0
+  rm -f "$EXP_DIR"/args.*
+  PATH="$stubs:$PATH" "$repo/.mise/tasks/$1" >/dev/null 2>"$EXP_DIR/stderr" || rc=$?
+  printf '%s' "$rc"
+}
+ran() { for f in "$EXP_DIR"/args.*; do [ -e "$f" ] && printf '%s\n' "${f##*/args.}"; done | one_line; }
+check "task linters: status 0, all four ran" "0 actionlint markdownlint shellcheck yamllint" \
+  "$(task linters/_default) $(ran)"
+check "task linters: fails when one linter fails" "1" \
+  "$(STUB_FAIL_markdownlint=1 task linters/_default)"
+for linter in actionlint shellcheck yamllint markdownlint; do
+  check "task linters:$linter: status 0, only $linter ran" "0 $linter" \
+    "$(task "linters/$linter") $(ran)"
+done
+
 log ""
 log "-- scripts/check-megalinter-pins.sh with stub git, curl and docker"
 ## the CI step needs GitHub and docker; here stubs answer from STUB_* variables, by default what
 ## the real ones answer for the pins of the repository (every pin agrees)
 pins="$EXP_DIR/pins"
-mkdir -p "$pins/scripts" "$pins/.github/workflows" "$pins/stubs"
+mkdir -p "$pins/scripts" "$pins/.github/workflows" "$pins/.mise" "$pins/stubs"
 cp "$REPO/scripts/check-megalinter-pins.sh" "$pins/scripts/"
 cp "$workflow" "$pins/.github/workflows/"
-cp "$mise_toml" "$pins/"
+cp "$mise_config" "$pins/.mise/config.toml"
 sha="$(sed -n 's|^ *uses: oxsecurity/megalinter/flavors/documentation@\([0-9a-f]*\) .*|\1|p' "$workflow")"
-image="$(grep -o 'ghcr\.io/oxsecurity/megalinter-documentation:v[0-9.]*' "$mise_toml")"
-## pinned <tool key> - the version mise.toml pins
-pinned() { sed -n "s/^\"\{0,1\}$1\"\{0,1\} *= *\"\([^\"]*\)\"$/\1/p" "$mise_toml"; }
+image="$(grep -o 'ghcr\.io/oxsecurity/megalinter-documentation:v[0-9.]*' "$mise_config")"
+## pinned <tool key> - the version .mise/config.toml pins
+pinned() { sed -n "s/^\"\{0,1\}$1\"\{0,1\} *= *\"\([^\"]*\)\"$/\1/p" "$mise_config"; }
 ## git ls-remote <url> refs/tags/<tag> refs/tags/<tag>^{}
 cat >"$pins/stubs/git" <<'STUB'
 #!/usr/bin/env bash
@@ -341,10 +385,10 @@ check "the commit is not the commit of its tag: status 1" "1" \
   "$(pins_check STUB_TAG_SHA="$other_sha")"
 check "the commit is not the commit of its tag: named" "yes" \
   "$(grep -q '^FAIL  action commit is the commit of' "$EXP_DIR/pins.out" && echo yes || echo no)"
-check "the action runs another image than mise.toml names: status 1" "1" \
+check "the action runs another image than .mise/config.toml names: status 1" "1" \
   "$(pins_check STUB_IMAGE="${image%:*}:v0.0.1")"
 for tool in ACTIONLINT SHELLCHECK YAMLLINT MARKDOWNLINT; do
-  check "the image has another $tool than mise.toml pins: status 1" "1" \
+  check "the image has another $tool than .mise/config.toml pins: status 1" "1" \
     "$(pins_check "STUB_$tool=0.0.1")"
 done
 check "an argument: status 2" "2" "$(pins_check -- x)"
