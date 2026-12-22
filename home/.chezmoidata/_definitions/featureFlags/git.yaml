@@ -1,0 +1,12 @@
+_definitions:
+  featureFlags:
+    ## --- git ----------------------------------------------------------------
+    git/config:
+      description: Plain git settings (~/.gitconfig); no identity, signing, credentials or includes
+      default:
+        value: false
+        settings:
+          ## core.editor: the command git starts to edit a message ("code --wait")
+          editor: vim
+          ## init.defaultBranch: the first branch of `git init`
+          defaultBranch: main

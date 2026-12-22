@@ -1,0 +1,8 @@
+{{- $editor := includeTemplate "cdata/featureFlags/helpers/setting" (dict "context" . "flag" "git/config" "key" "editor" "type" "string") | fromJson -}}
+{{- if or (not (trim $editor)) (contains "\n" $editor) -}}
+  {{- fail (printf "feature flag \"git/config\": setting \"editor\" must be a command on one line, got %q" $editor) -}}
+{{- end -}}
+{{- /* a git config value in double quotes: escape \ and " (git-config(1), Syntax) */ -}}
+[core]
+	editor = "{{ $editor | replace "\\" "\\\\" | replace "\"" "\\\"" }}"
+	fsmonitor = false

@@ -1,4 +1,6 @@
 _base:
   featureFlags:
+    git/config:
+      value: true
     shell/zsh:
       value: true

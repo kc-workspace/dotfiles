@@ -1,0 +1,6 @@
+{{- $branch := includeTemplate "cdata/featureFlags/helpers/setting" (dict "context" . "flag" "git/config" "key" "defaultBranch" "type" "string") | fromJson -}}
+{{- if not (regexMatch "^[A-Za-z0-9._/-]+$" $branch) -}}
+  {{- fail (printf "feature flag \"git/config\": setting \"defaultBranch\" must be a branch name of letters, digits, `.`, `_`, `/` and `-`, got %q" $branch) -}}
+{{- end -}}
+[init]
+	defaultBranch = {{ $branch }}

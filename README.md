@@ -8,6 +8,7 @@ writes what the enabled flags manage:
 
 | Flag | Manages | Settings |
 |---|---|---|
+| `git/config` | `~/.gitconfig`: plain git settings (core, init, log, blame, colors, aliases, push, pull, column, rerere, branch); no identity, signing, credentials, git-lfs or `includeIf` | `editor`, `defaultBranch` |
 | `shell/zsh` | `~/.zshrc`: core zsh only (env, PATH, history, aliases, key bindings, completion, title) | `keymap`, `history.shared`, `history.size`, `paths`, `title.mode`, `title.pathPrefixes` |
 
 `_definitions` holds only flags that manage something; a flag is defined in the epic that builds it.
@@ -25,17 +26,18 @@ docs/
 sandbox/                            # docker sandbox; with the CI runner the only place this source applies
 tests/
   chezmoi/                          # chezmoi behavior the design relies on
-  source/                           # checks on the real source (host guard, helpers, shell/zsh, kdf-verify.sh)
+  source/                           # checks on the real source (host guard, helpers, flags, kdf-verify.sh)
 home/
   .chezmoi.yaml.tmpl                # host guard, profile.name / profile.variant / platform
   .chezmoiignore                    # host guard, targets of disabled flags
   dot_zshrc.tmpl                    # ~/.zshrc (shell/zsh), assembled from flag content
+  dot_gitconfig.tmpl                # ~/.gitconfig: one block per enabled git/* flag (git/config)
   dot_local/bin/executable_kdf-verify.sh.tmpl  # ~/.local/bin/kdf-verify.sh (no flag): checks the applied home
   dot_local/bin/dot_kdf-utils/      # ~/.local/bin/.kdf-utils/*.sh: shared helpers of the kdf-* commands (sourced)
   .featureFlags/<namespace>/<name>/  # content files of a flag; the flag name is the directory
   .chezmoidata/
     _definitions/profiles.yaml      # names, variants, default variant
-    _definitions/featureFlags/*.yaml  # one file per namespace (shell); only flags in use
+    _definitions/featureFlags/*.yaml  # one file per namespace (git, shell); only flags in use
     _base.yaml                      # _base
     dynamic/<platform>.yaml         # _dynamic.<platform>.<name> and <name>/<variant>
   .chezmoitemplates/
@@ -222,7 +224,7 @@ on any machine.
 
 ```shell
 bash tests/chezmoi/run-all.sh   # chezmoi behavior the design relies on
-bash tests/source/run-all.sh    # the real home/: host guard, helpers, shell/zsh, data
+bash tests/source/run-all.sh    # the real home/: host guard, helpers, flags, data
 ```
 
 | `tests/source/` | Checks |
@@ -232,7 +234,8 @@ bash tests/source/run-all.sh    # the real home/: host guard, helpers, shell/zsh
 | `03-settings.sh` | settings helpers: platform, profile name, variant, generic getter |
 | `04-shell-zsh.sh` | `~/.zshrc` per setting, `zsh -n`, `zsh -ic exit`; the apply path only in the sandbox |
 | `05-data-resolves.sh` | every flag entry of every layer is valid (`validateAll`, with negative cases); every defined flag resolves for every `_dynamic` layer combination |
-| `06-apply-verify.sh` | `~/.local/bin/kdf-verify.sh`: not managed and refusing to run without the marker; in the sandbox, managed and executable, equal to a fresh render, refuses arguments, checks each `KDF_VERIFY_EXPECT_*` (alone, all three, mismatch, empty), the information, flags and summary parts, no colors without a terminal, the helper files (managed, missing), passes on the home a real apply leaves, fails on the right check for each other saved answer and each broken config or `~/.zshrc`, and skips `~/.zshrc` while `shell/zsh` is disabled |
+| `06-apply-verify.sh` | `~/.local/bin/kdf-verify.sh`: not managed and refusing to run without the marker; in the sandbox, managed and executable, equal to a fresh render, refuses arguments, checks each `KDF_VERIFY_EXPECT_*` (alone, all three, mismatch, empty), the information, flags and summary parts, no colors without a terminal, the helper files (managed, missing), passes on the home a real apply leaves, fails on the right check for each other saved answer and each broken config or `~/.zshrc` or `~/.gitconfig`, and skips each while its flag is disabled |
+| `07-git-config.sh` | `~/.gitconfig`: every key git reads (exactly the managed sections, none of the left-out ones), both settings, rejected settings; the apply path only in the sandbox (not written and an existing file left alone while disabled) |
 
 On the host the marker is missing, so the apply path is skipped. In the sandbox the same scripts
 are at `~/.local/share/chezmoi/tests/`:
@@ -265,6 +268,9 @@ docker exec kdf-sandbox-alpine-docker bash .local/share/chezmoi/tests/source/run
    and under it the checks of its verify file, `home/.featureFlags/<flag>/verify.tmpl` (read with
    `content`, `optional`); a flag without one is listed as having no checks. The disabled flags
    are listed, not checked: disabling a flag leaves an applied file in place.
+   - `git/config`: `~/.gitconfig` has the git/config block, no template text, git reads it, and
+     `core.editor` / `init.defaultBranch` equal the settings filled in at apply time, the fixed
+     keys are set.
    - `shell/zsh`: `~/.zshrc` has the header and the sections of the managed file, passes
      `zsh -n`, starts an interactive zsh without output and runs to its end.
 

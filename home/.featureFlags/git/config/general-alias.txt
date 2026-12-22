@@ -1,0 +1,9 @@
+[alias]
+	b = branch
+	c = commit
+	cm = commit -m
+	ca = commit --amend
+	co = checkout
+	st = status
+	up = pull --rebase origin
+	pm = push --set-upstream origin main

@@ -278,16 +278,16 @@ _dynamic:
     machine/full: {}
 YAML
 list() { printf 'includeTemplate "cdata/featureFlags/helpers/list" (dict "context" . %s) | fromJson' "$1"; }
-check "list: names, sorted" "shell/zsh test/a-off test/b-on test/c-int " \
+check "list: names, sorted" "git/config shell/zsh test/a-off test/b-on test/c-int " \
   "$(render "{{ range $(list '') }}{{ .name }} {{ end }}")"
 check "list: resolved like get (enabled, value, description)" \
-  "shell/zsh=true:true test/a-off=false:false:a is off test/b-on=true:true:b is on test/c-int=true:2: " \
-  "$(render "{{ range $(list '') }}{{ .name }}={{ .enabled }}:{{ .value }}{{ if ne .name \"shell/zsh\" }}:{{ .description }}{{ end }} {{ end }}")"
-check "list enabled true: only enabled" "shell/zsh test/b-on test/c-int " \
+  "git/config=true:true shell/zsh=true:true test/a-off=false:false:a is off test/b-on=true:true:b is on test/c-int=true:2: " \
+  "$(render "{{ range $(list '') }}{{ .name }}={{ .enabled }}:{{ .value }}{{ if hasPrefix \"test/\" .name }}:{{ .description }}{{ end }} {{ end }}")"
+check "list enabled true: only enabled" "git/config shell/zsh test/b-on test/c-int " \
   "$(render "{{ range $(list '"enabled" true') }}{{ .name }} {{ end }}")"
 check "list enabled false: only disabled" "test/a-off " \
   "$(render "{{ range $(list '"enabled" false') }}{{ .name }} {{ end }}")"
-check "list: follows the layers" "shell/zsh test/a-off test/c-int " \
+check "list: follows the layers" "git/config shell/zsh test/a-off test/c-int " \
   "$(render "{{ range $(list '"enabled" true') }}{{ .name }} {{ end }}" \
     --override-data '{"_overrides":{"featureFlags":{"test/a-off":{"value":true},"test/b-on":{"value":false}}}}')"
 check "list: empty when nothing matches" "[]" \
