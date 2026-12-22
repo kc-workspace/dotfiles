@@ -26,18 +26,25 @@ bash tests/source/run-all.sh            # the real home/: host guard, helpers, f
 mise run sandbox:start alpine --apply   # init + apply in a container (also ubuntu, debian)
 docker exec kdf-sandbox-alpine-docker bash .local/share/chezmoi/tests/source/run-all.sh
 mise run sandbox:stop
-mise x actionlint@1.7.12 shellcheck@0.12.0 -- actionlint   # after a change under .github/workflows/
+mise run linters                        # actionlint, shellcheck, yamllint, markdownlint (as CI)
 ```
 
-Run both suites on the host after every change. Run the source suite in a sandbox container when
-the change touches data, templates or anything `chezmoi apply` writes; the host skips the apply path.
+Run both suites and `mise run linters` on the host after every change. Run the source suite in a
+sandbox container when the change touches data, templates or anything `chezmoi apply` writes; the
+host skips the apply path.
 
-CI (`.github/workflows/main.yaml`) runs both suites, a real `chezmoi init --apply` on the runner and
-`~/.local/bin/kdf-verify.sh` (installed by that apply). Keep its job names `lite` and `full`: they
-are the required status checks. When a flag starts to manage a new target, add its checks to a
-verify file in the flag directory (`home/.featureFlags/<namespace>/<name>/verify.tmpl`, read by the
-kdf-verify.sh template while the flag is enabled) and their cases to
-`tests/source/06-apply-verify.sh`.
+CI (`.github/workflows/main.yaml`, pull requests into `main` or `feat/v2-redesign`, pushes to
+both) runs both suites, a real `chezmoi init --apply` on the runner (no `--purge-binary`),
+`chezmoi verify` (every managed target equals the source) and `~/.local/bin/kdf-verify.sh`
+(installed by that apply). Keep its job names `lite` and `full`: they are the required status
+checks. The job `lint` runs MegaLinter with only the four linters of `.mega-linter.yml`; their
+configs are `.yamllint.yml` and `.markdownlint.yaml` (actionlint, shellcheck: defaults), and
+`mise.toml` pins the versions of the MegaLinter release the action uses: change both together.
+Fix what a linter reports; turn a rule off only in its config file, with the reason above it.
+
+When a flag starts to manage a new target, add its checks to a verify file in the flag directory
+(`home/.featureFlags/<namespace>/<name>/verify.tmpl`, read by the kdf-verify.sh template while the
+flag is enabled) and their cases to `tests/source/06-apply-verify.sh`.
 
 ## Feature flags
 

@@ -1,0 +1,28 @@
+## yamllint: the YAML rules of AGENTS.md (Data files, Conventions). Read by MegaLinter
+## (YAML_YAMLLINT) and by `mise run linters:yamllint` (same yamllint version, pinned in
+## mise.toml). Go templates (*.tmpl) are not linted: yamllint only reads *.yml and *.yaml.
+## Rules: https://yamllint.readthedocs.io/en/stable/rules.html
+
+extends: default
+
+rules:
+  ## Block YAML for maps: a flow map only as the empty map `{}`.
+  braces:
+    forbid: non-empty
+  ## A flow list is fine when it is short (scalars only, one line, at most 100 columns): the
+  ## column limit is line-length, the rest stays a review rule (yamllint has no check for it).
+  brackets:
+    forbid: false
+  line-length:
+    max: 100
+  ## A comment sits on the line(s) above its field, at the field's indent. yamllint cannot forbid a
+  ## comment at the end of a field's line; it checks the indent of the lines above.
+  comments-indentation: enable
+  ## The files start with their `##` header block, not with a `---` document marker.
+  document-start: disable
+  ## `on:` of a GitHub workflow is a key, not a boolean; values stay `true` / `false`.
+  truthy:
+    allowed-values:
+      - "true"
+      - "false"
+    check-keys: false

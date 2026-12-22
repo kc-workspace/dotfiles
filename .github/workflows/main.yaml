@@ -4,8 +4,14 @@ name: Main
 ## full: a push to main or feat/v2-redesign, profile actions/full (scenario 7).
 ## Both jobs report on every run; the one that does not match the event is skipped, and a
 ## skipped job counts as passed for the required status checks `lite` and `full`.
+## lint: MegaLinter with the linters enabled in .mega-linter.yml, on every run.
 on:
+  ## Only pull requests into these branches, for now: until v2 is on main, feat/v2-redesign is
+  ## where v2 pull requests go.
   pull_request:
+    branches:
+      - main
+      - feat/v2-redesign
   push:
     branches:
       - main
@@ -15,7 +21,8 @@ on:
 ## One group per pushed commit, so every push gets its run: in a shared group only one run can
 ## wait, and a newer push would cancel the waiting one.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  group: >-
+    ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: true
 
 permissions:
@@ -33,7 +40,7 @@ jobs:
     steps:
       - &checkout
         name: Set up repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
       - &setup-zsh
@@ -70,7 +77,8 @@ jobs:
           bash tests/source/run-all.sh
       - &create-marker
         name: Create the host guard marker
-        ## Only here: this runner is thrown away after the job. Nothing a real machine runs creates it.
+        ## Only here: this runner is thrown away after the job. Nothing a real machine runs
+        ## creates it.
         run: sudo touch /etc/kdf-sandbox
       - &test-source-applied
         name: Test source (marker, the apply path runs)
@@ -78,9 +86,14 @@ jobs:
       - name: Apply chezmoi config
         run: |
           chezmoi init --apply \
-            --force --purge-binary \
+            --force \
             --promptDefaults \
             --source "$GITHUB_WORKSPACE"
+      - &verify-managed
+        name: Verify managed files
+        ## Every managed target must equal what the source renders now (contents, mode, type):
+        ## `chezmoi verify` exits 1 on any difference. Same source as the apply.
+        run: chezmoi verify --source "$GITHUB_WORKSPACE"
       - name: Verify dotfiles
         ## the answers the script checks come from the apply itself; this says what the job wanted
         env:
@@ -104,10 +117,11 @@ jobs:
       - name: Apply chezmoi config
         run: |
           chezmoi init --apply \
-            --force --purge-binary \
+            --force \
             --promptDefaults \
             --promptString "variant=full" \
             --source "$GITHUB_WORKSPACE"
+      - *verify-managed
       - name: Verify dotfiles
         ## the answers the script checks come from the apply itself; this says what the job wanted
         env:
@@ -115,3 +129,16 @@ jobs:
           KDF_VERIFY_EXPECT_PROFILE_NAME: actions
           KDF_VERIFY_EXPECT_PROFILE_VARIANT: full
         run: '"$HOME/.local/bin/kdf-verify.sh"'
+
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - *checkout
+      - name: Lint
+        ## MegaLinter, flavor documentation (it has all four linters). Opt-in: .mega-linter.yml
+        ## enables only actionlint, shellcheck, yamllint and markdownlint, each with its config file
+        ## at the repository root. `mise run linters` runs the same versions locally (mise.toml).
+        ## The pinned commit with its tag is longer than 100 columns.
+        # yamllint disable-line rule:line-length
+        uses: oxsecurity/megalinter/flavors/documentation@f2fe8c1cba37091848df3e524066c8c23ef353ed  # v10.2.0

@@ -31,6 +31,7 @@ Every step is printed: the files a scenario writes, each `$ cz ...` command, its
 | 08 | Template can gate prompts on `has "--prompt" .chezmoi.args`; without it no TTY is needed | "Prompt only when `--prompt` is passed" design | `docs/REDESIGN.md` (prompts) |
 | 09 | `promptChoiceOnce` with a list path saves nested keys; a later prompt's default can depend on an earlier answer; it is answered by `--promptChoice "<prompt text>=<value>"` (**not** `--promptString`); cached rules same as 07 | Profile name auto-detected, variant default per name, both overridable | `docs/REDESIGN.md` (profiles) |
 | 10 | `dig` works with keys containing `/`; a template can `fail` when a layer is missing | `_dynamic.<platform>.<name>/<variant>` lookup | `docs/REDESIGN.md` (data layers) |
+| 11 | After an apply `chezmoi verify` exits 0; it exits 1 when a managed target has other contents (plain or template), lost its executable bit or is missing; unmanaged and ignored files do not count | CI checks every managed target byte for byte after the real apply | `.github/workflows/main.yaml` (step Verify managed files) |
 
 ## When a check fails
 
