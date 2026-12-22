@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
+
 ## ~/.local/bin/kdf-verify.sh (home/dot_local/bin/executable_kdf-verify.sh.tmpl) and its helpers
 ## in ~/.local/bin/.kdf-utils/: managed only with the marker; the rendered script prints the
 ## information, the expected data and the enabled flags' checks (their verify files), accepts the
 ## home a real apply leaves and rejects every broken one. It reads $HOME, so every call here gets a
 ## temp HOME, never the real one. Without the marker it refuses to run (checked here); the cases on
 ## a home need the marker, so they run in the sandbox and in CI after the job created it.
+
 # shellcheck source=SCRIPTDIR/lib.sh
 source "$(dirname "$0")/lib.sh"
 title "06 apply verification (~/.local/bin/kdf-verify.sh)"

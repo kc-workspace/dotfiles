@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
+
 ## prompt*Once when an answer is already saved in config
+
 # shellcheck source=SCRIPTDIR/lib.sh
 source "$(dirname "$0")/lib.sh"
 title "07 prompt*Once with cached answer"

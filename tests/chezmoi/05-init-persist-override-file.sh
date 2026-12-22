@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
+
 ## Can init read --override-data-file from .chezmoi.args and save it into config?
+
 # shellcheck source=SCRIPTDIR/lib.sh
 source "$(dirname "$0")/lib.sh"
 title "05 init persists override file via .chezmoi.args"

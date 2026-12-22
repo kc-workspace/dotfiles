@@ -5,7 +5,8 @@ _dynamic:
         shell/zsh:
           settings:
             title:
-              pathPrefixes: ## personal and work directories exist on the mac only
+              ## personal and work directories exist on the mac only
+              pathPrefixes:
                 - "[PS]:$HOME/Personal"
                 - "[ST]:$HOME/Works/Smartertravel"
                 - "[TMP]:/tmp"

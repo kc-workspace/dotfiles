@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
-# shellcheck disable=SC2016 # template and zsh text in single quotes is meant literally
+
 ## Feature flag helpers (home/.chezmoitemplates/cdata/featureFlags): resolution per layer, value
 ## and settings types, the enabled rule and every validation failure.
 ## Uses fixture flags (test/*) added to a temp copy of home/, so real data can change freely.
+
+# shellcheck disable=SC2016 # template and zsh text in single quotes is meant literally
 # shellcheck source=SCRIPTDIR/lib.sh
 source "$(dirname "$0")/lib.sh"
 title "02 feature flag helpers"

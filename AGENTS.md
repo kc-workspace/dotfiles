@@ -83,9 +83,17 @@ kdf-verify.sh template while the flag is enabled) and their cases to
 ## Conventions
 
 - Versions are calver. `.chezmoiversion` and `mise.toml` pin chezmoi; keep them equal.
-- Comments in YAML, shell and zsh files start with `##`; `#` is for tool directives (shellcheck).
-- In a file chezmoi installs, comments are `##` lines (they are installed too); `{{/* */}}`
-  comments only in `home/.chezmoitemplates/` (logic). Checked by `tests/source/05-data-resolves.sh`.
+- Comments, by purpose:
+  - `{{/* */}}`: internal, chezmoi-specific notes (rendering, helpers, the host guard, how the
+    source works). Not installed.
+  - `##`: documentation (what the file, section or setting is; usage). Installed with the file.
+  - `#`: commented-out code only (uncommented it must be valid), and tool directives
+    (`# shellcheck ...`).
+- File header: after the shebang (or a first-line directive such as `# shellcheck shell=bash`, or
+  at the top when there is none), one blank line, the `##` header block, one blank line, then the
+  code.
+- YAML (and TOML): a comment on a field goes on the line(s) directly above it, at the field's
+  indent; no trailing comment on the field's line.
 - Every behavior change comes with a test under `tests/source/` (real source) or `tests/chezmoi/`
   (chezmoi behavior the design relies on).
 - Update README.md when the layout, a helper or a flag changes.

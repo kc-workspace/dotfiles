@@ -1,4 +1,5 @@
 # shellcheck shell=bash
+
 ## ~/.local/bin/.kdf-utils/report.sh: report helpers for the kdf-* commands. Sourced, not run.
 ## Managed by chezmoi, do not edit.
 ##

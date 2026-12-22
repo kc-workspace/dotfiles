@@ -4,19 +4,19 @@
   {{- fail (printf "feature flag \"shell/zsh\": setting \"keymap\" must be one of: %s; got %q" (keys $keymaps | sortAlpha | join ", ") $keymap) -}}
 {{- end -}}
 {{- $keys := dict -}}
-{{- $_ := set $keys "^[[C" (list "vi-forward-char" "arrow-right") -}}
-{{- $_ := set $keys "^[[D" (list "vi-backward-char" "arrow-left") -}}
-{{- $_ := set $keys "^[[1;9C" (list "vi-forward-blank-word" "cmd+right") -}}
-{{- $_ := set $keys "^[[1;2C" (list "vi-forward-word" "shift+right") -}}
-{{- $_ := set $keys "^[[1;9D" (list "vi-backward-blank-word" "cmd+left") -}}
-{{- $_ := set $keys "^[[1;2D" (list "vi-backward-word" "shift+left") -}}
+{{- $_ := set $keys "^[[C" "vi-forward-char" -}}{{/* arrow-right */}}
+{{- $_ := set $keys "^[[D" "vi-backward-char" -}}{{/* arrow-left */}}
+{{- $_ := set $keys "^[[1;9C" "vi-forward-blank-word" -}}{{/* cmd+right */}}
+{{- $_ := set $keys "^[[1;2C" "vi-forward-word" -}}{{/* shift+right */}}
+{{- $_ := set $keys "^[[1;9D" "vi-backward-blank-word" -}}{{/* cmd+left */}}
+{{- $_ := set $keys "^[[1;2D" "vi-backward-word" -}}{{/* shift+left */}}
 {{- includeTemplate "zshrc/helpers/h2" "Zsh binding" }}
 {{- if ne $keymap "auto" }}
 
 ## keymap: {{ $keymap }} (shell/zsh settings.keymap)
 bindkey {{ get $keymaps $keymap }}
 {{ end }}
-{{- range $key, $binding := $keys }}
-bindkey {{ $key | squote }} {{ index $binding 0 }} ## {{ index $binding 1 }}
+{{- range $key, $action := $keys }}
+bindkey {{ $key | squote }} {{ $action }}
 {{- end }}
 

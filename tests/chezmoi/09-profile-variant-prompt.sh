@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
+
 ## Profile name (auto-detected) + variant (default depends on name), both overridable
+
 # shellcheck source=SCRIPTDIR/lib.sh
 source "$(dirname "$0")/lib.sh"
 title "09 profile name + variant prompts"

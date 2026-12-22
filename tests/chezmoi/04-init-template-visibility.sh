@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
+
 ## What can .chezmoi.yaml.tmpl see during `chezmoi init`?
+
 # shellcheck source=SCRIPTDIR/lib.sh
 source "$(dirname "$0")/lib.sh"
 title "04 init template visibility"

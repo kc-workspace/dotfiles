@@ -6,11 +6,15 @@ _definitions:
       default:
         value: false
         settings:
-          keymap: auto ## auto (zsh decides, from $EDITOR / $VISUAL) | emacs | vi
+          ## auto (zsh decides, from $EDITOR / $VISUAL) | emacs | vi
+          keymap: auto
           history:
-            shared: true ## share history between running shells
-            size: 1000 ## lines kept in memory and in ~/.zsh_history (integer >= 1)
-          paths: [] ## extra PATH entries, first one wins; expanded by zsh ("$HOME/bin")
+            ## share history between running shells
+            shared: true
+            ## lines kept in memory and in ~/.zsh_history (integer >= 1)
+            size: 1000
+          ## extra PATH entries, first one wins; expanded by zsh ("$HOME/bin")
+          paths: []
           title:
             ## none: zsh does not set the terminal title (the terminal or a zsh framework does)
             ## path: the current path
