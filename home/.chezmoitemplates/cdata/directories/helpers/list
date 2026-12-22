@@ -1,0 +1,24 @@
+{{- /*
+  The folders of the enabled <group>/directory flags, in a fixed order (kamontat/directory, then
+  smartertravel/directory): one explicit block per flag, never a loop over the flag list; a new
+  group flag adds its own block here. Each entry is the flag name and its folder relative to $HOME
+  (cdata/directories/helpers/path, which fails on a bad setting).
+  Returns JSON [{"flag": "kamontat/directory", "path": "Projects/Personal"}, ...]: pipe to
+  fromJson. An empty list while no group flag is enabled.
+
+  {{ range includeTemplate "cdata/directories/helpers/list" (dict "context" .) | fromJson }}{{ .flag }}: {{ .path }}{{ end }}
+*/ -}}
+
+{{- $context := .context -}}
+{{- $list := list -}}
+{{- $kamontat := dict "context" $context "flag" "kamontat/directory" -}}
+{{- if includeTemplate "cdata/featureFlags/helpers/isEnabled" $kamontat | fromJson -}}
+  {{- $dir := includeTemplate "cdata/directories/helpers/path" $kamontat | fromJson -}}
+  {{- $list = append $list (dict "flag" "kamontat/directory" "path" $dir.path) -}}
+{{- end -}}
+{{- $smartertravel := dict "context" $context "flag" "smartertravel/directory" -}}
+{{- if includeTemplate "cdata/featureFlags/helpers/isEnabled" $smartertravel | fromJson -}}
+  {{- $dir := includeTemplate "cdata/directories/helpers/path" $smartertravel | fromJson -}}
+  {{- $list = append $list (dict "flag" "smartertravel/directory" "path" $dir.path) -}}
+{{- end -}}
+{{- $list | toJson -}}

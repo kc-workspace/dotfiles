@@ -1,0 +1,14 @@
+_definitions:
+  featureFlags:
+    ## --- kamontat -----------------------------------------------------------
+    kamontat/directory:
+      description: Personal projects folder (~/<root>/<name>), created on apply
+      requires:
+        - config/directories
+      default:
+        value: false
+        settings:
+          ## folder under config/directories root
+          name: Personal
+          ## short id, terminal title prefix [PS] (lowercase letters and digits)
+          shortName: ps

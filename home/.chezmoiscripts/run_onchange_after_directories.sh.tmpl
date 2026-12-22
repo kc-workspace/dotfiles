@@ -1,0 +1,24 @@
+{{- /*
+  Creates the folder of each enabled <group>/directory flag (cdata/directories/helpers/list).
+  Only creates, never removes: disabling a flag leaves its folder and what is in it. Renders
+  empty while no group flag is enabled, and chezmoi does not run an empty script.
+  chezmoi diff shows a changed script as a new file, so the data it is rendered from is the
+  managed file ~/.local/share/kdf/directories.txt (same helpers); the script keeps only its hash
+  and the commands (AGENTS.md, Scripts). run_onchange_: runs again when the list changes.
+  The folders come from the same list, not from reading the file: each path goes in shell single
+  quotes (each ' becomes '\'') after "$HOME"/.
+*/ -}}
+{{- $list := includeTemplate "cdata/directories/helpers/list" (dict "context" .) | fromJson -}}
+{{- if $list -}}
+#!/usr/bin/env bash
+
+## Project folders of the <group>/directory feature flags, listed in
+## ~/.local/share/kdf/directories.txt. Managed by chezmoi, do not edit.
+
+set -euo pipefail
+
+## directories hash: {{ includeTemplate "cdata/directories/helpers/render" (dict "context" .) | sha256sum }}
+{{- range $list }}
+mkdir -p "$HOME"/{{ .path | replace "'" "'\\''" | printf "'%s'" }}
+{{- end }}
+{{ end -}}

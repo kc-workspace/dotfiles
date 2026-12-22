@@ -1,0 +1,13 @@
+{{- /*
+  The data lines of ~/.local/share/kdf/directories.txt: one per entry of
+  cdata/directories/helpers/list, "<folder relative to $HOME>  # flag: <flag>", each ending with a
+  newline (split a line at its last "  # flag: "). Nothing while no group flag is enabled.
+  The state file shows these lines; run_onchange_after_directories.sh.tmpl keeps their sha256sum,
+  so the script runs again exactly when they change. Returns plain text (no fromJson).
+
+  ## directories hash: {{ includeTemplate "cdata/directories/helpers/render" (dict "context" .) | sha256sum }}
+*/ -}}
+
+{{- range includeTemplate "cdata/directories/helpers/list" . | fromJson -}}
+{{ .path }}  # flag: {{ .flag }}
+{{ end -}}

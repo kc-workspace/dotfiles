@@ -7,6 +7,7 @@
 ## temp HOME, never the real one. Without the marker it refuses to run (checked here); the cases on
 ## a home need the marker, so they run in the sandbox and in CI after the job created it.
 
+# shellcheck disable=SC2088 # "~/..." is a check name or a setting value, not a path
 # shellcheck source=SCRIPTDIR/lib.sh
 source "$(dirname "$0")/lib.sh"
 title "06 apply verification (~/.local/bin/kdf-verify.sh)"
@@ -136,10 +137,17 @@ script="$EXP_DIR/alone/kdf-verify.sh"
 check_refused "helper file missing" "$EXP_DIR/alone/.kdf-utils/report.sh is missing" "$(verify)"
 script="$applied"
 
-## reset_home - the temp home as the apply left it: saved config, ~/.zshrc and ~/.gitconfig
+## reset_home - the temp home as the apply left it: saved config, ~/.zshrc, ~/.gitconfig, the state
+## file ~/.local/share/kdf/directories.txt and each folder it lists (the apply script creates them
+## under the HOME of cz, $EXP_DIR/home; the detected docker or actions profile gets both)
 reset_home() {
+  local folder
   rm -rf "$vhome"
-  mkdir -p "$vhome/.config/chezmoi"
+  mkdir -p "$vhome/.config/chezmoi" "$vhome/.local/share/kdf"
+  cp "$EXP_DIR/dst/.local/share/kdf/directories.txt" "$vhome/.local/share/kdf/directories.txt"
+  sed -n 's/^\(.*\)  # flag: .*$/\1/p' "$vhome/.local/share/kdf/directories.txt" | while IFS= read -r folder; do
+    mkdir -p "$vhome/$folder"
+  done
   cp "$EXP_CFG" "$vhome/.config/chezmoi/chezmoi.yaml"
   cp "$EXP_DIR/dst/.zshrc" "$vhome/.zshrc"
   cp "$EXP_DIR/dst/.gitconfig" "$vhome/.gitconfig"
@@ -155,8 +163,8 @@ log "-- the applied home"
 reset_home
 output="$(verify)"
 check "verified" "status 0: " "status $(status_of "$output"): $(failed_checks "$output")"
-check "summary: 4 answers + 7 vcs/git + 6 shell/zsh checks, 3 expect variables skipped" \
-  "17 passed, 0 failed, 3 skipped" "$(summary_of "$output")"
+check "summary: 4 answers + 2 kamontat/directory + 2 smartertravel/directory + 7 vcs/git + 6 shell/zsh checks, 3 expect variables skipped" \
+  "21 passed, 0 failed, 3 skipped" "$(summary_of "$output")"
 check "last line" "apply verified" "$(last_line "$output")"
 flags="$(render '{{ len (includeTemplate "cdata/featureFlags/helpers/list" (dict "context" . "enabled" true) | fromJson) }} enabled, {{ len (includeTemplate "cdata/featureFlags/helpers/list" (dict "context" . "enabled" false) | fromJson) }} disabled')"
 check "sections, in order" "== Information|== Expected data|== Feature flags ($flags)|== Summary|" \
@@ -180,7 +188,7 @@ check "flags: vcs/git with its checks under it" "-- vcs/git: $git_description|  
   "$(sed -n '/^-- vcs\/git: /,/^  PASS  exists$/p' <<<"$output" | tr '\n' '|')"
 mkdir -p "$EXP_DIR/xdg/chezmoi"
 mv "$vconfig" "$EXP_DIR/xdg/chezmoi/chezmoi.yaml"
-check_passes "config under XDG_CONFIG_HOME" "17 passed, 0 failed, 3 skipped" XDG_CONFIG_HOME="$EXP_DIR/xdg"
+check_passes "config under XDG_CONFIG_HOME" "21 passed, 0 failed, 3 skipped" XDG_CONFIG_HOME="$EXP_DIR/xdg"
 
 log ""
 log "-- through a symlink in another directory"
@@ -206,11 +214,11 @@ p="KDF_VERIFY_EXPECT_PLATFORM" n="KDF_VERIFY_EXPECT_PROFILE_NAME" v="KDF_VERIFY_
 output="$(verify)"
 check "unset: each skipped" "yes yes yes" "$(has_line "$output" "  SKIP  expected platform ($p not set)") $(has_line \
   "$output" "  SKIP  expected profile name ($n not set)") $(has_line "$output" "  SKIP  expected profile variant ($v not set)")"
-check_passes "empty: skipped" "17 passed, 0 failed, 3 skipped" "$p=" "$n=" "$v="
-check_passes "platform alone: matches" "18 passed, 0 failed, 2 skipped" "$p=$platform"
-check_passes "profile name alone: matches" "18 passed, 0 failed, 2 skipped" "$n=$name"
-check_passes "profile variant alone: matches" "18 passed, 0 failed, 2 skipped" "$v=$variant"
-check_passes "all three: match" "20 passed, 0 failed, 0 skipped" "$p=$platform" "$n=$name" "$v=$variant"
+check_passes "empty: skipped" "21 passed, 0 failed, 3 skipped" "$p=" "$n=" "$v="
+check_passes "platform alone: matches" "22 passed, 0 failed, 2 skipped" "$p=$platform"
+check_passes "profile name alone: matches" "22 passed, 0 failed, 2 skipped" "$n=$name"
+check_passes "profile variant alone: matches" "22 passed, 0 failed, 2 skipped" "$v=$variant"
+check_passes "all three: match" "24 passed, 0 failed, 0 skipped" "$p=$platform" "$n=$name" "$v=$variant"
 check_fails_on "platform alone: other" "expected platform ($p);" "$p=other"
 check_fails_on "profile name alone: other" "expected profile name ($n);" "$n=other"
 other_variant="full"
@@ -221,7 +229,7 @@ check_fails_on "all three, variant other: only the variant" "expected profile va
 output="$(verify "$v=$other_variant")"
 check "mismatch: expected and actual" "yes yes" "$(has_line "$output" "        expected: $other_variant") $(has_line \
   "$output" "        actual:   $variant")"
-check "mismatch: summary and last line" "17 passed, 1 failed, 2 skipped|apply verification FAILED" \
+check "mismatch: summary and last line" "21 passed, 1 failed, 2 skipped|apply verification FAILED" \
   "$(summary_of "$output")|$(last_line "$output")"
 
 log ""
@@ -269,7 +277,7 @@ managed="managed file: missing lines (header, sections, final compinit);"
 reset_home && rm "$vhome/.zshrc"
 check_fails_on "missing" "exists;"
 output="$(verify)"
-check "missing: summary" "11 passed, 1 failed, 4 skipped" "$(summary_of "$output")"
+check "missing: summary" "15 passed, 1 failed, 4 skipped" "$(summary_of "$output")"
 reset_home && : >"$vhome/.zshrc"
 check_fails_on "empty" "exists;"
 reset_home && echo 'if then' >>"$vhome/.zshrc"
@@ -297,7 +305,7 @@ gparse="git config --list;"
 reset_home && rm "$vhome/.gitconfig"
 check_fails_on "missing" "exists;"
 output="$(verify)"
-check "missing: summary" "10 passed, 1 failed, 4 skipped" "$(summary_of "$output")"
+check "missing: summary" "14 passed, 1 failed, 4 skipped" "$(summary_of "$output")"
 reset_home && : >"$vhome/.gitconfig"
 check_fails_on "empty" "exists;"
 reset_home && echo '[core' >>"$vhome/.gitconfig"
@@ -329,7 +337,7 @@ render_bin "$EXP_DIR/nogit" --override-data "$(flag_override vcs/git '{"value":f
 script="$EXP_DIR/nogit/kdf-verify.sh"
 reset_home && rm "$vhome/.gitconfig"
 output="$(verify)"
-check ".gitconfig missing: verified" "status 0: 10 passed, 0 failed, 3 skipped" \
+check ".gitconfig missing: verified" "status 0: 14 passed, 0 failed, 3 skipped" \
   "status $(status_of "$output"): $(summary_of "$output")"
 check "listed as disabled" "-- disabled, not checked|  vcs/git|" \
   "$(sed -n '/^-- disabled, not checked$/,/^$/p' <<<"$output" | sed '/^$/d' | tr '\n' '|')"
@@ -341,14 +349,66 @@ render_bin "$EXP_DIR/nozsh" --override-data "$(flag_override shell/zsh '{"value"
 script="$EXP_DIR/nozsh/kdf-verify.sh"
 reset_home && rm "$vhome/.zshrc"
 output="$(verify)"
-check ".zshrc missing: verified" "status 0: 11 passed, 0 failed, 3 skipped" \
+check ".zshrc missing: verified" "status 0: 15 passed, 0 failed, 3 skipped" \
   "status $(status_of "$output"): $(summary_of "$output")"
-check "flags section" "== Feature flags (1 enabled, 1 disabled)|-- disabled, not checked|  shell/zsh|" \
+check "flags section" "== Feature flags (4 enabled, 1 disabled)|-- disabled, not checked|  shell/zsh|" \
   "$(sed -n -e '/^== Feature flags/p' -e '/^-- disabled, not checked$/,/^$/p' <<<"$output" | sed '/^$/d' | tr '\n' '|')"
 reset_home && echo 'if then' >>"$vhome/.zshrc"
 check "broken .zshrc: verified" "status 0" "status $(status_of "$(verify)")"
 reset_home && rm "$vconfig"
 check_fails_on "config missing: still fails" "config exists;"
+
+log ""
+log "-- project folders (kamontat/directory, smartertravel/directory)"
+script="$applied"
+check "the apply created ~/Projects/Personal and ~/Projects/Smartertravel" "yes yes" \
+  "$([ -d "$EXP_DIR/home/Projects/Personal" ] && echo yes || echo no) $([ -d "$EXP_DIR/home/Projects/Smartertravel" ] && echo yes || echo no)"
+kdesc="$(render '{{ (includeTemplate "cdata/featureFlags/helpers/get" (dict "context" . "flag" "kamontat/directory") | fromJson).description }}')"
+reset_home
+output="$(verify)"
+check "flags: kamontat/directory with its check under it" \
+  "-- kamontat/directory: $kdesc|  folder: $vhome/Projects/Personal|  PASS  ~/Projects/Personal is a directory|" \
+  "$(sed -n '/^-- kamontat\/directory: /,/^  PASS  ~\/Projects\/Personal is a directory$/p' <<<"$output" | tr '\n' '|')"
+check "flags: config/directories has no checks" "yes" \
+  "$(has_line "$output" "  no checks (no verify file in .featureFlags/config/directories/)")"
+reset_home && rm -r "$vhome/Projects/Personal"
+check_fails_on "~/Projects/Personal removed" "~/Projects/Personal is a directory;"
+output="$(verify)"
+check "removed: summary" "20 passed, 1 failed, 3 skipped" "$(summary_of "$output")"
+reset_home && rm "$vhome/.local/share/kdf/directories.txt"
+check_fails_on "state file missing" \
+  "~/.local/share/kdf/directories.txt lists Projects/Personal;~/.local/share/kdf/directories.txt lists Projects/Smartertravel;"
+reset_home && edit "$vhome/.local/share/kdf/directories.txt" '/# flag: kamontat\/directory$/d'
+check_fails_on "state file without the line" "~/.local/share/kdf/directories.txt lists Projects/Personal;"
+reset_home && edit "$vhome/.local/share/kdf/directories.txt" 's|^Projects/Personal |Projects/other |'
+check_fails_on "state file with another folder" "~/.local/share/kdf/directories.txt lists Projects/Personal;"
+reset_home && rm -r "$vhome/Projects/Personal" && touch "$vhome/Projects/Personal"
+check_fails_on "~/Projects/Personal is a file" "~/Projects/Personal is a directory;"
+render_bin "$EXP_DIR/nodir" --override-data "$(flag_override kamontat/directory '{"value":false}')"
+script="$EXP_DIR/nodir/kdf-verify.sh"
+reset_home && rm -r "$vhome/Projects/Personal"
+output="$(verify)"
+check "kamontat/directory disabled, no folder: verified" "status 0: 19 passed, 0 failed, 3 skipped" \
+  "status $(status_of "$output"): $(summary_of "$output")"
+check "kamontat/directory disabled: listed, not checked" "-- disabled, not checked|  kamontat/directory|" \
+  "$(sed -n '/^-- disabled, not checked$/,/^$/p' <<<"$output" | sed '/^$/d' | tr '\n' '|')"
+script="$applied"
+reset_home && rm -r "$vhome/Projects/Smartertravel" &&
+  edit "$vhome/.local/share/kdf/directories.txt" '/# flag: smartertravel\/directory$/d'
+check_fails_on "smartertravel/directory: no folder, not in the state file" \
+  "~/Projects/Smartertravel is a directory;~/.local/share/kdf/directories.txt lists Projects/Smartertravel;"
+mkdir -p "$vhome/Projects/Smartertravel"
+check_fails_on "smartertravel/directory: folder there, not in the state file" \
+  "~/.local/share/kdf/directories.txt lists Projects/Smartertravel;"
+echo 'Projects/Smartertravel  # flag: smartertravel/directory' >>"$vhome/.local/share/kdf/directories.txt"
+check_passes "smartertravel/directory: folder and line there" "21 passed, 0 failed, 3 skipped"
+render_bin "$EXP_DIR/rootdir" --override-data "$(flag_override config/directories '{"settings":{"root":"src/kc.v2_x-y"}}')"
+script="$EXP_DIR/rootdir/kdf-verify.sh"
+check "rendered with another root: bash -n" "status=0" "$(bash -n "$script" 2>&1 && echo status=0)"
+reset_home && mkdir -p "$vhome/src/kc.v2_x-y/Personal" "$vhome/src/kc.v2_x-y/Smartertravel"
+edit "$vhome/.local/share/kdf/directories.txt" 's|^Projects/|src/kc.v2_x-y/|'
+check_passes "another root: the folder there" "21 passed, 0 failed, 3 skipped"
+script="$applied"
 
 log ""
 log "-- an enabled flag without a verify file"
@@ -357,7 +417,7 @@ render_bin "$EXP_DIR/noverify"
 script="$EXP_DIR/noverify/kdf-verify.sh"
 reset_home && rm "$vhome/.zshrc"
 output="$(verify)"
-check "listed with a note, nothing checked" "status 0: 11 passed, 0 failed, 3 skipped" \
+check "listed with a note, nothing checked" "status 0: 15 passed, 0 failed, 3 skipped" \
   "status $(status_of "$output"): $(summary_of "$output")"
 check "the note" "yes" "$(has_line "$output" "  no checks (no verify file in .featureFlags/shell/zsh/)")"
 check "under the flag" "yes" "$(has_line "$output" "-- shell/zsh: $description")"

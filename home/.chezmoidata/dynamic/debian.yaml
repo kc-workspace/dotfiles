@@ -1,7 +1,19 @@
 _dynamic:
   linux/debian:
     docker: {}
-    docker/none: {}
-    docker/minimal: {}
+    docker/none:
+      featureFlags:
+        ## nothing to create: no project folders
+        config/directories:
+          value: false
+        kamontat/directory:
+          value: false
+        smartertravel/directory:
+          value: false
+    docker/minimal:
+      featureFlags:
+        ## minimal: the personal projects folder only
+        smartertravel/directory:
+          value: false
     docker/lite: {}
     docker/full: {}

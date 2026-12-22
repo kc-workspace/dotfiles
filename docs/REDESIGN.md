@@ -5,7 +5,8 @@
 > in the sandbox: `sandbox/README.md`.
 >
 > Built: data layers, profiles and variants, the feature flag model with its helpers, flag content
-> (`home/.featureFlags/`), global settings helpers, and the flags `shell/zsh` and `vcs/git`.
+> (`home/.featureFlags/`), global settings helpers, and the flags `shell/zsh`, `vcs/git` and the
+> project folders (`config/directories`, `kamontat/directory`, `smartertravel/directory`).
 > Flags are added one at a time; a flag is defined only when something reads it. Sections marked
 > **not built** are still a proposal. Flag names in the v1 sections and in proposals that are not
 > built keep their v1 form (`nvim::cli:install`); they get a `<namespace>/<name>` name when built.
@@ -291,43 +292,55 @@ When a flag needs secret content and `secret::age:enable` / `secret::onepassword
 - `requires: [secret::onepassword:enable]` on the flag makes it **fail** instead of rendering empty.
 - Or mark content `optional: true` to keep today's silent behavior explicitly.
 
-### Visible dependency state
+### Visible script state
 
-Render the **resolved** dependency list of each manager into a plain-text, managed file. It is a
-normal target file, so `chezmoi diff` and `chezmoi status` show package changes as `+` / `-` lines
-even with scripts excluded.
+`chezmoi diff` and `chezmoi status` show a changed `run_onchange_` script as a whole new file,
+not as a diff against the version that last ran (pinned by
+`tests/chezmoi/13-run-onchange-diff-whole-script.sh`). So every script in `.chezmoiscripts/`
+writes the data it is rendered from (the **resolved** list) into a plain-text, managed state file
+under `~/.local/share/kdf/` (a managed record, not a cache: `~/.cache` can be wiped). It is a
+normal target file, so `chezmoi diff` and `chezmoi status` show the change as `+` / `-` lines even
+with scripts excluded. Built for `config/directories` (`directories.txt`, see README); the
+dependency scripts below are the next users.
+
+One state file per script, never one file shared by several scripts. It is named after the script
+without `run_`, `once_`, `onchange_`, `before_`, `after_` and `.tmpl`, with the extension its
+content needs:
 
 ```text
-~/.local/state/kdf/dependencies/
-  Brewfile        # brew: taps, packages, casks (native `brew bundle` format)
-  apt.txt         # one package per line, sorted
-  apk.txt
-  mas.txt
-  mise.toml       # or reuse the global mise config, which is already a file
+~/.local/share/kdf/
+  directories.txt               # run_onchange_after_directories.sh.tmpl (built)
+  dependencies-brew.Brewfile    # run_onchange_after_dependencies-brew.sh.tmpl: taps, packages, casks
+  dependencies-apt.txt          # run_onchange_after_dependencies-apt.sh.tmpl: one package per line, sorted
+  dependencies-apk.txt
+  dependencies-mas.txt
 ```
 
 Example diff after enabling `nvim::cli:install`:
 
 ```diff
---- a/.local/state/kdf/dependencies/Brewfile
-+++ b/.local/state/kdf/dependencies/Brewfile
+--- a/.local/share/kdf/dependencies-brew.Brewfile
++++ b/.local/share/kdf/dependencies-brew.Brewfile
  brew "gh"
  brew "git"
 +brew "neovim" # flag: nvim::cli:install
 ```
 
-Rules:
+Rules (also in AGENTS.md, "Scripts"):
 
-- **One source of truth.** A shared template (`cdata/dependencies/render <manager>`) produces the
-  list. Both the state file and the install script use it, so they can never disagree.
-- **Script stays thin.** The script contains only the install command plus a hash of the rendered
-  list so `run_onchange_` still triggers:
+- **One source of truth.** A shared template (`cdata/<topic>/...`, e.g.
+  `cdata/directories/helpers/render`, `cdata/dependencies/render <manager>`) produces the list.
+  Both the state file and the script use it, so they can never disagree.
+- **Script stays thin.** The script contains only the commands plus a hash of the rendered list
+  so `run_onchange_` still triggers:
 
   ```bash
-  # dependencies hash: {{ includeTemplate "cdata/dependencies/render" (dict "manager" "brew" "context" .) | sha256sum }}
-  brew bundle --file="$HOME/.local/state/kdf/dependencies/Brewfile"
+  ## dependencies hash: {{ includeTemplate "cdata/dependencies/render" (dict "manager" "brew" "context" .) | sha256sum }}
+  brew bundle --file="$HOME/.local/share/kdf/dependencies-brew.Brewfile"
   ```
 
+  A script may render its commands from the same template instead of reading the file back when
+  that keeps quoting exact (`directories` renders one `mkdir -p` per entry).
 - **Ordering.** `run_onchange_before_` scripts run **before** target files are written, so the state
   file does not exist yet on first apply. Either move dependency scripts to `run_onchange_after_`
   (packages install after config files; check nothing in `before_` needs them), or keep `before_`
@@ -352,9 +365,12 @@ home/
       featureFlags/<namespace>.yaml
     _base.yaml             # _base values
     dynamic/<platform>.yaml  # every <name> and <name>/<variant> of a platform
+  .chezmoiscripts/         # run_* scripts, no target: hash of the state file + commands
+  dot_local/share/kdf/     # one state file per script (directories.txt.tmpl)
   .chezmoitemplates/       # logic only
     cdata/featureFlags/{helpers,internal}/
     cdata/settings/{helpers,internal}/
+    cdata/directories/helpers/  # path (one flag), list, render (state file lines)
   .featureFlags/
     <namespace>/<name>/    # content of the flag <namespace>/<name>
 ```
@@ -494,8 +510,10 @@ and the rest happens per flag.
    [Merge rules](#merge-rules-one-table-for-every-layer)). **Done.**
 2. Convert `settings.featureFlags` list → `featureFlags` map. **Done** (no v1 list is read).
 3. Move flag → package mappings into `_definitions.featureFlags.<flag>.packages`.
-4. Add `cdata/dependencies/render` and the `~/.local/state/kdf/dependencies/*` state files; switch
-   dependency scripts to the hash + thin install command.
+4. Add `cdata/dependencies/render` and the `~/.local/share/kdf/dependencies-<manager>.*` state
+   files (one per script; location decided: `~/.local/share/kdf/`, see
+   [Visible script state](#visible-script-state)); switch dependency scripts to the hash + thin
+   install command.
 5. Move `age` / `onepassword` to `secret/*` flags; add `profile.variant` and per-variant data;
    update README and CI (`--promptString "variant=full"` on main). `profile.variant` and CI are
    **done** (`.github/workflows/main.yaml`: `lite` on a pull request, `full` on a push); the
@@ -513,4 +531,3 @@ and the rest happens per flag.
   `git::sign:config` need 1Password?
 - Should `docker` and `actions` profiles share a base (both non-interactive)?
 - Dependency scripts: move to `run_onchange_after_`, or keep `before_` with inline rendering?
-- State file location: `~/.local/state/kdf/` (XDG state) or under `~/.config/kdf/`?
