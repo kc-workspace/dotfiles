@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
-# shellcheck disable=SC2016 # template and zsh text in single quotes is meant literally
+
 ## Global settings helpers (home/.chezmoitemplates/cdata/settings): platform, profile name,
 ## variant, and the generic getter resolved through the same layers as flags.
 ## Uses fixture data added to a temp copy of home/.
+
+# shellcheck disable=SC2016 # template and zsh text in single quotes is meant literally
 # shellcheck source=SCRIPTDIR/lib.sh
 source "$(dirname "$0")/lib.sh"
 title "03 settings helpers"

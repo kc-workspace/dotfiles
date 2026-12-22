@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
+
 ## Which data layer wins for the same key?
 ## .chezmoidata < config data: < --override-data-file < --override-data ?
+
 # shellcheck source=SCRIPTDIR/lib.sh
 source "$(dirname "$0")/lib.sh"
 title "01 data precedence"

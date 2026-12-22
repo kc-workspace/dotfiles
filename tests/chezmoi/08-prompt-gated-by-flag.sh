@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
+
 ## Only prompt when user passes --prompt (detected from .chezmoi.args)
+
 # shellcheck source=SCRIPTDIR/lib.sh
 source "$(dirname "$0")/lib.sh"
 title "08 prompt only with --prompt"

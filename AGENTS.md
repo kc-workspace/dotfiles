@@ -33,9 +33,11 @@ Run both suites on the host after every change. Run the source suite in a sandbo
 the change touches data, templates or anything `chezmoi apply` writes; the host skips the apply path.
 
 CI (`.github/workflows/main.yaml`) runs both suites, a real `chezmoi init --apply` on the runner and
-`tests/apply/verify.sh`. Keep its job names `lite` and `full`: they are the required status checks.
-When a flag starts to manage a new target, add a check for it to `tests/apply/verify.sh` and its
-cases to `tests/source/06-apply-verify.sh`.
+`~/.local/bin/kdf-verify.sh` (installed by that apply). Keep its job names `lite` and `full`: they
+are the required status checks. When a flag starts to manage a new target, add its checks to a
+verify file in the flag directory (`home/.featureFlags/<namespace>/<name>/verify.tmpl`, read by the
+kdf-verify.sh template while the flag is enabled) and their cases to
+`tests/source/06-apply-verify.sh`.
 
 ## Feature flags
 
@@ -81,7 +83,17 @@ cases to `tests/source/06-apply-verify.sh`.
 ## Conventions
 
 - Versions are calver. `.chezmoiversion` and `mise.toml` pin chezmoi; keep them equal.
-- Comments in YAML, shell and zsh files start with `##`; `#` is for tool directives (shellcheck).
+- Comments, by purpose:
+  - `{{/* */}}`: internal, chezmoi-specific notes (rendering, helpers, the host guard, how the
+    source works). Not installed.
+  - `##`: documentation (what the file, section or setting is; usage). Installed with the file.
+  - `#`: commented-out code only (uncommented it must be valid), and tool directives
+    (`# shellcheck ...`).
+- File header: after the shebang (or a first-line directive such as `# shellcheck shell=bash`, or
+  at the top when there is none), one blank line, the `##` header block, one blank line, then the
+  code.
+- YAML (and TOML): a comment on a field goes on the line(s) directly above it, at the field's
+  indent; no trailing comment on the field's line.
 - Every behavior change comes with a test under `tests/source/` (real source) or `tests/chezmoi/`
   (chezmoi behavior the design relies on).
 - Update README.md when the layout, a helper or a flag changes.

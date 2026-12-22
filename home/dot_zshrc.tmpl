@@ -1,11 +1,11 @@
 # shellcheck disable=SC1091,SC2148
 
-# set -x ## Enabled debug mode
-# zmodload zsh/zprof
-
 ## ~/.zshrc: core zsh only (feature flag shell/zsh). Managed by chezmoi, do not edit.
 ## Prerequisites:
 ##   - zsh
+
+# set -x ## Enabled debug mode
+# zmodload zsh/zprof
 {{- /* not managed when the flag is disabled (.chezmoiignore); parts live in .featureFlags/<flag>/ */}}
 {{- /* same sections and order as the ~/.zshrc of the current mac (alphabetical); compinit runs last */}}
 {{- $zsh := dict "context" . "flag" "shell/zsh" }}

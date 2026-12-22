@@ -1,19 +1,48 @@
 #!/usr/bin/env bash
-## tests/apply/verify.sh: accepts the home a real apply leaves and rejects every broken one.
-## verify.sh reads $HOME, so every call here gets a temp HOME, never the real one. Without the
-## sandbox marker it refuses to run (checked here); the cases on a home need the marker, so they
-## run in the sandbox and in CI after the job created it.
+
+## ~/.local/bin/kdf-verify.sh (home/dot_local/bin/executable_kdf-verify.sh.tmpl) and its helpers
+## in ~/.local/bin/.kdf-utils/: managed only with the marker; the rendered script prints the
+## information, the expected data and the enabled flags' checks (their verify files), accepts the
+## home a real apply leaves and rejects every broken one. It reads $HOME, so every call here gets a
+## temp HOME, never the real one. Without the marker it refuses to run (checked here); the cases on
+## a home need the marker, so they run in the sandbox and in CI after the job created it.
+
 # shellcheck source=SCRIPTDIR/lib.sh
 source "$(dirname "$0")/lib.sh"
-title "06 apply verification (tests/apply/verify.sh)"
+title "06 apply verification (~/.local/bin/kdf-verify.sh)"
 
+target=".local/bin/kdf-verify.sh"
+util=".local/bin/.kdf-utils/report.sh"
 vhome="$EXP_DIR/vhome"
 mkdir -p "$vhome"
 
-## verify [args...] - run verify.sh on the temp home; output, then the status
+use_source
+## render_bin <dir> [chezmoi args...] - render the real template to <dir>/kdf-verify.sh, with the
+## helpers next to it as an apply writes them
+render_bin() {
+  local dir="$1"
+  shift
+  mkdir -p "$dir/.kdf-utils"
+  cp "$EXP_SRC/dot_local/bin/dot_kdf-utils/report.sh" "$dir/.kdf-utils/report.sh"
+  cz execute-template "$@" <"$EXP_SRC/dot_local/bin/executable_kdf-verify.sh.tmpl" >"$dir/kdf-verify.sh" &&
+    chmod +x "$dir/kdf-verify.sh"
+}
+script="$EXP_DIR/bin/kdf-verify.sh"
+
+## verify [VAR=value...] - run the script on the temp home, from another directory than the
+## source, with these variables (every KDF_VERIFY_EXPECT_* not given is unset); output, then the
+## status
 verify() {
   local status=0
-  env -u XDG_CONFIG_HOME HOME="$vhome" bash "$REPO/tests/apply/verify.sh" "$@" 2>&1 || status=$?
+  (cd / && env -u XDG_CONFIG_HOME -u NO_COLOR -u KDF_VERIFY_EXPECT_PLATFORM \
+    -u KDF_VERIFY_EXPECT_PROFILE_NAME -u KDF_VERIFY_EXPECT_PROFILE_VARIANT \
+    HOME="$vhome" "$@" "$script" 2>&1) || status=$?
+  printf '\nstatus=%s' "$status"
+}
+## verify_args [args...] - like verify, with arguments to the script
+verify_args() {
+  local status=0
+  (cd / && env -u XDG_CONFIG_HOME HOME="$vhome" "$script" "$@" 2>&1) || status=$?
   printf '\nstatus=%s' "$status"
 }
 ## status_of <output of verify> - the status
@@ -24,48 +53,88 @@ status_of() {
 failed_checks() {
   sed -n 's/^  FAIL  \(.*\)$/\1;/p' <<<"$1" | tr -d '\n'
 }
-## check_refuses <name> <expected message part> [args...] - status 2, nothing checked
-check_refuses() {
-  local name="$1" expected="$2" output
-  shift 2
-  output="$(verify "$@")"
-  check "$name" "status 2, message, no check" \
-    "status $(status_of "$output"), $([[ "$output" == *"$expected"* ]] && echo message || echo "no message"), $(grep -q -e PASS -e FAIL <<<"$output" && echo "ran checks" || echo "no check")"
+## summary_of <output of verify> - the counts line of the summary
+summary_of() {
+  sed -n 's/^  \([0-9]* passed, [0-9]* failed, [0-9]* skipped\)$/\1/p' <<<"$1"
 }
-## check_fails_on <name> <expected failed checks> [args...] - status 1 and exactly these checks fail
+## last_line <output of verify> - the last line the script printed
+last_line() {
+  grep -v '^status=' <<<"$1" | sed '/^$/d' | tail -n 1
+}
+## has_line <output> <line> - yes when the output has the whole line
+has_line() {
+  grep -qxF -- "$2" <<<"$1" && echo yes || echo no
+}
+## check_refused <name> <expected message part> <output> - status 2, nothing checked
+check_refused() {
+  check "$1" "status 2, message, no check" \
+    "status $(status_of "$3"), $([[ "$3" == *"$2"* ]] && echo message || echo "no message"), $(grep -q -e PASS -e FAIL <<<"$3" && echo "ran checks" || echo "no check")"
+}
+## check_fails_on <name> <expected failed checks> [VAR=value...] - status 1 and exactly these
+## checks fail
 check_fails_on() {
   local name="$1" expected="$2" output
   shift 2
   output="$(verify "$@")"
   check "$name" "status 1: $expected" "status $(status_of "$output"): $(failed_checks "$output")"
 }
+## check_passes <name> <expected summary> [VAR=value...] - status 0 with these counts
+check_passes() {
+  local name="$1" expected="$2" output
+  shift 2
+  output="$(verify "$@")"
+  check "$name" "status 0: $expected" "status $(status_of "$output"): $(summary_of "$output")"
+}
 
-log ""
-log "-- arguments"
-usage="Usage: verify.sh <platform> <profile name> <variant>"
-check_refuses "no argument" "$usage"
-check_refuses "2 arguments" "$usage" linux/ubuntu actions
-check_refuses "4 arguments" "$usage" linux/ubuntu actions lite extra
-check_refuses "empty platform" "$usage" "" actions lite
-check_refuses "empty profile name" "$usage" linux/ubuntu "" lite
-check_refuses "empty variant" "$usage" linux/ubuntu actions ""
-
-log ""
 if [ ! -e "$MARKER" ]; then
+  log ""
   log "-- without the marker"
-  check_refuses "refuses to run" "$MARKER is missing" linux/ubuntu actions lite
+  use_config "linux/alpine" "docker" "lite"
+  check "script not managed" "" "$(run managed | grep -xF "$target")"
+  check "helpers not managed" "" "$(run managed | grep -F ".kdf-utils")"
+  render_bin "$EXP_DIR/bin"
+  check "rendered: bash -n" "status=0" "$(bash -n "$script" 2>&1 && echo status=0)"
+  check_refused "any argument: usage" "Usage: kdf-verify.sh (no arguments)" "$(verify_args extra)"
+  check_refused "refuses to run" "$MARKER is missing" "$(verify)"
+  rm "$EXP_DIR/bin/.kdf-utils/report.sh"
+  check_refused "helper file missing" ".kdf-utils/report.sh is missing" "$(verify)"
   log "-- cases on a home: skipped, $MARKER is missing (run this in the sandbox)"
   finish
 fi
 
+log ""
 log "-- a real apply ($MARKER exists)"
-use_source
 run init --promptDefaults >/dev/null
 run apply --force >/dev/null
+applied="$EXP_DIR/dst/$target"
+check "script managed" "$target" "$(run managed | grep -xF "$target")"
+check "helpers managed" "$util" "$(run managed | grep -xF "$util")"
+check "apply writes the script, executable" "yes yes" \
+  "$([ -s "$applied" ] && echo yes || echo no) $([ -x "$applied" ] && echo yes || echo no)"
+check "apply writes the helpers, not executable" "yes no" \
+  "$([ -s "$EXP_DIR/dst/$util" ] && echo yes || echo no) $([ -x "$EXP_DIR/dst/$util" ] && echo yes || echo no)"
+render_bin "$EXP_DIR/bin"
+check "applied script equals a fresh render" "same" "$(cmp -s "$script" "$applied" && echo same || echo different)"
+check "applied helpers equal the source" "same" \
+  "$(cmp -s "$EXP_DIR/bin/.kdf-utils/report.sh" "$EXP_DIR/dst/$util" && echo same || echo different)"
+check "bash -n" "status=0" "$(bash -n "$applied" 2>&1 && echo status=0)"
 platform="$(render '{{ includeTemplate "cdata/settings/helpers/platform" (dict "context" .) }}')"
 name="$(render '{{ includeTemplate "cdata/settings/helpers/profileName" (dict "context" .) }}')"
 variant="$(render '{{ includeTemplate "cdata/settings/helpers/variant" (dict "context" .) }}')"
-args=("$platform" "$name" "$variant")
+check "filled in: the answers" "platform='$platform' profile_name='$name' profile_variant='$variant' " \
+  "$(grep -e '^platform=' -e '^profile_name=' -e '^profile_variant=' "$applied" | tr '\n' ' ')"
+## the cases run the applied script
+script="$applied"
+
+log ""
+log "-- arguments and helpers"
+check_refused "an argument" "Usage: kdf-verify.sh (no arguments)" "$(verify_args extra)"
+check_refused "an empty argument" "Usage: kdf-verify.sh (no arguments)" "$(verify_args "")"
+mkdir -p "$EXP_DIR/alone"
+cp "$applied" "$EXP_DIR/alone/kdf-verify.sh"
+script="$EXP_DIR/alone/kdf-verify.sh"
+check_refused "helper file missing" "$EXP_DIR/alone/.kdf-utils/report.sh is missing" "$(verify)"
+script="$applied"
 
 ## reset_home - the temp home as the apply left it: saved config and ~/.zshrc
 reset_home() {
@@ -80,39 +149,113 @@ edit() {
   sed "$2" "$1" >"$1.new" && mv "$1.new" "$1"
 }
 
+log ""
+log "-- the applied home"
 reset_home
-output="$(verify "${args[@]}")"
-check "applied home: verified" "status 0: " "status $(status_of "$output"): $(failed_checks "$output")"
-check "applied home: every check ran" "10" "$(grep -c '^  PASS  ' <<<"$output")"
+output="$(verify)"
+check "verified" "status 0: " "status $(status_of "$output"): $(failed_checks "$output")"
+check "summary: 4 answers + 6 shell/zsh checks, 3 expect variables skipped" \
+  "10 passed, 0 failed, 3 skipped" "$(summary_of "$output")"
+check "last line" "apply verified" "$(last_line "$output")"
+flags="$(render '{{ len (includeTemplate "cdata/featureFlags/helpers/list" (dict "context" . "enabled" true) | fromJson) }} enabled, {{ len (includeTemplate "cdata/featureFlags/helpers/list" (dict "context" . "enabled" false) | fromJson) }} disabled')"
+check "sections, in order" "== Information|== Expected data|== Feature flags ($flags)|== Summary|" \
+  "$(grep '^== ' <<<"$output" | tr '\n' '|')"
+check "no color codes when not a terminal" "0" "$(grep -c $'\033' <<<"$output")"
+real_script="$(cd -P "$(dirname "$applied")" && pwd)/kdf-verify.sh"
+chezmoi_line="$(sed -n 's/^  chezmoi  *//p' <<<"$output")"
+for line in "platform|$platform" "profile name|$name" "profile variant|$variant" \
+  "host|$(uname -n)" "user|$(id -un)" "home|$vhome" "config|$vhome/.config/chezmoi/chezmoi.yaml" \
+  "marker|$MARKER (present)" "script|$real_script"; do
+  check "information: ${line%%|*}" "yes" "$(has_line "$output" "$(printf '  %-16s %s' "${line%%|*}" "${line#*|}")")"
+done
+check "information: chezmoi (path and version, or not on PATH)" "yes" \
+  "$([[ "$chezmoi_line" == "not on PATH" || "$chezmoi_line" == /*" (v"*")" ]] && echo yes || echo "no: $chezmoi_line")"
+description="$(render '{{ (includeTemplate "cdata/featureFlags/helpers/get" (dict "context" . "flag" "shell/zsh") | fromJson).description }}')"
+check "flags: shell/zsh with its description" "yes" "$(has_line "$output" "-- shell/zsh: $description")"
+check "flags: its checks under it" "-- shell/zsh: $description|  file: $vhome/.zshrc|  PASS  exists|" \
+  "$(sed -n '/^-- shell\/zsh: /,/^  PASS  exists$/p' <<<"$output" | tr '\n' '|')"
 mkdir -p "$EXP_DIR/xdg/chezmoi"
 mv "$vconfig" "$EXP_DIR/xdg/chezmoi/chezmoi.yaml"
-output="$(XDG_CONFIG_HOME="$EXP_DIR/xdg" HOME="$vhome" bash "$REPO/tests/apply/verify.sh" "${args[@]}" 2>&1)" && output+=" status=0"
-check "config under XDG_CONFIG_HOME: verified" "apply verified status=0" "${output##*$'\n'}"
+check_passes "config under XDG_CONFIG_HOME" "10 passed, 0 failed, 3 skipped" XDG_CONFIG_HOME="$EXP_DIR/xdg"
 
 log ""
-log "-- other answers than the saved ones"
+log "-- through a symlink in another directory"
 reset_home
-check_fails_on "wrong platform" "platform;" other "$name" "$variant"
-check_fails_on "wrong profile name" "profile name;" "$platform" other "$variant"
-check_fails_on "wrong variant" "profile variant;" "$platform" "$name" other
-check_fails_on "variant is only a prefix of the saved one" "profile variant;" "$platform" "$name" "${variant%?}"
+mkdir -p "$EXP_DIR/links/abs" "$EXP_DIR/links/rel" "$EXP_DIR/links/chain"
+ln -s "$applied" "$EXP_DIR/links/abs/kdf-verify"
+## relative target, and a link to that link
+ln -s "../../dst/$target" "$EXP_DIR/links/rel/kdf-verify"
+ln -s ../rel/kdf-verify "$EXP_DIR/links/chain/kdf-verify"
+for kind in abs rel chain; do
+  script="$EXP_DIR/links/$kind/kdf-verify"
+  output="$(verify)"
+  check "$kind link: verified" "status 0: " "status $(status_of "$output"): $(failed_checks "$output")"
+  check "$kind link: script is the real path" "yes" \
+    "$(has_line "$output" "$(printf '  %-16s %s' script "$real_script")")"
+done
+script="$applied"
+
+log ""
+log "-- KDF_VERIFY_EXPECT_*: what the caller expects"
+reset_home
+p="KDF_VERIFY_EXPECT_PLATFORM" n="KDF_VERIFY_EXPECT_PROFILE_NAME" v="KDF_VERIFY_EXPECT_PROFILE_VARIANT"
+output="$(verify)"
+check "unset: each skipped" "yes yes yes" "$(has_line "$output" "  SKIP  expected platform ($p not set)") $(has_line \
+  "$output" "  SKIP  expected profile name ($n not set)") $(has_line "$output" "  SKIP  expected profile variant ($v not set)")"
+check_passes "empty: skipped" "10 passed, 0 failed, 3 skipped" "$p=" "$n=" "$v="
+check_passes "platform alone: matches" "11 passed, 0 failed, 2 skipped" "$p=$platform"
+check_passes "profile name alone: matches" "11 passed, 0 failed, 2 skipped" "$n=$name"
+check_passes "profile variant alone: matches" "11 passed, 0 failed, 2 skipped" "$v=$variant"
+check_passes "all three: match" "13 passed, 0 failed, 0 skipped" "$p=$platform" "$n=$name" "$v=$variant"
+check_fails_on "platform alone: other" "expected platform ($p);" "$p=other"
+check_fails_on "profile name alone: other" "expected profile name ($n);" "$n=other"
+other_variant="full"
+[ "$variant" = "full" ] && other_variant="lite"
+check_fails_on "profile variant alone: $other_variant" "expected profile variant ($v);" "$v=$other_variant"
+check_fails_on "all three, variant other: only the variant" "expected profile variant ($v);" \
+  "$p=$platform" "$n=$name" "$v=$other_variant"
+output="$(verify "$v=$other_variant")"
+check "mismatch: expected and actual" "yes yes" "$(has_line "$output" "        expected: $other_variant") $(has_line \
+  "$output" "        actual:   $variant")"
+check "mismatch: summary and last line" "10 passed, 1 failed, 2 skipped|apply verification FAILED" \
+  "$(summary_of "$output")|$(last_line "$output")"
+
+log ""
+log "-- other answers saved than the ones the script has"
+reset_home && edit "$vconfig" "s|^      platform: .*|      platform: \"other\"|"
+check_fails_on "other platform" "saved platform;"
+reset_home && edit "$vconfig" "s|^        name: .*|        name: \"other\"|"
+check_fails_on "other profile name" "saved profile name;"
+reset_home && edit "$vconfig" "s|^        variant: .*|        variant: \"other\"|"
+check_fails_on "other variant" "saved profile variant;"
+reset_home && edit "$vconfig" "s|^        variant: .*|        variant: \"${variant%?}\"|"
+check_fails_on "saved variant is only a prefix of the filled-in one" "saved profile variant;"
+reset_home && edit "$vconfig" "s|^        variant: .*|        variant: \"${variant}x\"|"
+check_fails_on "filled-in variant is only a prefix of the saved one" "saved profile variant;"
+## a script rendered for another profile variant: the same home fails on the variant only
+reset_home
+render_bin "$EXP_DIR/other" --override-data "$(profile_override "$platform" "$name" "$other_variant")"
+script="$EXP_DIR/other/kdf-verify.sh"
+check_fails_on "rendered for $name/$other_variant" "saved profile variant;"
+script="$applied"
 
 log ""
 log "-- broken config"
-all_answers="platform;profile name;profile variant;"
+all_answers="saved platform;saved profile name;saved profile variant;"
 reset_home && rm "$vconfig"
-check_fails_on "config missing" "config exists;" "${args[@]}"
+check_fails_on "config missing" "config exists;"
+check_fails_on "config missing, expect variables still checked" "config exists;expected platform ($p);" "$p=other"
 reset_home && : >"$vconfig"
-check_fails_on "config empty" "config exists;" "${args[@]}"
+check_fails_on "config empty" "config exists;"
 reset_home && edit "$vconfig" 's/^  _overrides:$/  _other:/'
-check_fails_on "answers under another parent" "$all_answers" "${args[@]}"
+check_fails_on "answers under another parent" "$all_answers"
 reset_home && edit "$vconfig" 's/^data:$/data: {}\
 other:/'
-check_fails_on "answers under another top-level key" "$all_answers" "${args[@]}"
+check_fails_on "answers under another top-level key" "$all_answers"
 reset_home && edit "$vconfig" 's/^        variant:/        variantx:/'
-check_fails_on "key variantx" "profile variant;" "${args[@]}"
+check_fails_on "key variantx" "saved profile variant;"
 reset_home && edit "$vconfig" 's/^      platform:/        platform:/'
-check_fails_on "platform one level too deep" "platform;" "${args[@]}"
+check_fails_on "platform one level too deep" "saved platform;"
 
 log ""
 log "-- broken ~/.zshrc"
@@ -120,25 +263,54 @@ start="zsh -ic exit: no output, status 0;"
 end="runs to the end: helpers are removed, compinit ran;"
 managed="managed file: missing lines (header, sections, final compinit);"
 reset_home && rm "$vhome/.zshrc"
-check_fails_on "missing" "exists;" "${args[@]}"
+check_fails_on "missing" "exists;"
+output="$(verify)"
+check "missing: summary" "4 passed, 1 failed, 4 skipped" "$(summary_of "$output")"
 reset_home && : >"$vhome/.zshrc"
-check_fails_on "empty" "exists;" "${args[@]}"
+check_fails_on "empty" "exists;"
 reset_home && echo 'if then' >>"$vhome/.zshrc"
-check_fails_on "syntax error" "zsh -n;$start$end" "${args[@]}"
+check_fails_on "syntax error" "zsh -n;$start$end"
 reset_home && echo 'echo hello' >>"$vhome/.zshrc"
-check_fails_on "prints output" "$start$end" "${args[@]}"
+check_fails_on "prints output" "$start$end"
 reset_home && edit "$vhome/.zshrc" 's/^### Cleanup$/&\
 return 3/'
-check_fails_on "returns before the end" "$start$end" "${args[@]}"
+check_fails_on "returns before the end" "$start$end"
 reset_home && edit "$vhome/.zshrc" '/Managed by chezmoi/d'
-check_fails_on "header removed" "$managed" "${args[@]}"
+check_fails_on "header removed" "$managed"
 reset_home && edit "$vhome/.zshrc" '/^### Cleanup$/d'
-check_fails_on "a section removed" "$managed" "${args[@]}"
+check_fails_on "a section removed" "$managed"
 reset_home && echo '## {{ .left }}' >>"$vhome/.zshrc"
-check_fails_on "template text left" "no template text left;" "${args[@]}"
+check_fails_on "template text left" "no template text left;"
 reset_home && echo '## ~/.zshrc: fake. Managed by chezmoi' >"$vhome/.zshrc"
-output="$(verify "${args[@]}")"
+output="$(verify)"
 check "one fake header line: rejected as not the managed file" "status 1, yes" \
   "status $(status_of "$output"), $([[ "$(failed_checks "$output")" == "$managed"* ]] && echo yes || echo no)"
+
+log ""
+log "-- shell/zsh disabled: listed, ~/.zshrc not checked"
+render_bin "$EXP_DIR/nozsh" --override-data "$(flag_override shell/zsh '{"value":false}')"
+script="$EXP_DIR/nozsh/kdf-verify.sh"
+reset_home && rm "$vhome/.zshrc"
+output="$(verify)"
+check ".zshrc missing: verified" "status 0: 4 passed, 0 failed, 3 skipped" \
+  "status $(status_of "$output"): $(summary_of "$output")"
+check "flags section" "== Feature flags (0 enabled, 1 disabled)|-- disabled, not checked|  shell/zsh|" \
+  "$(sed -n '/^== Feature flags/,/^$/p' <<<"$output" | sed '/^$/d' | tr '\n' '|')"
+reset_home && echo 'if then' >>"$vhome/.zshrc"
+check "broken .zshrc: verified" "status 0" "status $(status_of "$(verify)")"
+reset_home && rm "$vconfig"
+check_fails_on "config missing: still fails" "config exists;"
+
+log ""
+log "-- an enabled flag without a verify file"
+rm "$EXP_SRC/.featureFlags/shell/zsh/verify.tmpl"
+render_bin "$EXP_DIR/noverify"
+script="$EXP_DIR/noverify/kdf-verify.sh"
+reset_home && rm "$vhome/.zshrc"
+output="$(verify)"
+check "listed with a note, nothing checked" "status 0: 4 passed, 0 failed, 3 skipped" \
+  "status $(status_of "$output"): $(summary_of "$output")"
+check "the note" "yes" "$(has_line "$output" "  no checks (no verify file in .featureFlags/shell/zsh/)")"
+check "under the flag" "yes" "$(has_line "$output" "-- shell/zsh: $description")"
 
 finish

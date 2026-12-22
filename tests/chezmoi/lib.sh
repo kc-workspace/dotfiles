@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+
 ## Shared helpers for chezmoi behavior tests.
 ## Each scenario runs chezmoi against an isolated temp source/config/state,
 ## so the real chezmoi setup is never touched.

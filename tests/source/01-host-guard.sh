@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
+
 ## Host guard: the real source (home/) must do nothing outside the sandbox.
 ## Runs chezmoi against a temp copy of home/ with an isolated destination / config (../chezmoi/lib.sh),
 ## so it is safe on the host. Inside the sandbox (marker present) it checks the opposite instead.
+
 # shellcheck source=SCRIPTDIR/../chezmoi/lib.sh
 source "$(dirname "$0")/../chezmoi/lib.sh"
 title "01 host guard"

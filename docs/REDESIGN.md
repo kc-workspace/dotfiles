@@ -466,7 +466,7 @@ layers:
 | Schema | Every variant listed in `_definitions.profiles` exists as `_dynamic.<platform>.<name>/<variant>` on each platform that has `<name>` | template check, run in CI |
 | Render | Every supported `<platform>.<name>/<variant>` renders all templates and scripts without error | `chezmoi execute-template` / `chezmoi apply --dry-run` with `--override-data-file` per combination, in CI |
 | Flags | Each flag rendered **on** and **off** at least once (pairwise with platforms) | generated override files in CI |
-| Apply | Real install on supported pairs | **Built** for actions/ubuntu: jobs `lite` (pull request) and `full` (push) in `.github/workflows/main.yaml` run both test suites, `chezmoi init --apply` on the runner (scenarios 6 and 7) and `tests/apply/verify.sh`. Not built: docker bake for ubuntu, debian, alpine on PR (`push: false`); locally the sandbox covers them |
+| Apply | Real install on supported pairs | **Built** for actions/ubuntu: jobs `lite` (pull request) and `full` (push) in `.github/workflows/main.yaml` run both test suites, `chezmoi init --apply` on the runner (scenarios 6 and 7) and `~/.local/bin/kdf-verify.sh`, which that apply installs. Not built: docker bake for ubuntu, debian, alpine on PR (`push: false`); locally the sandbox covers them |
 
 The supported combinations are exactly the keys under `_dynamic.<platform>`, so the matrix is
 generated from data.

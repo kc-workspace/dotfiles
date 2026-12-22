@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
+
 ## Shared setup for tests on the real source (home/). Builds on ../chezmoi/lib.sh: chezmoi runs
 ## against a temp copy of home/ with an isolated destination, config, state and HOME.
+
 # shellcheck source=SCRIPTDIR/../chezmoi/lib.sh
 source "$(dirname "${BASH_SOURCE[0]}")/../chezmoi/lib.sh"
 

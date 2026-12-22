@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
+
 ## Lookup _dynamic.<platform>.<name> then _dynamic.<platform>.<name>/<variant> (keys contain `/`)
+
 # shellcheck source=SCRIPTDIR/lib.sh
 source "$(dirname "$0")/lib.sh"
 title "10 _dynamic.<platform>.<name>[/<variant>] lookup"

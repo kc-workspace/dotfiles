@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
-# shellcheck disable=SC2016 # template and zsh text in single quotes is meant literally
+
 ## Real data: every featureFlags entry of every layer (active or not) is valid, and every defined
 ## flag resolves (types, setting keys, requires) for every _dynamic.<platform>.<name>/<variant>.
+
+# shellcheck disable=SC2016 # template and zsh text in single quotes is meant literally
 # shellcheck source=SCRIPTDIR/lib.sh
 source "$(dirname "$0")/lib.sh"
 title "05 every flag resolves in every layer combination"

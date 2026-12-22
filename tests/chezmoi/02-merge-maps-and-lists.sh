@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
+
 ## How are maps and lists merged across layers?
+
 # shellcheck source=SCRIPTDIR/lib.sh
 source "$(dirname "$0")/lib.sh"
 title "02 merge maps and lists"

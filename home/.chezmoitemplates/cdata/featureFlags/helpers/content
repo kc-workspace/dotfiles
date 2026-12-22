@@ -7,13 +7,15 @@
     <name>        included as is
   The flag directory is flat: group files with a name prefix (general-alias, cleanup-env), not
   with directories. Fails when the flag is not defined, when `name` has a directory or an
-  extension, and when no file matches.
+  extension, and when no file matches (with "optional" true: renders nothing instead).
 
   {{ includeTemplate "cdata/featureFlags/helpers/content" (dict "context" . "flag" "shell/zsh" "name" "general-history") }}
+  {{ includeTemplate "cdata/featureFlags/helpers/content" (dict "context" . "flag" "shell/zsh" "name" "verify" "optional" true) }}
 */ -}}
 
 {{- $flag := includeTemplate "cdata/featureFlags/internal/resolve" . | fromJson -}}
 {{- $context := .context -}}
+{{- $optional := get . "optional" | default false -}}
 {{- $name := get . "name" -}}
 {{- if or (not (kindIs "string" $name)) (not $name) -}}
   {{- fail (printf "cdata/featureFlags/helpers/content: name is required (a file of feature flag %q under .featureFlags/%s/, without extension)" $flag.name $flag.name) -}}
@@ -32,7 +34,7 @@
     {{- include $text -}}
   {{- else if and $plain (not $plain.isDir) -}}
     {{- include $file -}}
-  {{- else -}}
+  {{- else if not $optional -}}
     {{- fail (printf "feature flag %q has no content %q (looked for .featureFlags/%s/%s.tmpl, .txt and without extension)" $flag.name $name $flag.name $name) -}}
   {{- end -}}
 {{- end -}}

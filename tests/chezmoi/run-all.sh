@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
+
 ## Run every scenario; exit non-zero if any check fails.
+
 set -uo pipefail
 cd "$(dirname "$0")" || exit 1
 failed=0

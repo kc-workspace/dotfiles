@@ -53,6 +53,12 @@ Runs `chezmoi init --apply`, then opens zsh in the container. Edit on the host, 
 chezmoi diff && chezmoi apply
 ```
 
+Check the applied home (the apply installs it; no arguments, any directory):
+
+```shell
+kdf-verify.sh   # or ~/.local/bin/kdf-verify.sh when ~/.local/bin is not in PATH
+```
+
 ## 2. Init only on start, check, then apply by hand
 
 ```shell

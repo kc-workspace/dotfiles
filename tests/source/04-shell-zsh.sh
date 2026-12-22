@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
-# shellcheck disable=SC2016 # template and zsh text in single quotes is meant literally
+
 ## shell/zsh: ~/.zshrc (home/dot_zshrc.tmpl) rendered from the flag's settings, and managed only
 ## while the flag is enabled.
 ## Rendering runs everywhere (execute-template on a temp copy of home/). The apply path needs the
 ## sandbox marker, so it runs only in the sandbox; on the host every target is ignored (01).
+
+# shellcheck disable=SC2016 # template and zsh text in single quotes is meant literally
 # shellcheck source=SCRIPTDIR/lib.sh
 source "$(dirname "$0")/lib.sh"
 title "04 shell/zsh"

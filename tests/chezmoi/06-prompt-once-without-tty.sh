@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
+
 ## prompt*Once on first init when stdin is not a TTY (CI, docker)
+
 # shellcheck source=SCRIPTDIR/lib.sh
 source "$(dirname "$0")/lib.sh"
 title "06 prompt*Once without TTY"

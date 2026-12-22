@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+
 ## Long-running Linux sandbox for this chezmoi source. See README.md.
 ##
 ## Usage:

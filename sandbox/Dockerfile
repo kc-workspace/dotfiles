@@ -2,6 +2,7 @@
 ## Only OS, user and chezmoi; dotfiles are NOT applied here. sandbox.sh syncs the repo in and applies it.
 ## rsync keeps ~/.local/share/chezmoi (a real git repo) in sync with the read-only repo mount.
 ## Not published. The package lists are what the docker profile expects.
+
 ARG IMAGE=ubuntu:latest
 FROM ${IMAGE}
 

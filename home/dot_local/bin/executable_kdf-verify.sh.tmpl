@@ -1,0 +1,155 @@
+#!/usr/bin/env bash
+
+## ~/.local/bin/kdf-verify.sh: checks this home after a real `chezmoi init --apply`. Managed by
+## chezmoi, do not edit. Prints three parts, then a summary:
+##   1. Information: what the apply chose and where (no checks).
+##   2. Expected data: the answers saved in the chezmoi config, and the KDF_VERIFY_EXPECT_*
+##      variables below, each against the answers filled in when chezmoi applied this file.
+##   3. Feature flags: every enabled flag with its description and its checks (the verify file
+##      in .featureFlags/<flag>/), then the disabled ones.
+## Does not need chezmoi (it only prints its version when it is on PATH), so it also works after
+## `--purge-binary`. Writes nothing itself; a flag's checks may start programs that write what they
+## always write (zsh: ~/.zcompdump). Report helpers come from .kdf-utils/ next to this file.
+##
+## Usage: kdf-verify.sh (no arguments)
+##
+## Optional, each on its own; unset or empty: not checked (SKIP). Set: one check that it equals the
+## filled-in answer. The answers come from the same data chezmoi saved, so only these catch a wrong
+## detection or a misspelled --promptString (varient=full applies the default variant).
+##   KDF_VERIFY_EXPECT_PLATFORM         e.g. linux/ubuntu
+##   KDF_VERIFY_EXPECT_PROFILE_NAME     e.g. actions
+##   KDF_VERIFY_EXPECT_PROFILE_VARIANT  e.g. full
+##
+## Exit status: 0 every check passed, 1 a check failed, 2 usage, a missing helper file, or no
+## sandbox marker.
+##
+## Always installed (no flag), only where the sandbox marker exists while the host guard does.
+## The flag part was generated from the flag list at apply time: a flag's checks come from its
+## verify file (.featureFlags/<flag>/verify.tmpl in the source; cases in
+## tests/source/06-apply-verify.sh). A disabled flag is not checked: disabling a flag leaves an
+## applied file in place.
+
+set -uo pipefail
+
+if [ "$#" -ne 0 ]; then
+  echo "Usage: kdf-verify.sh (no arguments)" >&2
+  exit 2
+fi
+
+## the real path of this script, through symlinks (absolute or relative, chained), so the shared
+## helpers are found next to the real file. Portable: no `readlink -f` (macOS bash 3.2, busybox).
+## Other kdf-* commands copy this block: it has to run before .kdf-utils/ can be found.
+self="${BASH_SOURCE[0]}"
+hops=0
+while [ -L "$self" ] && [ "$hops" -lt 40 ]; do
+  link="$(readlink "$self")"
+  case "$link" in
+    /*) self="$link" ;;
+    *) self="$(dirname "$self")/$link" ;;
+  esac
+  hops=$((hops + 1))
+done
+self_dir="$(cd -P "$(dirname "$self")" && pwd)"
+self="$self_dir/$(basename "$self")"
+
+## shared helpers, next to the real file (~/.local/bin/.kdf-utils/), so it runs from any directory
+utils="$self_dir/.kdf-utils"
+if [ ! -r "$utils/report.sh" ]; then
+  echo "kdf-verify.sh: $utils/report.sh is missing; run chezmoi apply again" >&2
+  exit 2
+fi
+# shellcheck source=/dev/null
+source "$utils/report.sh"
+
+marker="/etc/kdf-sandbox"
+if [ ! -e "$marker" ]; then
+  echo "$marker is missing: nothing is applied here (host guard); run this in CI or the sandbox" >&2
+  exit 2
+fi
+
+platform={{ includeTemplate "cdata/settings/helpers/platform" (dict "context" .) | squote }}
+profile_name={{ includeTemplate "cdata/settings/helpers/profileName" (dict "context" .) | squote }}
+profile_variant={{ includeTemplate "cdata/settings/helpers/variant" (dict "context" .) | squote }}
+config="${XDG_CONFIG_HOME:-$HOME/.config}/chezmoi/chezmoi.yaml"
+
+## config_value <key>... - scalar at a path of nested block maps in the config (2 space indent,
+## the form home/.chezmoi.yaml.tmpl writes); nothing when the path does not exist
+config_value() {
+  local line indent="" value
+  while IFS= read -r line; do
+    ## a line above the current level: the map that should hold the key has ended
+    if [ -n "$indent" ] && [ -n "${line// /}" ] && [[ "$line" != "$indent"* ]]; then
+      return 0
+    fi
+    [[ "$line" == "$indent$1:"* ]] || continue
+    value="${line#"$indent$1:"}"
+    if [ "$#" -eq 1 ]; then
+      value="${value# }" value="${value#\"}"
+      printf '%s' "${value%\"}"
+      return 0
+    fi
+    indent+="  "
+    shift
+  done <"$config"
+}
+
+## expect <name> <variable> <filled-in value> - check the variable when it is set and not empty
+expect() {
+  local value="${!2:-}"
+  if [ -z "$value" ]; then
+    kdf_skip "expected $1" "$2 not set"
+  else
+    kdf_check "expected $1 ($2)" "$value" "$3"
+  fi
+}
+
+kdf_section "Information"
+kdf_info "platform" "$platform"
+kdf_info "profile name" "$profile_name"
+kdf_info "profile variant" "$profile_variant"
+kdf_info "host" "$(uname -n 2>/dev/null || echo unknown)"
+kdf_info "user" "$(id -un 2>/dev/null || echo "${USER:-unknown}")"
+kdf_info "home" "$HOME"
+kdf_info "config" "$config"
+kdf_info "marker" "$marker (present)"
+if command -v chezmoi >/dev/null 2>&1; then
+  kdf_info "chezmoi" "$(command -v chezmoi) ($(chezmoi --version 2>/dev/null | sed -n 's/^chezmoi version \(v[^,]*\).*/\1/p'))"
+else
+  kdf_info "chezmoi" "not on PATH"
+fi
+kdf_info "script" "$self"
+
+kdf_section "Expected data"
+kdf_check "config exists" "yes" "$([ -s "$config" ] && echo yes || echo no)"
+if [ -s "$config" ]; then
+  kdf_check "saved platform" "$platform" "$(config_value data _overrides settings platform)"
+  kdf_check "saved profile name" "$profile_name" "$(config_value data _overrides settings profile name)"
+  kdf_check "saved profile variant" "$profile_variant" "$(config_value data _overrides settings profile variant)"
+fi
+expect "platform" KDF_VERIFY_EXPECT_PLATFORM "$platform"
+expect "profile name" KDF_VERIFY_EXPECT_PROFILE_NAME "$profile_name"
+expect "profile variant" KDF_VERIFY_EXPECT_PROFILE_VARIANT "$profile_variant"
+
+{{- $context := . }}
+{{- $enabled := includeTemplate "cdata/featureFlags/helpers/list" (dict "context" . "enabled" true) | fromJson }}
+{{- $disabled := includeTemplate "cdata/featureFlags/helpers/list" (dict "context" . "enabled" false) | fromJson }}
+
+kdf_section "Feature flags ({{ len $enabled }} enabled, {{ len $disabled }} disabled)"
+{{- range $enabled }}
+{{- $verify := includeTemplate "cdata/featureFlags/helpers/content" (dict "context" $context "flag" .name "name" "verify" "optional" true) }}
+kdf_group {{ printf "%s: %s" .name (.description | default "no description") | replace "'" "'\\''" | printf "'%s'" }}
+{{- if trim $verify }}
+{{ trim $verify }}
+{{- else }}
+kdf_note {{ printf "no checks (no verify file in .featureFlags/%s/)" .name | squote }}
+{{- end }}
+{{- end }}
+{{- if $disabled }}
+kdf_group "disabled, not checked"
+{{- range $disabled }}
+kdf_note {{ .name | squote }}
+{{- end }}
+{{- end }}
+
+kdf_summary "apply verified" "apply verification FAILED"
+exit $?

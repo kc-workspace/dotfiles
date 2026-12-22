@@ -11,6 +11,8 @@ writes what the enabled flags manage:
 | `shell/zsh` | `~/.zshrc`: core zsh only (env, PATH, history, aliases, key bindings, completion, title) | `keymap`, `history.shared`, `history.size`, `paths`, `title.mode`, `title.pathPrefixes` |
 
 `_definitions` holds only flags that manage something; a flag is defined in the epic that builds it.
+Without a flag, `apply` always writes `~/.local/bin/kdf-verify.sh`, the check of an applied home
+(see [Tests](#tests)).
 
 ```
 .chezmoiroot                        # home
@@ -23,12 +25,13 @@ docs/
 sandbox/                            # docker sandbox; with the CI runner the only place this source applies
 tests/
   chezmoi/                          # chezmoi behavior the design relies on
-  source/                           # checks on the real source (host guard, helpers, shell/zsh)
-  apply/                            # checks on the real home after a real apply (CI, sandbox)
+  source/                           # checks on the real source (host guard, helpers, shell/zsh, kdf-verify.sh)
 home/
   .chezmoi.yaml.tmpl                # host guard, profile.name / profile.variant / platform
   .chezmoiignore                    # host guard, targets of disabled flags
   dot_zshrc.tmpl                    # ~/.zshrc (shell/zsh), assembled from flag content
+  dot_local/bin/executable_kdf-verify.sh.tmpl  # ~/.local/bin/kdf-verify.sh (no flag): checks the applied home
+  dot_local/bin/dot_kdf-utils/      # ~/.local/bin/.kdf-utils/*.sh: shared helpers of the kdf-* commands (sourced)
   .featureFlags/<namespace>/<name>/  # content files of a flag; the flag name is the directory
   .chezmoidata/
     _definitions/profiles.yaml      # names, variants, default variant
@@ -36,7 +39,7 @@ home/
     _base.yaml                      # _base
     dynamic/<platform>.yaml         # _dynamic.<platform>.<name> and <name>/<variant>
   .chezmoitemplates/
-    cdata/featureFlags/helpers/     # get, isEnabled, value, setting, content, validateAll
+    cdata/featureFlags/helpers/     # get, list, isEnabled, value, setting, content, validateAll
     cdata/settings/helpers/         # platform, profileName, variant, get
     cdata/*/internal/               # read the raw data layers (with validateAll, the only ones)
     zshrc/helpers/                  # h1, h2, h3 headings of ~/.zshrc
@@ -159,6 +162,7 @@ flag helpers and `settings/helpers/get` return JSON: pipe to `fromJson`.
 {{ $flag := dict "context" . "flag" "shell/zsh" }}
 {{ if includeTemplate "cdata/featureFlags/helpers/isEnabled" $flag | fromJson }}...{{ end }}
 {{ $zsh := includeTemplate "cdata/featureFlags/helpers/get" $flag | fromJson }}  {{/* .enabled .value .settings */}}
+{{ range includeTemplate "cdata/featureFlags/helpers/list" (dict "context" . "enabled" true) | fromJson }}{{ .name }}: {{ .description }}{{ end }}
 {{ $value := includeTemplate "cdata/featureFlags/helpers/value" $flag | fromJson }}
 {{ $size := includeTemplate "cdata/featureFlags/helpers/setting" (dict "context" . "flag" "shell/zsh" "key" "history.size" "type" "integer") | fromJson }}
 
@@ -177,7 +181,9 @@ flag helpers and `settings/helpers/get` return JSON: pipe to `fromJson`.
 `content` returns a file of the flag from `home/.featureFlags/<flag>/<name>` (flat directory, no
 sub-directories; group files with a name prefix such as `general-` and `cleanup-`; `<name>.tmpl` is
 rendered with the root data, `<name>.txt` or `<name>` is included as is) and nothing while the
-flag is disabled. A flag name is `<namespace>/<name>` (lowercase letters, digits, `-`): the same
+flag is disabled; with `"optional" true` a missing file renders nothing instead of failing. `list`
+returns every defined flag as `get` resolves it, sorted by name (`"enabled"` true or false keeps
+only that state). A flag name is `<namespace>/<name>` (lowercase letters, digits, `-`): the same
 string is its directory, on every platform.
 
 Only the `internal/` templates read `_definitions` / `_base` / `_dynamic` / `_overrides`; managed
@@ -185,6 +191,12 @@ templates go through `helpers/`. `cdata/featureFlags/helpers/validateAll` checks
 of every layer (active or not: name defined, value / settings rules); `.chezmoiignore` calls it
 once, so `apply`, `diff`, `status` and `managed` all fail on a misspelled flag name
 (`execute-template` alone does not read `.chezmoiignore`). `settings/helpers/get` resolves `settings.<key>` through the same layers.
+
+Comments follow their purpose: `{{/* */}}` for internal notes about the source (rendering,
+helpers, the host guard; not installed), `##` for documentation (installed with the file), `#`
+only for commented-out code and tool directives. A file starts with its `##` header block, with a
+blank line before (after the shebang) and after it; a YAML comment sits on the lines above its
+field, at the field's indent (see [AGENTS.md](AGENTS.md#conventions)).
 
 ### Add a flag
 
@@ -196,6 +208,12 @@ once, so `apply`, `diff`, `status` and `managed` all fail on a misspelled flag n
 4. Add a line to the marker-present branch of `home/.chezmoiignore` that ignores the target while
    the flag is disabled (see `.zshrc`). Disabling a flag later leaves an applied file in place.
 5. Add a test under `tests/source/` (see `04-shell-zsh.sh`).
+6. Add the checks of the target to `home/.featureFlags/<namespace>/<name>/verify.tmpl` (bash,
+   using `kdf_check` / `kdf_skip`; kdf-verify.sh includes it while the flag is enabled), and their
+   cases to `tests/source/06-apply-verify.sh`. The file runs in the script's global scope: never
+   `exit`, `return` or `set -e` (a failed check is `kdf_check`, the summary decides the status),
+   and prefix its own variables and functions with the flag name (`zsh_rc`, `zsh_run`) so they
+   do not collide with the script's or another flag's.
 
 ## Tests
 
@@ -210,11 +228,11 @@ bash tests/source/run-all.sh    # the real home/: host guard, helpers, shell/zsh
 | `tests/source/` | Checks |
 |---|---|
 | `01-host-guard.sh` | without the marker nothing is managed or applied (in the sandbox: the opposite) |
-| `02-feature-flags.sh` | flag helpers: layers, types, enabled rule, every validation failure |
+| `02-feature-flags.sh` | flag helpers: layers, types, enabled rule, every validation failure, `content` (also `optional`), `list` |
 | `03-settings.sh` | settings helpers: platform, profile name, variant, generic getter |
 | `04-shell-zsh.sh` | `~/.zshrc` per setting, `zsh -n`, `zsh -ic exit`; the apply path only in the sandbox |
 | `05-data-resolves.sh` | every flag entry of every layer is valid (`validateAll`, with negative cases); every defined flag resolves for every `_dynamic` layer combination |
-| `06-apply-verify.sh` | `tests/apply/verify.sh`: its arguments, the refusal without the marker; in the sandbox, a real apply passes and each broken config or `~/.zshrc` fails on the right check |
+| `06-apply-verify.sh` | `~/.local/bin/kdf-verify.sh`: not managed and refusing to run without the marker; in the sandbox, managed and executable, equal to a fresh render, refuses arguments, checks each `KDF_VERIFY_EXPECT_*` (alone, all three, mismatch, empty), the information, flags and summary parts, no colors without a terminal, the helper files (managed, missing), passes on the home a real apply leaves, fails on the right check for each other saved answer and each broken config or `~/.zshrc`, and skips `~/.zshrc` while `shell/zsh` is disabled |
 
 On the host the marker is missing, so the apply path is skipped. In the sandbox the same scripts
 are at `~/.local/share/chezmoi/tests/`:
@@ -224,16 +242,50 @@ mise run sandbox:start alpine --apply </dev/null
 docker exec kdf-sandbox-alpine-docker bash .local/share/chezmoi/tests/source/run-all.sh
 ```
 
-`tests/apply/verify.sh <platform> <profile name> <variant>` checks the real home after a real
-`chezmoi init --apply`: the answers saved in `chezmoi.yaml`, and that `~/.zshrc` has the header
-and the sections of the managed file, passes `zsh -n`, starts an interactive zsh without output
-and runs to its end. It does not call chezmoi (it works after `--purge-binary`), so it checks the
-shape of `~/.zshrc`, not that it equals a fresh render; `04-shell-zsh.sh` compares those on its
-apply path. It writes nothing itself, but the zsh it starts writes what any zsh start writes
-(`~/.zcompdump`). It refuses to run without the marker:
+`kdf-verify.sh` (no arguments; `apply` installs it in `~/.local/bin`, from
+`home/dot_local/bin/executable_kdf-verify.sh.tmpl`) checks the real home after a real
+`chezmoi init --apply`, from any directory. It prints three parts and a summary:
+
+1. **Information** (no checks): the platform, profile name and variant filled in at apply time
+   through the settings helpers, host, user, `$HOME`, the chezmoi config path, the marker, and
+   chezmoi's path and version when it is on `PATH`.
+2. **Expected data**: the answers saved in `chezmoi.yaml` equal the filled-in ones, then one
+   check per `KDF_VERIFY_EXPECT_*` variable that is set (SKIP when unset or empty):
+
+   | Variable | Example |
+   |---|---|
+   | `KDF_VERIFY_EXPECT_PLATFORM` | `linux/ubuntu` |
+   | `KDF_VERIFY_EXPECT_PROFILE_NAME` | `actions` |
+   | `KDF_VERIFY_EXPECT_PROFILE_VARIANT` | `full` |
+
+   The filled-in answers come from the same data chezmoi saved, so only these variables catch a
+   wrong detection or a misspelled `--promptString` (`varient=full` applies the default variant).
+   CI sets all three per job.
+3. **Feature flags**: every enabled flag (`cdata/featureFlags/helpers/list`) with its description,
+   and under it the checks of its verify file, `home/.featureFlags/<flag>/verify.tmpl` (read with
+   `content`, `optional`); a flag without one is listed as having no checks. The disabled flags
+   are listed, not checked: disabling a flag leaves an applied file in place.
+   - `shell/zsh`: `~/.zshrc` has the header and the sections of the managed file, passes
+     `zsh -n`, starts an interactive zsh without output and runs to its end.
+
+Then `<n> passed, <n> failed, <n> skipped` and `apply verified` (status 0) or
+`apply verification FAILED` (status 1). Status 2: an argument, a missing helper file, or no
+marker. Colors only when stdout is a terminal and `NO_COLOR` is unset.
+
+The report helpers (sections, aligned PASS / FAIL / SKIP lines, counts, colors) are in
+`~/.local/bin/.kdf-utils/report.sh` (from `home/dot_local/bin/dot_kdf-utils/`): sourced, not
+run, by kdf-verify.sh from its own directory, and meant for later `kdf-*` commands too. Like the
+script they have no flag and are managed only where the host guard allows. A verify file uses
+`kdf_check <name> <expected> <actual>`, `kdf_skip <name> <reason>` and `kdf_note <text>`.
+
+It does not call chezmoi other than for its version (it works after `--purge-binary`), so it
+checks the shape of `~/.zshrc`, not that it equals a fresh render; `04-shell-zsh.sh` compares
+those on its apply path. It writes nothing itself, but the zsh it starts writes what any zsh
+start writes (`~/.zcompdump`). It refuses to run without the marker:
 
 ```shell
-docker exec kdf-sandbox-alpine-docker bash .local/share/chezmoi/tests/apply/verify.sh linux/alpine docker lite
+docker exec kdf-sandbox-alpine-docker .local/bin/kdf-verify.sh
+docker exec -e KDF_VERIFY_EXPECT_PROFILE_VARIANT=lite kdf-sandbox-alpine-docker .local/bin/kdf-verify.sh
 ```
 
 ### CI
@@ -258,16 +310,18 @@ Each job runs the same steps on a fresh runner, in this order:
 4. `tests/source/run-all.sh` again: now the apply path runs (isolated destination).
 5. `chezmoi init --apply` on the runner's real home. The profile is detected from
    `GITHUB_ACTIONS`, not forced.
-6. `tests/apply/verify.sh linux/ubuntu actions <variant>`.
+6. `~/.local/bin/kdf-verify.sh`, installed by that apply, with `KDF_VERIFY_EXPECT_PLATFORM`,
+   `KDF_VERIFY_EXPECT_PROFILE_NAME` and `KDF_VERIFY_EXPECT_PROFILE_VARIANT` set to the job's
+   `linux/ubuntu`, `actions` and variant.
 
 Check a workflow change before pushing (the tools are not pinned in `mise.toml`):
 
 ```shell
 mise x actionlint@1.7.12 shellcheck@0.12.0 -- actionlint   # also runs shellcheck on every `run:`
-mise x shellcheck@0.12.0 -- shellcheck -x tests/apply/verify.sh
 ## rehearse the apply and the verification in the sandbox
 mise run sandbox:start ubuntu actions --apply --purge-binary </dev/null
-docker exec kdf-sandbox-ubuntu-actions bash .local/share/chezmoi/tests/apply/verify.sh linux/ubuntu actions lite
+docker exec -e KDF_VERIFY_EXPECT_PLATFORM=linux/ubuntu -e KDF_VERIFY_EXPECT_PROFILE_NAME=actions \
+  -e KDF_VERIFY_EXPECT_PROFILE_VARIANT=lite kdf-sandbox-ubuntu-actions .local/bin/kdf-verify.sh
 mise run sandbox:stop ubuntu actions
 ```
 
