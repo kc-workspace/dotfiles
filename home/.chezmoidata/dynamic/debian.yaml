@@ -1,7 +1,13 @@
 _dynamic:
   linux/debian:
     docker: {}
-    docker/none: {}
+    docker/none:
+      featureFlags:
+        ## nothing to create: no project folders
+        config/directories:
+          value: false
+        kamontat/directory:
+          value: false
     docker/minimal: {}
     docker/lite: {}
     docker/full: {}

@@ -1,0 +1,12 @@
+## smartertravel/directory checks of kdf-verify.sh (home/dot_local/bin/executable_kdf-verify.sh.tmpl):
+## included while the flag is enabled; report helpers from ~/.local/bin/.kdf-utils/report.sh.
+## The folder was filled in at apply time (cdata/directories/helpers/path); the apply only creates
+## it (home/.chezmoiscripts/run_onchange_after_directories.sh.tmpl), never removes it.
+
+{{ $dir := includeTemplate "cdata/directories/helpers/path" (dict "context" . "flag" "smartertravel/directory") | fromJson -}}
+{{- /* shell single quotes: each ' becomes '\'' so any value is safe */ -}}
+smartertravel_dir_path={{ $dir.path | replace "'" "'\\''" | printf "'%s'" }}
+smartertravel_dir="$HOME/$smartertravel_dir_path"
+
+kdf_note "folder: $smartertravel_dir"
+kdf_check "~/$smartertravel_dir_path is a directory" "yes" "$([ -d "$smartertravel_dir" ] && echo yes || echo no)"

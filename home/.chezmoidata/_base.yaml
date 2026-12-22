@@ -4,3 +4,5 @@ _base:
       value: true
     vcs/git:
       value: true
+    kamontat/directory:
+      value: true

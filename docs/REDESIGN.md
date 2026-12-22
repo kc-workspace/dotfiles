@@ -5,7 +5,8 @@
 > in the sandbox: `sandbox/README.md`.
 >
 > Built: data layers, profiles and variants, the feature flag model with its helpers, flag content
-> (`home/.featureFlags/`), global settings helpers, and the flags `shell/zsh` and `vcs/git`.
+> (`home/.featureFlags/`), global settings helpers, and the flags `shell/zsh`, `vcs/git` and the
+> project folders (`config/directories`, `kamontat/directory`, `smartertravel/directory`).
 > Flags are added one at a time; a flag is defined only when something reads it. Sections marked
 > **not built** are still a proposal. Flag names in the v1 sections and in proposals that are not
 > built keep their v1 form (`nvim::cli:install`); they get a `<namespace>/<name>` name when built.
@@ -350,9 +351,11 @@ home/
       featureFlags/<namespace>.yaml
     _base.yaml             # _base values
     dynamic/<platform>.yaml  # every <name> and <name>/<variant> of a platform
+  .chezmoiscripts/         # run_* scripts, no target (run_onchange_after_directories.sh.tmpl)
   .chezmoitemplates/       # logic only
     cdata/featureFlags/{helpers,internal}/
     cdata/settings/{helpers,internal}/
+    cdata/directories/helpers/  # path of one <group>/directory flag
   .featureFlags/
     <namespace>/<name>/    # content of the flag <namespace>/<name>
 ```

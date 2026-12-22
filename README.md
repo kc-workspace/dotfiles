@@ -10,6 +10,9 @@ writes what the enabled flags manage:
 |---|---|---|
 | `shell/zsh` | `~/.zshrc`: core zsh only (env, PATH, history, aliases, key bindings, completion, title) | `keymap`, `history.shared`, `history.size`, `paths`, `title.mode`, `title.pathPrefixes` |
 | `vcs/git` | `~/.gitconfig`: plain git settings (core, init, log, blame, colors, aliases, push, pull, column, rerere, branch); no identity, signing, credentials, git-lfs or `includeIf` | `editor`, `defaultBranch` |
+| `config/directories` | nothing alone (on by default): the root folder of the `<group>/directory` flags | `root` (relative to `$HOME`, `Projects`) |
+| `kamontat/directory` | `~/<root>/<name>` (`~/Projects/personal`), created on apply, never removed; zsh title prefix `[PS]` | `name`, `shortName` |
+| `smartertravel/directory` | `~/<root>/<name>` (`~/Projects/smartertravel`, mac only), created on apply, never removed; zsh title prefix `[ST]` | `name`, `shortName` |
 
 `_definitions` holds only flags that manage something; a flag is defined in the epic that builds it.
 Without a flag, `apply` always writes `~/.local/bin/kdf-verify.sh`, the check of an applied home
@@ -34,15 +37,18 @@ home/
   dot_gitconfig.tmpl                # ~/.gitconfig: one block per enabled flag (vcs/git)
   dot_local/bin/executable_kdf-verify.sh.tmpl  # ~/.local/bin/kdf-verify.sh (no flag): checks the applied home
   dot_local/bin/dot_kdf-utils/      # ~/.local/bin/.kdf-utils/*.sh: shared helpers of the kdf-* commands (sourced)
+  .chezmoiscripts/                  # run_* scripts, no target of their own
+    run_onchange_after_directories.sh.tmpl  # mkdir -p of each enabled <group>/directory folder
   .featureFlags/<namespace>/<name>/  # content files of a flag; the flag name is the directory
   .chezmoidata/
     _definitions/profiles.yaml      # names, variants, default variant
-    _definitions/featureFlags/*.yaml  # one file per namespace (shell, vcs); only flags in use
+    _definitions/featureFlags/*.yaml  # one file per namespace (shell, vcs, config, kamontat, smartertravel); only flags in use
     _base.yaml                      # _base
     dynamic/<platform>.yaml         # _dynamic.<platform>.<name> and <name>/<variant>
   .chezmoitemplates/
     cdata/featureFlags/helpers/     # get, list, isEnabled, value, setting, content, validateAll
     cdata/settings/helpers/         # platform, profileName, variant, get
+    cdata/directories/helpers/      # path: folder and shortName of one <group>/directory flag
     cdata/*/internal/               # read the raw data layers (with validateAll, the only ones)
     zshrc/helpers/                  # h1, h2, h3 headings of ~/.zshrc
 ```
@@ -174,7 +180,16 @@ flag helpers and `settings/helpers/get` return JSON: pipe to `fromJson`.
 {{ includeTemplate "cdata/settings/helpers/profileName" (dict "context" .) }}  {{/* plain string */}}
 {{ includeTemplate "cdata/settings/helpers/variant" (dict "context" .) }}      {{/* plain string */}}
 {{ $x := includeTemplate "cdata/settings/helpers/get" (dict "context" . "key" "a.b" "default" 1) | fromJson }}
+
+{{ $dir := includeTemplate "cdata/directories/helpers/path" (dict "context" . "flag" "kamontat/directory") | fromJson }}  {{/* .path .shortName */}}
 ```
+
+`directories/helpers/path` takes one `<group>/directory` flag and returns
+`{"path": "<root>/<name>", "shortName": "<shortName>"}`: `root` from `config/directories`, the
+path relative to `$HOME` (`Projects/personal`). It fails the render on a `root` that is empty,
+starts with `/`, has `~`, `$` or a `..` segment, on a `name` that is not one folder name (letters,
+digits, `.`, `_`, `-`; not `.` or `..`), and on a `shortName` that is not lowercase letters and
+digits. It does not check that the flag is enabled.
 
 `setting` takes a dotted key for a nested setting and keeps the type (a list stays a list); with
 `type` (`boolean`, `integer`, `string`, `list`, `map`) it fails on any other type. An integer comes back as `int64`: sprig functions that need `int`
@@ -221,6 +236,11 @@ field, at the field's indent (see [AGENTS.md](AGENTS.md#conventions)).
    and prefix its own variables and functions with the flag name (`zsh_rc`, `zsh_run`) so they
    do not collide with the script's or another flag's.
 
+A new `<group>/directory` flag (`requires: [config/directories]`, settings `name` and
+`shortName`) adds its own `if` block to `home/.chezmoiscripts/run_onchange_after_directories.sh.tmpl`
+and to the zsh title (`home/.featureFlags/shell/zsh/general-title.tmpl`), and its own verify file;
+consumers never loop over the flag list to find the group flags.
+
 ## Tests
 
 Both run chezmoi against an isolated temp source, destination, config and state, so they are safe
@@ -236,10 +256,11 @@ bash tests/source/run-all.sh    # the real home/: host guard, helpers, flags, da
 | `01-host-guard.sh` | without the marker nothing is managed or applied (in the sandbox: the opposite) |
 | `02-feature-flags.sh` | flag helpers: layers, types, enabled rule, every validation failure, `content` (also `optional`), `list` |
 | `03-settings.sh` | settings helpers: platform, profile name, variant, generic getter |
-| `04-shell-zsh.sh` | `~/.zshrc` per setting, `zsh -n`, `zsh -ic exit`; the apply path only in the sandbox |
+| `04-shell-zsh.sh` | `~/.zshrc` per setting, `zsh -n`, `zsh -ic exit`; the title prefixes of the `<group>/directory` folders per layer combination, before `title.pathPrefixes`; the apply path only in the sandbox |
 | `05-data-resolves.sh` | every flag entry of every layer is valid (`validateAll`, with negative cases); every defined flag resolves for every `_dynamic` layer combination |
-| `06-apply-verify.sh` | `~/.local/bin/kdf-verify.sh`: not managed and refusing to run without the marker; in the sandbox, managed and executable, equal to a fresh render, refuses arguments, checks each `KDF_VERIFY_EXPECT_*` (alone, all three, mismatch, empty), the information, flags and summary parts, no colors without a terminal, the helper files (managed, missing), passes on the home a real apply leaves, fails on the right check for each other saved answer and each broken config or `~/.zshrc` or `~/.gitconfig`, and skips each while its flag is disabled |
+| `06-apply-verify.sh` | `~/.local/bin/kdf-verify.sh`: not managed and refusing to run without the marker; in the sandbox, managed and executable, equal to a fresh render, refuses arguments, checks each `KDF_VERIFY_EXPECT_*` (alone, all three, mismatch, empty), the information, flags and summary parts, no colors without a terminal, the helper files (managed, missing), passes on the home a real apply leaves, fails on the right check for each other saved answer and each broken config or `~/.zshrc` or `~/.gitconfig`, and skips each while its flag is disabled; the `<group>/directory` folder checks (passes, folder removed or a file, flag disabled, `smartertravel/directory` enabled, a root with a `'`) |
 | `07-vcs-git.sh` | `~/.gitconfig`: every key git reads (exactly the managed sections, none of the left-out ones), off by default, both settings, rejected settings (`editor` with a control character, `defaultBranch` against the `git check-ref-format --branch` rules); the apply path only in the sandbox (not written and an existing file left alone while disabled) |
+| `08-directories.sh` | `config/directories`, `kamontat/directory`, `smartertravel/directory`: enabled per layer combination, `cdata/directories/helpers/path` (every rejected `root`, `name`, `shortName`), `requires`, the script (one `mkdir -p` per enabled flag, empty when none, run with bash on a temp HOME: creates, never removes); the apply path only in the sandbox (folders created, an empty script runs nothing, disabling a flag leaves its folder and files) |
 
 On the host the marker is missing, so the apply path is skipped. In the sandbox the same scripts
 are at `~/.local/share/chezmoi/tests/`:
@@ -277,6 +298,8 @@ docker exec kdf-sandbox-alpine-docker bash .local/share/chezmoi/tests/source/run
    - `vcs/git`: `~/.gitconfig` has the vcs/git block, no template text, git reads it, and
      `core.editor` / `init.defaultBranch` equal the settings filled in at apply time, the fixed
      keys are set.
+   - `kamontat/directory`, `smartertravel/directory`: `~/<root>/<name>` is a directory.
+     `config/directories` has no checks.
 
 Then `<n> passed, <n> failed, <n> skipped` and `apply verified` (status 0) or
 `apply verification FAILED` (status 1). Status 2: an argument, a missing helper file, or no

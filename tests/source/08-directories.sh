@@ -1,0 +1,186 @@
+#!/usr/bin/env bash
+
+## config/directories, kamontat/directory, smartertravel/directory: the project folders
+## (~/<root>/<name>) that home/.chezmoiscripts/run_onchange_after_directories.sh.tmpl creates, one
+## `mkdir -p` per enabled group flag, and the checks of cdata/directories/helpers/path.
+## Rendering (and running the rendered script on a temp HOME) works everywhere. The apply path
+## needs the sandbox marker, so it runs only in the sandbox; on the host every target, scripts
+## included, is ignored (01).
+
+# shellcheck disable=SC2088 # "~/..." is a check name or a setting value, not a path
+# shellcheck disable=SC2016 # template and shell text in single quotes is meant literally
+# shellcheck source=SCRIPTDIR/lib.sh
+source "$(dirname "$0")/lib.sh"
+title "08 project directories"
+
+use_source
+use_config "linux/alpine" "docker" "lite"
+
+script_tmpl="$EXP_SRC/.chezmoiscripts/run_onchange_after_directories.sh.tmpl"
+## script [chezmoi args...] - render the real script template
+script() {
+  cz execute-template "$@" <"$script_tmpl"
+}
+## mkdirs <rendered script> - its mkdir lines, each followed by "|"
+mkdirs() {
+  grep '^mkdir ' <<<"$1" | tr '\n' '|'
+}
+## path_of <flag> [chezmoi args...] - the helper's JSON for the flag
+path_of() {
+  local flag="$1"
+  shift
+  render "{{ includeTemplate \"cdata/directories/helpers/path\" (dict \"context\" . \"flag\" \"$flag\") }}" "$@"
+}
+## path_fails <name> <expected message part> <flag> <override json>
+path_fails() {
+  check_fails "$1" "$2" "{{ includeTemplate \"cdata/directories/helpers/path\" (dict \"context\" . \"flag\" \"$3\") }}" \
+    --override-data "$4"
+}
+## run_script <home> <rendered script> - run it with bash on a temp HOME; "status=<n>"
+run_script() {
+  local status=0
+  env HOME="$1" bash -c "$2" >/dev/null 2>&1 || status=$?
+  printf 'status=%s' "$status"
+}
+## tree <dir> - every path below it, sorted, each followed by "|"
+tree() {
+  (cd "$1" && find . -mindepth 1 | sort | tr '\n' '|')
+}
+
+kp='mkdir -p "$HOME"/'"'Projects/personal'"
+sp='mkdir -p "$HOME"/'"'Projects/smartertravel'"
+
+log ""
+log "-- flags (definitions and layers)"
+check "config/directories on by default (the definition)" "true" \
+  "$(render '{{ index ._definitions.featureFlags "config/directories" "default" "value" }}')"
+check "group flags off by default (the definitions)" "false false" \
+  "$(render '{{ index ._definitions.featureFlags "kamontat/directory" "default" "value" }} {{ index ._definitions.featureFlags "smartertravel/directory" "default" "value" }}')"
+check "group flags require config/directories" "[config/directories] [config/directories]" \
+  "$(render '{{ index ._definitions.featureFlags "kamontat/directory" "requires" }} {{ index ._definitions.featureFlags "smartertravel/directory" "requires" }}')"
+## enabled <platform> <name> <variant> - which of the three flags are enabled for the combination
+enabled() {
+  render '{{ range list "config/directories" "kamontat/directory" "smartertravel/directory" }}{{ includeTemplate "cdata/featureFlags/helpers/isEnabled" (dict "context" $ "flag" .) }} {{ end }}' \
+    --override-data "$(profile_override "$1" "$2" "$3")"
+}
+check "darwin machine/full: all three" "true true true " "$(enabled darwin machine full)"
+check "darwin machine/minimal: all three" "true true true " "$(enabled darwin machine minimal)"
+for combination in "linux/alpine docker lite" "linux/debian docker minimal" "linux/ubuntu docker full" \
+  "linux/ubuntu machine full" "linux/ubuntu actions lite"; do
+  # shellcheck disable=SC2086 # split into the three arguments
+  check "$combination: root and personal only" "true true false " "$(enabled $combination)"
+done
+for platform in linux/alpine linux/debian linux/ubuntu; do
+  check "$platform docker/none: none" "false false false " "$(enabled "$platform" docker none)"
+done
+
+log ""
+log "-- cdata/directories/helpers/path"
+check "kamontat/directory" '{"path":"Projects/personal","shortName":"ps"}' "$(path_of kamontat/directory)"
+check "smartertravel/directory" '{"path":"Projects/smartertravel","shortName":"st"}' "$(path_of smartertravel/directory)"
+check "settings from a later layer" '{"path":"src/kc/home.v2_x-y","shortName":"me2"}' \
+  "$(path_of kamontat/directory --override-data \
+    '{"_overrides":{"featureFlags":{"config/directories":{"settings":{"root":"src/kc"}},"kamontat/directory":{"settings":{"name":"home.v2_x-y","shortName":"me2"}}}}}')"
+root_e='feature flag "config/directories": setting "root" must be a folder relative to $HOME'
+for root in /abs '~/x' '$HOME/x' 'a/../b' '..' ''; do
+  path_fails "root: \"$root\"" "$root_e (not empty, no leading \`/\`, no \`~\`, \`\$\` or \`..\` segment); got \"$root\"" \
+    kamontat/directory "$(flag_override config/directories "{\"settings\":{\"root\":\"$root\"}}")"
+done
+name_e='feature flag "kamontat/directory": setting "name" must be one folder name of letters, digits, `.`, `_` and `-` (not `.` or `..`)'
+for name in a/b .. . '' 'a b' '~x'; do
+  path_fails "name: \"$name\"" "$name_e; got \"$name\"" kamontat/directory \
+    "$(flag_override kamontat/directory "{\"settings\":{\"name\":\"$name\"}}")"
+done
+short_e='feature flag "smartertravel/directory": setting "shortName" must be lowercase letters and digits'
+for short in PS p-s '' 'p s'; do
+  path_fails "shortName: \"$short\"" "$short_e; got \"$short\"" smartertravel/directory \
+    "$(flag_override smartertravel/directory "{\"settings\":{\"shortName\":\"$short\"}}")"
+done
+path_fails "name: not a string" 'feature flag "kamontat/directory": setting "name" must be string here, got integer' \
+  kamontat/directory "$(flag_override kamontat/directory '{"settings":{"name":1}}')"
+path_fails "unknown setting" 'setting "folder" is not defined' \
+  kamontat/directory "$(flag_override kamontat/directory '{"settings":{"folder":"x"}}')"
+
+log ""
+log "-- requires"
+check_fails "config/directories off, kamontat/directory on: fails" \
+  'feature flag "kamontat/directory" is enabled but requires "config/directories", which is disabled' \
+  '{{ includeTemplate "cdata/featureFlags/helpers/isEnabled" (dict "context" . "flag" "kamontat/directory") }}' \
+  --override-data "$(flag_override config/directories '{"value":false}')"
+check_fails "config/directories off, smartertravel/directory on: the script fails" \
+  'feature flag "smartertravel/directory" is enabled but requires "config/directories", which is disabled' \
+  "$(cat "$script_tmpl")" \
+  --override-data '{"_overrides":{"featureFlags":{"config/directories":{"value":false},"kamontat/directory":{"value":false},"smartertravel/directory":{"value":true}}}}'
+check "config/directories off with both group flags off: nothing to do" "" \
+  "$(script --override-data '{"_overrides":{"featureFlags":{"config/directories":{"value":false},"kamontat/directory":{"value":false}}}}')"
+check "config/directories on alone: creates nothing" "" \
+  "$(script --override-data "$(flag_override kamontat/directory '{"value":false}')")"
+
+log ""
+log "-- the script, rendered"
+rendered="$(script)"
+check "starts with the shebang" "#!/usr/bin/env bash" "$(head -n 1 <<<"$rendered")"
+check "linux/alpine docker/lite: one mkdir (kamontat)" "$kp|" "$(mkdirs "$rendered")"
+check "bash -n" "status=0" "$(bash -n <<<"$rendered" 2>&1 && echo status=0)"
+check "no template text left" "0" "$(grep -c -e '{{' -e '<no value>' <<<"$rendered")"
+check "darwin machine/full: two mkdir" "$kp|$sp|" \
+  "$(mkdirs "$(script --override-data "$(profile_override darwin machine full)")")"
+check "smartertravel on from a later layer: two mkdir" "$kp|$sp|" \
+  "$(mkdirs "$(script --override-data "$(flag_override smartertravel/directory '{"value":true}')")")"
+check "smartertravel alone: one mkdir" "$sp|" \
+  "$(mkdirs "$(script --override-data '{"_overrides":{"featureFlags":{"kamontat/directory":{"value":false},"smartertravel/directory":{"value":true}}}}')")"
+for platform in linux/alpine linux/debian linux/ubuntu; do
+  check "$platform docker/none: renders empty (0 bytes)" "0" \
+    "$(script --override-data "$(profile_override "$platform" docker none)" | wc -c | tr -d ' ')"
+done
+rendered="$(script --override-data '{"_overrides":{"featureFlags":{"config/directories":{"settings":{"root":"it'"'"'s dir"}}}}}')"
+check "root with a ' stays one shell word" 'mkdir -p "$HOME"/'"'it'\\''s dir/personal'|" "$(mkdirs "$rendered")"
+
+log ""
+log "-- the script, run with bash on a temp HOME"
+shome="$EXP_DIR/shome"
+mkdir -p "$shome"
+both="$(script --override-data "$(profile_override darwin machine full)")"
+check "creates both folders" "status=0 ./Projects|./Projects/personal|./Projects/smartertravel|" \
+  "$(run_script "$shome" "$both") $(tree "$shome")"
+check "runs again without an error" "status=0" "$(run_script "$shome" "$both")"
+touch "$shome/Projects/smartertravel/keep"
+check "only creates: a later run without smartertravel keeps its folder and files" \
+  "status=0 ./Projects|./Projects/personal|./Projects/smartertravel|./Projects/smartertravel/keep|" \
+  "$(run_script "$shome" "$(script)") $(tree "$shome")"
+rm -rf "$shome" && mkdir -p "$shome"
+check "a root with a ' and a space" "status=0 ./it's dir|./it's dir/personal|" \
+  "$(run_script "$shome" "$rendered") $(tree "$shome")"
+
+log ""
+if [ ! -e "$MARKER" ]; then
+  log "-- apply path: skipped, $MARKER is missing (run this in the sandbox)"
+  finish
+fi
+
+log "-- apply path ($MARKER exists)"
+## the script runs with the HOME of cz ($EXP_DIR/home), not the destination
+ahome="$EXP_DIR/home"
+run init --promptDefaults >/dev/null
+off='{"_overrides":{"featureFlags":{"config/directories":{"value":false},"kamontat/directory":{"value":false}}}}'
+run apply --force --override-data "$off" >/dev/null
+check "no group flag: the empty script creates nothing" "no" "$([ -e "$ahome/Projects" ] && echo yes || echo no)"
+run apply --force >/dev/null
+check "kamontat/directory: ~/Projects/personal only" "./Projects/personal|" \
+  "$(tree "$ahome" | tr '|' '\n' | grep '^./Projects/' | tr '\n' '|')"
+st_on="$(flag_override smartertravel/directory '{"value":true}')"
+run apply --force --override-data "$st_on" >/dev/null
+check "smartertravel/directory on: both" "./Projects/personal|./Projects/smartertravel|" \
+  "$(tree "$ahome" | tr '|' '\n' | grep '^./Projects/' | tr '\n' '|')"
+touch "$ahome/Projects/smartertravel/keep"
+run apply --force >/dev/null
+check "smartertravel/directory off later: its folder and its file stay" \
+  "./Projects/personal|./Projects/smartertravel|./Projects/smartertravel/keep|" \
+  "$(tree "$ahome" | tr '|' '\n' | grep '^./Projects/' | tr '\n' '|')"
+run apply --force --override-data "$off" >/dev/null
+check "every flag off later: nothing removed" \
+  "./Projects/personal|./Projects/smartertravel|./Projects/smartertravel/keep|" \
+  "$(tree "$ahome" | tr '|' '\n' | grep '^./Projects/' | tr '\n' '|')"
+check "nothing in the destination" "no" "$([ -e "$EXP_DIR/dst/Projects" ] && echo yes || echo no)"
+
+finish

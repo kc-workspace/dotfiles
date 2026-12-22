@@ -1,0 +1,31 @@
+{{- /*
+  Creates the folder of each enabled <group>/directory flag (cdata/directories/helpers/path).
+  Only creates, never removes: disabling a flag leaves its folder and what is in it. Renders
+  empty while no group flag is enabled, and chezmoi does not run an empty script. run_onchange_:
+  runs again when the rendered text changes (a flag or a setting). One explicit block per group
+  flag; a new <group>/directory flag adds its own. The path goes in shell single quotes (each '
+  becomes '\'') after "$HOME"/.
+*/ -}}
+{{- $kamontat := dict "context" . "flag" "kamontat/directory" -}}
+{{- $smartertravel := dict "context" . "flag" "smartertravel/directory" -}}
+{{- $isKamontat := includeTemplate "cdata/featureFlags/helpers/isEnabled" $kamontat | fromJson -}}
+{{- $isSmartertravel := includeTemplate "cdata/featureFlags/helpers/isEnabled" $smartertravel | fromJson -}}
+{{- if or $isKamontat $isSmartertravel -}}
+#!/usr/bin/env bash
+
+## Project folders of the <group>/directory feature flags. Managed by chezmoi, do not edit.
+
+set -euo pipefail
+{{- if $isKamontat }}
+{{- $dir := includeTemplate "cdata/directories/helpers/path" $kamontat | fromJson }}
+
+## kamontat/directory
+mkdir -p "$HOME"/{{ $dir.path | replace "'" "'\\''" | printf "'%s'" }}
+{{- end }}
+{{- if $isSmartertravel }}
+{{- $dir := includeTemplate "cdata/directories/helpers/path" $smartertravel | fromJson }}
+
+## smartertravel/directory
+mkdir -p "$HOME"/{{ $dir.path | replace "'" "'\\''" | printf "'%s'" }}
+{{- end }}
+{{ end -}}

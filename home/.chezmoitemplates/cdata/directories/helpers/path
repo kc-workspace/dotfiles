@@ -1,0 +1,28 @@
+{{- /*
+  Folder of one <group>/directory flag: the config/directories setting `root` joined with the
+  flag's setting `name`, relative to $HOME, and the flag's `shortName` (terminal title prefix).
+  Returns JSON {"path": "<root>/<name>", "shortName": "<shortName>"}: pipe to fromJson. Does not
+  check whether the flag is enabled (call isEnabled first). Fails the render when:
+    root       (config/directories) is empty, starts with `/`, has `~` or `$`, or a `..` segment
+    name       is not letters, digits, `.`, `_` and `-` only, or is `.` / `..`
+    shortName  is not lowercase letters and digits only
+
+  {{ $dir := includeTemplate "cdata/directories/helpers/path" (dict "context" . "flag" "kamontat/directory") | fromJson }}
+  mkdir -p "$HOME"/{{ $dir.path | squote }}
+*/ -}}
+
+{{- $context := .context -}}
+{{- $flag := .flag -}}
+{{- $root := includeTemplate "cdata/featureFlags/helpers/setting" (dict "context" $context "flag" "config/directories" "key" "root" "type" "string") | fromJson -}}
+{{- $name := includeTemplate "cdata/featureFlags/helpers/setting" (dict "context" $context "flag" $flag "key" "name" "type" "string") | fromJson -}}
+{{- $short := includeTemplate "cdata/featureFlags/helpers/setting" (dict "context" $context "flag" $flag "key" "shortName" "type" "string") | fromJson -}}
+{{- if or (not $root) (hasPrefix "/" $root) (contains "~" $root) (contains "$" $root) (has ".." (splitList "/" $root)) -}}
+  {{- fail (printf "feature flag \"config/directories\": setting \"root\" must be a folder relative to $HOME (not empty, no leading `/`, no `~`, `$` or `..` segment); got %q" $root) -}}
+{{- end -}}
+{{- if or (not (regexMatch "^[A-Za-z0-9._-]+$" $name)) (has $name (list "." "..")) -}}
+  {{- fail (printf "feature flag %q: setting \"name\" must be one folder name of letters, digits, `.`, `_` and `-` (not `.` or `..`); got %q" $flag $name) -}}
+{{- end -}}
+{{- if not (regexMatch "^[a-z0-9]+$" $short) -}}
+  {{- fail (printf "feature flag %q: setting \"shortName\" must be lowercase letters and digits; got %q" $flag $short) -}}
+{{- end -}}
+{{- dict "path" (printf "%s/%s" $root $name) "shortName" $short | toJson -}}

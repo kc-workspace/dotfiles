@@ -65,10 +65,42 @@ check_contains "string" "$rendered" 'bindkey -v'
 check "list: every entry, the first one prepended last" \
   '__zrc_path_prepend "/opt/tools/bin" __zrc_path_prepend "$HOME/bin" ' \
   "$(grep -A2 'settings.paths' <<<"$rendered" | grep '^__zrc_path_prepend' | tr '\n' ' ')"
+
+log ""
+log "-- title: the <group>/directory folders first, then title.pathPrefixes"
+## mapping [chezmoi args...] - the entries of __ztitle_mapping, each followed by "|"
+mapping() {
+  zshrc "$@" | sed -n '/^__ztitle_mapping=($/,/^)$/p' | sed -n 's/^  "\(.*\)"$/\1|/p' | tr -d '\n'
+}
 use_config "darwin" "machine" "full"
-check_contains "_dynamic.darwin.machine sets title.pathPrefixes" "$(zshrc)" '  "[PS]:$HOME/Personal"'
+check "darwin machine: [PS] and [ST], then the default title.pathPrefixes" \
+  '[PS]:$HOME/Projects/personal|[ST]:$HOME/Projects/smartertravel|[TMP]:/tmp|[TMP]:${TMPDIR%/}|' "$(mapping)"
 use_config "linux/alpine" "docker" "lite"
-check "other platforms keep the default title.pathPrefixes" "0" "$(zshrc | grep -c 'Personal')"
+check "linux/alpine docker/lite: [PS], no [ST]" '[PS]:$HOME/Projects/personal|[TMP]:/tmp|[TMP]:${TMPDIR%/}|' "$(mapping)"
+for combination in "linux/ubuntu machine full" "linux/debian docker minimal" "linux/ubuntu actions lite"; do
+  # shellcheck disable=SC2086 # split into the three arguments
+  check "$combination: [PS], no [ST]" '[PS]:$HOME/Projects/personal|[TMP]:/tmp|[TMP]:${TMPDIR%/}|' \
+    "$(mapping --override-data "$(profile_override $combination)")"
+done
+for platform in linux/alpine linux/debian linux/ubuntu; do
+  check "$platform docker/none: neither" '[TMP]:/tmp|[TMP]:${TMPDIR%/}|' \
+    "$(mapping --override-data "$(profile_override "$platform" docker none)")"
+done
+check "shortName and name from a later layer change the label and the folder" \
+  '[ME]:$HOME/Projects/home|[TMP]:/tmp|[TMP]:${TMPDIR%/}|' \
+  "$(mapping --override-data "$(flag_override kamontat/directory '{"settings":{"shortName":"me","name":"home"}}')")"
+check "config/directories root from a later layer" '[PS]:$HOME/src/kc/personal|[TMP]:/tmp|[TMP]:${TMPDIR%/}|' \
+  "$(mapping --override-data "$(flag_override config/directories '{"settings":{"root":"src/kc"}}')")"
+check "kamontat/directory off: no [PS]" '[TMP]:/tmp|[TMP]:${TMPDIR%/}|' \
+  "$(mapping --override-data "$(flag_override kamontat/directory '{"value":false}')")"
+check "smartertravel/directory on: [ST] after [PS]" \
+  '[PS]:$HOME/Projects/personal|[ST]:$HOME/Projects/smartertravel|[TMP]:/tmp|[TMP]:${TMPDIR%/}|' \
+  "$(mapping --override-data "$(flag_override smartertravel/directory '{"value":true}')")"
+check "title.pathPrefixes after the folders" '[PS]:$HOME/Projects/personal|[X]:/x|' \
+  "$(mapping --override-data "$(setting '{"title":{"pathPrefixes":["[X]:/x"]}}')")"
+rendered="$(zshrc --override-data "$(flag_override kamontat/directory '{"settings":{"shortName":"PS"}}')" 2>&1 || true)"
+check "a bad directory setting fails the title render" "yes" \
+  "$([[ "$rendered" == *'setting "shortName" must be lowercase letters and digits; got "PS"'* ]] && echo yes || echo no)"
 
 log ""
 log "-- settings the template rejects"
@@ -81,7 +113,7 @@ check "title.mode: none renders no title section" "0" "$(grep -c -e 'Zsh title' 
 check_contains "title.mode: none keeps the next section" "$rendered" '### Cleanup'
 rendered="$(zshrc --override-data "$(setting '{"title":{"pathPrefixes":[]}}')")"
 check_contains "title.pathPrefixes: [] still sets the title" "$rendered" 'precmd_functions+=(__ztitle)'
-check "title.pathPrefixes: [] has no prefixes" "0" "$(grep -c '^  "' <<<"$rendered")"
+check "title.pathPrefixes: [] leaves only the folders" '  "[PS]:$HOME/Projects/personal"' "$(grep '^  "' <<<"$rendered")"
 zshrc_fails "title.mode: unknown name" 'setting "title.mode" must be one of: none, path; got "off"' '{"title":{"mode":"off"}}'
 zshrc_fails "title.mode: not a string" 'setting "title.mode" must be string here, got boolean: false' '{"title":{"mode":false}}'
 zshrc_fails "title.pathPrefixes: not a list" 'setting "title.pathPrefixes" must be list here, got boolean' '{"title":{"pathPrefixes":true}}'

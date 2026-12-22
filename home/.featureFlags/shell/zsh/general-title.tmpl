@@ -1,6 +1,8 @@
 {{- $flag := dict "context" . "flag" "shell/zsh" -}}
 {{- $mode := includeTemplate "cdata/featureFlags/helpers/setting" (merge (dict "key" "title.mode" "type" "string") $flag) | fromJson -}}
 {{- $prefixes := includeTemplate "cdata/featureFlags/helpers/setting" (merge (dict "key" "title.pathPrefixes" "type" "list") $flag) | fromJson -}}
+{{- $kamontat := dict "context" . "flag" "kamontat/directory" -}}
+{{- $smartertravel := dict "context" . "flag" "smartertravel/directory" -}}
 {{- $modes := list "none" "path" -}}
 {{- if not (has $mode $modes) -}}
   {{- fail (printf "feature flag \"shell/zsh\": setting \"title.mode\" must be one of: %s; got %q" (join ", " $modes) $mode) -}}
@@ -9,8 +11,18 @@
 {{- if eq $mode "path" -}}
 {{- includeTemplate "zshrc/helpers/h2" "Zsh title" }}
 
-## "<label>:<directory>" (shell/zsh settings.title.pathPrefixes)
+## "<label>:<directory>", first match wins: the folder of each enabled <group>/directory flag
+## ([<SHORTNAME>]), then shell/zsh settings.title.pathPrefixes
 __ztitle_mapping=(
+{{- /* one explicit block per <group>/directory flag; a new group flag adds its own */ -}}
+{{- if includeTemplate "cdata/featureFlags/helpers/isEnabled" $kamontat | fromJson }}
+{{- $dir := includeTemplate "cdata/directories/helpers/path" $kamontat | fromJson }}
+  {{ printf "[%s]:$HOME/%s" (upper $dir.shortName) $dir.path | quote }}
+{{- end }}
+{{- if includeTemplate "cdata/featureFlags/helpers/isEnabled" $smartertravel | fromJson }}
+{{- $dir := includeTemplate "cdata/directories/helpers/path" $smartertravel | fromJson }}
+  {{ printf "[%s]:$HOME/%s" (upper $dir.shortName) $dir.path | quote }}
+{{- end }}
 {{- range $prefixes }}
   {{ . | toString | quote }}
 {{- end }}
