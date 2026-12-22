@@ -188,8 +188,9 @@ flag helpers and `settings/helpers/get` return JSON: pipe to `fromJson`.
 `{"path": "<root>/<name>", "shortName": "<shortName>"}`: `root` from `config/directories`, the
 path relative to `$HOME` (`Projects/personal`). It fails the render on a `root` that is not
 folder names joined by one `/` (empty, a leading, trailing or double `/`, a `.` or `..` segment) or
-that has `~`, `$` or `:`, on a `name` that is not one folder name (letters, digits, `.`, `_`, `-`;
-not `.` or `..`), and on a `shortName` that is not lowercase letters and digits. It does not check
+that has `~`, `$`, `:`, `*`, `?`, `[`, `]`, `(`, `)`, `\` or a control character (the zsh title
+splits on `:` and matches with `=~`), on a `name` that is not one folder name (letters, digits,
+`.`, `_`, `-`; not `.` or `..`), and on a `shortName` that is not lowercase letters and digits. It does not check
 that the flag is enabled. The zsh title writes the folder in shell single quotes after `"$HOME"`,
 so nothing in it is expanded.
 

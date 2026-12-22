@@ -82,12 +82,12 @@ check "settings from a later layer" '{"path":"src/kc/home.v2_x-y","shortName":"m
   "$(path_of kamontat/directory --override-data \
     '{"_overrides":{"featureFlags":{"config/directories":{"settings":{"root":"src/kc"}},"kamontat/directory":{"settings":{"name":"home.v2_x-y","shortName":"me2"}}}}}')"
 root_e='feature flag "config/directories": setting "root" must be a folder relative to $HOME'
-for root in /abs '~/x' '$HOME/x' 'a/../b' '..' '' Projects/ ./Projects a//b Projects/. a:b /; do
-  path_fails "root: \"$root\"" "$root_e: folder names joined by one \`/\` (no empty, \`.\` or \`..\` segment, no leading or trailing \`/\`), without \`~\`, \`\$\` or \`:\`; got \"$root\"" \
+for root in /abs '~/x' '$HOME/x' 'a/../b' '..' '' Projects/ ./Projects a//b Projects/. a:b / 'a*' 'a?' 'a[b' 'a]b' 'a(b' 'a)b' 'a\\b' 'a\tb'; do
+  path_fails "root: \"$root\"" "$root_e: folder names joined by one \`/\` (no empty, \`.\` or \`..\` segment, no leading or trailing \`/\`), without \`~\`, \`\$\`, \`:\`, \`*\`, \`?\`, \`[\`, \`]\`, \`(\`, \`)\`, \`\\\` or a control character; got \"$root\"" \
     kamontat/directory "$(flag_override config/directories "{\"settings\":{\"root\":\"$root\"}}")"
 done
 name_e='feature flag "kamontat/directory": setting "name" must be one folder name of letters, digits, `.`, `_` and `-` (not `.` or `..`)'
-for name in a/b .. . '' 'a b' '~x' a:b; do
+for name in a/b .. . '' 'a b' '~x' a:b 'a*' 'a?' 'a[b' 'a]b' 'a(b' 'a)b' 'a\\b'; do
   path_fails "name: \"$name\"" "$name_e; got \"$name\"" kamontat/directory \
     "$(flag_override kamontat/directory "{\"settings\":{\"name\":\"$name\"}}")"
 done

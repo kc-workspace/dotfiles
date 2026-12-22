@@ -108,10 +108,10 @@ dir_mapping() {
 }
 check "root with a backtick: literal, no command substitution" \
   '[PS]:/h/a`echo INJECTED`b/personal|[TMP]:/tmp|[TMP]:/t|' "$(dir_mapping 'a`echo INJECTED`b')"
-check "root with quotes, a backslash, ( and ;: literal" \
-  "[PS]:/h/it's \"x\" \\n (y); z/personal|[TMP]:/tmp|[TMP]:/t|" "$(dir_mapping "it's \"x\" \\n (y); z")"
-check "root with a space and a glob character: literal" \
-  '[PS]:/h/my dir*/personal|[TMP]:/tmp|[TMP]:/t|' "$(dir_mapping 'my dir*')"
+check "root with quotes, ;, &, | and #: literal" \
+  "[PS]:/h/it's \"x\"; y & z | #w/personal|[TMP]:/tmp|[TMP]:/t|" "$(dir_mapping "it's \"x\"; y & z | #w")"
+check "root with a space, ! and {}: literal" \
+  '[PS]:/h/my dir!{a,b}/personal|[TMP]:/tmp|[TMP]:/t|' "$(dir_mapping 'my dir!{a,b}')"
 check "title.pathPrefixes stay expanded by zsh" '[PS]:/h/Projects/personal|[H]:/h/x|[T]:/t|' \
   "$(mapping --override-data "$(setting '{"title":{"pathPrefixes":["[H]:$HOME/x","[T]:${TMPDIR%/}"]}}')")"
 rendered="$(zshrc --override-data "$(flag_override kamontat/directory '{"settings":{"shortName":"PS"}}')" 2>&1 || true)"
