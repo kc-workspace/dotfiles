@@ -450,7 +450,7 @@ chezmoi apply --override-data-file extra.yaml                                   
 
 ## 6. PR on GitHub Actions (actions detected, variant lite); keeps chezmoi for the verify
 chezmoi init --apply --force --promptDefaults --source "$GITHUB_WORKSPACE"
-chezmoi verify --source "$GITHUB_WORKSPACE"   # every managed target equals the source
+chezmoi verify --exclude scripts --source "$GITHUB_WORKSPACE"   # every managed file equals the source
 
 ## 7. main branch on GitHub Actions (then the same verify)
 chezmoi init --apply --force --promptDefaults --source "$GITHUB_WORKSPACE" \

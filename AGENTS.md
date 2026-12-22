@@ -35,12 +35,17 @@ host skips the apply path.
 
 CI (`.github/workflows/main.yaml`, pull requests into `main` or `feat/v2-redesign`, pushes to
 both) runs both suites, a real `chezmoi init --apply` on the runner (no `--purge-binary`),
-`chezmoi verify` (every managed target equals the source) and `~/.local/bin/kdf-verify.sh`
+`chezmoi verify --exclude scripts` (every managed file equals the source; what a script does is
+checked by kdf-verify.sh) and `~/.local/bin/kdf-verify.sh`
 (installed by that apply). Keep its job names `lite` and `full`: they are the required status
 checks. The job `lint` runs MegaLinter with only the four linters of `.mega-linter.yml`; their
 configs are `.yamllint.yml` and `.markdownlint.yaml` (actionlint, shellcheck: defaults), and
-`mise.toml` pins the versions of the MegaLinter release the action uses: change both together.
-Fix what a linter reports; turn a rule off only in its config file, with the reason above it.
+`mise.toml` pins the versions of the MegaLinter release the action uses: change both together
+(the job's first step, `mise run linters:pins`, fails until they agree).
+Fix what a linter reports. Turn a rule off for the whole repository in its config file, with the
+reason above it. An inline directive (`# shellcheck disable=...`, `# yamllint disable-line ...`)
+is allowed for one line or one file, with the reason in a comment next to it (on the same line,
+or on the line above when the tool reads the whole comment).
 
 When a flag starts to manage a new target, add its checks to a verify file in the flag directory
 (`home/.featureFlags/<namespace>/<name>/verify.tmpl`, read by the kdf-verify.sh template while the

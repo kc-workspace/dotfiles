@@ -25,10 +25,11 @@ Both use an isolated temp source, destination, config and state. See
 ## CI
 
 `.github/workflows/main.yaml` runs both suites, then applies the source for real on the GitHub
-runner and checks the result with `chezmoi verify` and `~/.local/bin/kdf-verify.sh`, which that
-apply installs: job `lite` on a pull request into `main` or `feat/v2-redesign`, job `full` on a
-push to `main` or `feat/v2-redesign`. Job `lint` runs MegaLinter (actionlint, shellcheck, yamllint,
-markdownlint) on both; run the same linters locally with:
+runner and checks the result with `chezmoi verify --exclude scripts` and
+`~/.local/bin/kdf-verify.sh`, which that apply installs: job `lite` on a pull request into `main`
+or `feat/v2-redesign`, job `full` on a push to `main` or `feat/v2-redesign`. Job `lint` runs
+MegaLinter (actionlint, shellcheck, yamllint, markdownlint) on both; run the same linters locally
+with:
 
 ```shell
 mise run linters

@@ -92,8 +92,10 @@ jobs:
       - &verify-managed
         name: Verify managed files
         ## Every managed target must equal what the source renders now (contents, mode, type):
-        ## `chezmoi verify` exits 1 on any difference. Same source as the apply.
-        run: chezmoi verify --source "$GITHUB_WORKSPACE"
+        ## `chezmoi verify` exits 1 on any difference. Same source as the apply. Scripts are left
+        ## out: they are not files, a plain run_ script always counts as not applied, and
+        ## kdf-verify.sh checks what they do.
+        run: chezmoi verify --exclude scripts --source "$GITHUB_WORKSPACE"
       - name: Verify dotfiles
         ## the answers the script checks come from the apply itself; this says what the job wanted
         env:
@@ -135,6 +137,11 @@ jobs:
     timeout-minutes: 15
     steps:
       - *checkout
+      - name: Check MegaLinter pins
+        ## The pinned commit is the commit of its tag, the action runs the image mise.toml names,
+        ## and that image has the linter versions mise.toml pins (what `mise run linters` uses).
+        ## The image is already pulled: the runner pulls a docker action's image at job start.
+        run: scripts/check-megalinter-pins.sh
       - name: Lint
         ## MegaLinter, flavor documentation (it has all four linters). Opt-in: .mega-linter.yml
         ## enables only actionlint, shellcheck, yamllint and markdownlint, each with its config file

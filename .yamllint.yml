@@ -16,12 +16,18 @@ rules:
   line-length:
     max: 100
   ## A comment sits on the line(s) above its field, at the field's indent. yamllint cannot forbid a
-  ## comment at the end of a field's line; it checks the indent of the lines above.
-  comments-indentation: enable
+  ## comment at the end of a field's line; it checks the indent of the lines above. Both comment
+  ## rules are warnings in `default`, and a warning does not fail yamllint: make them errors.
+  comments-indentation:
+    level: error
+  comments:
+    level: error
   ## The files start with their `##` header block, not with a `---` document marker.
   document-start: disable
-  ## `on:` of a GitHub workflow is a key, not a boolean; values stay `true` / `false`.
+  ## `on:` of a GitHub workflow is a key, not a boolean; values stay `true` / `false` (an error,
+  ## not the default warning).
   truthy:
+    level: error
     allowed-values:
       - "true"
       - "false"

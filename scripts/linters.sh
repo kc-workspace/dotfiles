@@ -9,8 +9,8 @@
 ##
 ## Files: what git tracks plus new files it does not ignore, picked the way MegaLinter picks them:
 ##   actionlint    .github/workflows/*.yml, *.yaml
-##   shellcheck    *.sh, *.bash, *.dash, *.ksh, and files without extension that start with
-##                 `#!/usr/bin/env bash`
+##   shellcheck    *.sh, *.bash, *.dash, *.ksh (MegaLinter v10.2.0 picks by extension first, so a
+##                 file without extension is not linted, whatever its shebang)
 ##   yamllint      *.yml, *.yaml
 ##   markdownlint  *.md (less .markdownlintignore, which markdownlint-cli reads itself)
 ## Go templates (*.tmpl) match none of these.
@@ -30,15 +30,6 @@ files() {
     done
 }
 
-## files without extension (in their name) that start with the bash shebang MegaLinter looks for
-bash_without_extension() {
-  local f
-  files | while IFS= read -r -d '' f; do
-    case "${f##*/}" in *.*) continue ;; esac
-    [ "$(head -c 19 "$f")" = '#!/usr/bin/env bash' ] && printf '%s\0' "$f"
-  done
-}
-
 ## run <name> <command...> -- <file source command...>: the command on the files, if there are any
 run() {
   local name="$1" cmd=() list=() f
@@ -55,10 +46,7 @@ run() {
 }
 
 actionlint_files() { files '.github/workflows/*.yml' '.github/workflows/*.yaml'; }
-shellcheck_files() {
-  files '*.sh' '*.bash' '*.dash' '*.ksh'
-  bash_without_extension
-}
+shellcheck_files() { files '*.sh' '*.bash' '*.dash' '*.ksh'; }
 yamllint_files() { files '*.yml' '*.yaml'; }
 markdownlint_files() { files '*.md'; }
 
