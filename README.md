@@ -15,14 +15,16 @@ writes what the enabled flags manage:
 ```
 .chezmoiroot                        # home
 .chezmoiversion                     # pinned chezmoi version
+.github/workflows/main.yaml         # CI: jobs lite (pull request) and full (push), see Tests
 mise.toml                           # tools, sandbox:start / sandbox:stop
 docs/
   REDESIGN.md                       # the design
   data-v1.yaml                      # v1 data dump, for comparison
-sandbox/                            # docker sandbox, the only place this source applies
+sandbox/                            # docker sandbox; with the CI runner the only place this source applies
 tests/
   chezmoi/                          # chezmoi behavior the design relies on
   source/                           # checks on the real source (host guard, helpers, shell/zsh)
+  apply/                            # checks on the real home after a real apply (CI, sandbox)
 home/
   .chezmoi.yaml.tmpl                # host guard, profile.name / profile.variant / platform
   .chezmoiignore                    # host guard, targets of disabled flags
@@ -46,6 +48,7 @@ reference for flags still to build.
 ## Try it
 
 > **This source is sandbox-only for now.** It does nothing on a real machine (see [Host guard](#host-guard)).
+> Besides the sandbox it applies only on the throwaway runner of a CI job (see [CI](#ci)).
 
 ```shell
 mise run sandbox:start alpine --apply   # init + apply, then a shell in the container
@@ -56,7 +59,10 @@ Three ways to start (init + apply, init only, raw) are in [`sandbox/README.md`](
 
 ## Host guard
 
-The sandbox image has a root-owned marker file, `/etc/kdf-sandbox` (`sandbox/Dockerfile`). Without it:
+A root-owned marker file, `/etc/kdf-sandbox`, says "this system may be changed". Two things create
+it, both on a system that is thrown away: the sandbox image (`sandbox/Dockerfile`) and one step of
+the CI jobs (`.github/workflows/main.yaml`, on the GitHub runner). Nothing a real machine runs
+creates it: no template, script or task of this source. Without it:
 
 1. `home/.chezmoi.yaml.tmpl` fails first, so `chezmoi init` cannot write a config.
 2. `home/.chezmoiignore` ignores every target (`**`), so on a machine that already has a
@@ -208,6 +214,7 @@ bash tests/source/run-all.sh    # the real home/: host guard, helpers, shell/zsh
 | `03-settings.sh` | settings helpers: platform, profile name, variant, generic getter |
 | `04-shell-zsh.sh` | `~/.zshrc` per setting, `zsh -n`, `zsh -ic exit`; the apply path only in the sandbox |
 | `05-data-resolves.sh` | every flag entry of every layer is valid (`validateAll`, with negative cases); every defined flag resolves for every `_dynamic` layer combination |
+| `06-apply-verify.sh` | `tests/apply/verify.sh`: its arguments, the refusal without the marker; in the sandbox, a real apply passes and each broken config or `~/.zshrc` fails on the right check |
 
 On the host the marker is missing, so the apply path is skipped. In the sandbox the same scripts
 are at `~/.local/share/chezmoi/tests/`:
@@ -215,6 +222,53 @@ are at `~/.local/share/chezmoi/tests/`:
 ```shell
 mise run sandbox:start alpine --apply </dev/null
 docker exec kdf-sandbox-alpine-docker bash .local/share/chezmoi/tests/source/run-all.sh
+```
+
+`tests/apply/verify.sh <platform> <profile name> <variant>` checks the real home after a real
+`chezmoi init --apply`: the answers saved in `chezmoi.yaml`, and that `~/.zshrc` has the header
+and the sections of the managed file, passes `zsh -n`, starts an interactive zsh without output
+and runs to its end. It does not call chezmoi (it works after `--purge-binary`), so it checks the
+shape of `~/.zshrc`, not that it equals a fresh render; `04-shell-zsh.sh` compares those on its
+apply path. It writes nothing itself, but the zsh it starts writes what any zsh start writes
+(`~/.zcompdump`). It refuses to run without the marker:
+
+```shell
+docker exec kdf-sandbox-alpine-docker bash .local/share/chezmoi/tests/apply/verify.sh linux/alpine docker lite
+```
+
+### CI
+
+`.github/workflows/main.yaml` has two jobs on `ubuntu-latest`. Their names are the required status
+checks of the default branch, so both report on every run; the one that does not match the event
+is skipped, which counts as passed.
+
+| Job | Runs on | Profile | Command |
+|---|---|---|---|
+| `lite` | a pull request | `actions/lite` on `linux/ubuntu` | scenario 6 in [`docs/REDESIGN.md`](docs/REDESIGN.md#commands-per-scenario) |
+| `full` | a push to `main` or `feat/v2-redesign` | `actions/full` on `linux/ubuntu` | scenario 7 |
+
+Each job runs the same steps on a fresh runner, in this order:
+
+1. Install zsh (not in the runner image) and chezmoi at the version in `.chezmoiversion`. The
+   runner image has a world-writable `/usr/share/zsh`, and the `compinit` in Ubuntu's
+   `/etc/zsh/zshrc` (it runs before `~/.zshrc`, on Ubuntu only) aborts on that; the step sets the
+   normal modes (`chmod -R go-w`) and checks them with `compaudit`.
+2. Both suites **without** the marker: the host guard holds on the runner as on any machine.
+3. `sudo touch /etc/kdf-sandbox`: from here the runner counts as a sandbox.
+4. `tests/source/run-all.sh` again: now the apply path runs (isolated destination).
+5. `chezmoi init --apply` on the runner's real home. The profile is detected from
+   `GITHUB_ACTIONS`, not forced.
+6. `tests/apply/verify.sh linux/ubuntu actions <variant>`.
+
+Check a workflow change before pushing (the tools are not pinned in `mise.toml`):
+
+```shell
+mise x actionlint@1.7.12 shellcheck@0.12.0 -- actionlint   # also runs shellcheck on every `run:`
+mise x shellcheck@0.12.0 -- shellcheck -x tests/apply/verify.sh
+## rehearse the apply and the verification in the sandbox
+mise run sandbox:start ubuntu actions --apply --purge-binary </dev/null
+docker exec kdf-sandbox-ubuntu-actions bash .local/share/chezmoi/tests/apply/verify.sh linux/ubuntu actions lite
+mise run sandbox:stop ubuntu actions
 ```
 
 ## Next

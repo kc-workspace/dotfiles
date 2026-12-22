@@ -59,7 +59,7 @@ rm -rf "$EXP_DIR"                    # clean up when done
 | Variable | Effect |
 |---|---|
 | `KEEP=1` | keep the temp dir and print how to reuse it |
-| `INTERACTIVE=1` | do not redirect stdin, so `prompt*` functions ask you on a real TTY (scenarios expecting "no TTY" will then fail their check) |
+| `INTERACTIVE=1` | do not redirect stdin or pass `--no-tty`, so `prompt*` functions ask you on a real TTY (scenarios expecting "no TTY" will then fail their check) |
 
 ## Files
 

@@ -12,6 +12,9 @@ the layout, the data model and the helpers; [docs/REDESIGN.md](docs/REDESIGN.md)
 - Keep the host guard intact: without `/etc/kdf-sandbox`, `home/.chezmoi.yaml.tmpl` must fail and
   `home/.chezmoiignore` must render `**` and nothing else. New ignore patterns and helper calls go
   in the marker-present branch.
+- Only `sandbox/Dockerfile` and the marker step of `.github/workflows/main.yaml` create the marker,
+  both on a system that is thrown away. Never create it on a real machine, and never from a
+  template, a script or a task of this source.
 - Write probes as bash script files. Do not define short chezmoi-like function names in an
   interactive shell: they can collide with the owner's aliases.
 
@@ -23,10 +26,16 @@ bash tests/source/run-all.sh            # the real home/: host guard, helpers, f
 mise run sandbox:start alpine --apply   # init + apply in a container (also ubuntu, debian)
 docker exec kdf-sandbox-alpine-docker bash .local/share/chezmoi/tests/source/run-all.sh
 mise run sandbox:stop
+mise x actionlint@1.7.12 shellcheck@0.12.0 -- actionlint   # after a change under .github/workflows/
 ```
 
 Run both suites on the host after every change. Run the source suite in a sandbox container when
 the change touches data, templates or anything `chezmoi apply` writes; the host skips the apply path.
+
+CI (`.github/workflows/main.yaml`) runs both suites, a real `chezmoi init --apply` on the runner and
+`tests/apply/verify.sh`. Keep its job names `lite` and `full`: they are the required status checks.
+When a flag starts to manage a new target, add a check for it to `tests/apply/verify.sh` and its
+cases to `tests/source/06-apply-verify.sh`.
 
 ## Feature flags
 

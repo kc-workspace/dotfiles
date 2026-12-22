@@ -85,7 +85,8 @@ run() {
   if [ "${INTERACTIVE:-}" = "1" ]; then
     output="$(cz "$@")" || status=$?
   else
-    output="$(cz "$@" </dev/null)" || status=$?
+    ## --no-tty: chezmoi opens /dev/tty for prompts even when stdin is redirected
+    output="$(cz --no-tty "$@" </dev/null)" || status=$?
   fi
   [ -n "$output" ] && printf '%s\n' "$output" | sed "s/^/${_c_dim}  │ /;s/\$/${_c_off}/" >&2
   [ "$status" -ne 0 ] && log "${_c_bad}  └ exit status $status${_c_off}"

@@ -13,8 +13,10 @@ The image (`sandbox/Dockerfile`) has the OS, user `kamontat` with passwordless s
 the version in `.chezmoiversion`, and the marker file `/etc/kdf-sandbox`. Nothing is applied at
 build time. The image is never pushed.
 
-> This is the **only** place this source applies. Without the marker file `chezmoi init` fails and
-> every target is ignored (host guard, see the [README](../README.md#host-guard)).
+> This is the **only** place on your machine where this source applies. Without the marker file
+> `chezmoi init` fails and every target is ignored (host guard, see the
+> [README](../README.md#host-guard)). The only other system with the marker is the throwaway runner
+> of a CI job.
 
 Run from the repo root.
 
