@@ -1,0 +1,40 @@
+## shell/zsh checks of kdf-verify.sh (home/dot_local/bin/executable_kdf-verify.sh.tmpl): included
+## while the flag is enabled; report helpers from ~/.local/bin/.kdf-utils/report.sh.
+## The checks look at the shape of ~/.zshrc (header, sections) and at how it runs. They do not
+## compare it with a fresh render: that needs chezmoi, and tests/source/04-shell-zsh.sh does it
+## on the apply path. The interactive zsh it starts writes what any zsh start writes (~/.zcompdump).
+zsh_rc="$HOME/.zshrc"
+
+## zsh_missing_lines <line>... - the given lines that are not a whole line of ~/.zshrc; "none"
+## when all are there
+zsh_missing_lines() {
+  local line missing=""
+  for line in "$@"; do
+    grep -qxF -- "$line" "$zsh_rc" || missing+="[$line] "
+  done
+  printf '%s' "${missing:-none}"
+}
+
+## zsh_run <command> - interactive zsh with the applied ~/.zshrc; stdout + stderr, then the status
+zsh_run() {
+  local status=0
+  env -i HOME="$HOME" PATH="$PATH" TERM=dumb zsh -ic "$1" </dev/null 2>&1 || status=$?
+  printf 'status=%s' "$status"
+}
+
+kdf_note "file: $zsh_rc"
+kdf_check "exists" "yes" "$([ -s "$zsh_rc" ] && echo yes || echo no)"
+if [ -s "$zsh_rc" ]; then
+  kdf_check "managed file: missing lines (header, sections, final compinit)" "none" "$(zsh_missing_lines \
+    '## ~/.zshrc: core zsh only (feature flag shell/zsh). Managed by chezmoi, do not edit.' \
+    '### Zsh configuration' '### Cleanup' 'compinit -i')"
+  kdf_check "no template text left" "0" "$(grep -c -e '{{ "{{" }}' -e '<no value>' "$zsh_rc")"
+  kdf_check "zsh -n" "status=0" "$(zsh -n "$zsh_rc" 2>&1 && echo status=0)"
+  kdf_check "zsh -ic exit: no output, status 0" "status=0" "$(zsh_run exit)"
+  ## the last part of the file removes its helpers: still defined means it stopped early
+  # shellcheck disable=SC2016 # zsh expands it
+  kdf_check "runs to the end: helpers are removed, compinit ran" "0 1 status=0" \
+    "$(zsh_run 'print -rn -- "$+functions[__zrc_path_prepend] $+functions[compdef] "')"
+else
+  kdf_skip "the other ~/.zshrc checks" "no ~/.zshrc"
+fi

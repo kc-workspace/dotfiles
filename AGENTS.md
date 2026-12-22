@@ -34,9 +34,10 @@ the change touches data, templates or anything `chezmoi apply` writes; the host 
 
 CI (`.github/workflows/main.yaml`) runs both suites, a real `chezmoi init --apply` on the runner and
 `~/.local/bin/kdf-verify.sh` (installed by that apply). Keep its job names `lite` and `full`: they
-are the required status checks. When a flag starts to manage a new target, add a check for it to
-`home/dot_local/bin/executable_kdf-verify.sh.tmpl` (inside an `isEnabled` block of the flag) and
-its cases to `tests/source/06-apply-verify.sh`.
+are the required status checks. When a flag starts to manage a new target, add its checks to a
+verify file in the flag directory (`home/.featureFlags/<namespace>/<name>/verify.tmpl`, read by the
+kdf-verify.sh template while the flag is enabled) and their cases to
+`tests/source/06-apply-verify.sh`.
 
 ## Feature flags
 

@@ -244,8 +244,56 @@ check_fails "content: name leaves the flag directory" 'content name "../plain/pa
 check_fails "content: name with an extension" 'content name "part.tmpl" must be' "{{ $(content test/nested part.tmpl) }}"
 check_fails "content: no name" 'cdata/featureFlags/helpers/content: name is required' "{{ $(content test/nested '') }}"
 check_fails "content: flag not defined" 'feature flag "test/nope" is not defined' "{{ $(content test/nope part) }}"
+optional() { printf 'includeTemplate "cdata/featureFlags/helpers/content" (dict "context" . "flag" "%s" "name" "%s" "optional" true)' "$1" "$2"; }
+check "content optional: missing file renders nothing" "[]" "$(render "[{{ $(optional test/nested nope) }}]")"
+check "content optional: an existing file is rendered" "[flat=1]" "$(render "[{{ $(optional test/nested part) | trim }}]")"
+check "content optional: nothing while the flag is disabled" "[]" "$(render "[{{ $(optional test/plain part) }}]")"
+check_fails "content optional: a bad name still fails" 'content name "part.tmpl" must be' "{{ $(optional test/nested part.tmpl) }}"
 
 check_fails "helper called without context" 'cdata/featureFlags helpers need (dict "context" . "flag"' \
   '{{ includeTemplate "cdata/featureFlags/helpers/get" "test/plain" }}'
+
+log ""
+log "-- list: every defined flag, resolved, sorted by name"
+## list resolves every defined flag: a fixture without the failing ones above (requires loops)
+write src/.chezmoidata/zz-test.yaml <<'YAML'
+_definitions:
+  featureFlags:
+    test/b-on:
+      description: b is on
+      default:
+        value: true
+    test/a-off:
+      description: a is off
+      default:
+        value: false
+    test/c-int:
+      default:
+        value: 2
+_dynamic:
+  test/os:
+    machine: {}
+    machine/full: {}
+YAML
+list() { printf 'includeTemplate "cdata/featureFlags/helpers/list" (dict "context" . %s) | fromJson' "$1"; }
+check "list: names, sorted" "shell/zsh test/a-off test/b-on test/c-int " \
+  "$(render "{{ range $(list '') }}{{ .name }} {{ end }}")"
+check "list: resolved like get (enabled, value, description)" \
+  "shell/zsh=true:true test/a-off=false:false:a is off test/b-on=true:true:b is on test/c-int=true:2: " \
+  "$(render "{{ range $(list '') }}{{ .name }}={{ .enabled }}:{{ .value }}{{ if ne .name \"shell/zsh\" }}:{{ .description }}{{ end }} {{ end }}")"
+check "list enabled true: only enabled" "shell/zsh test/b-on test/c-int " \
+  "$(render "{{ range $(list '"enabled" true') }}{{ .name }} {{ end }}")"
+check "list enabled false: only disabled" "test/a-off " \
+  "$(render "{{ range $(list '"enabled" false') }}{{ .name }} {{ end }}")"
+check "list: follows the layers" "shell/zsh test/a-off test/c-int " \
+  "$(render "{{ range $(list '"enabled" true') }}{{ .name }} {{ end }}" \
+    --override-data '{"_overrides":{"featureFlags":{"test/a-off":{"value":true},"test/b-on":{"value":false}}}}')"
+check "list: empty when nothing matches" "[]" \
+  "$(render '{{ includeTemplate "cdata/featureFlags/helpers/list" (dict "context" . "enabled" false) }}' \
+    --override-data "$(flag_override test/a-off '{"value":true}')")"
+check_fails "list: enabled must be a boolean" 'cdata/featureFlags/helpers/list: enabled must be true or false' \
+  "{{ $(list '"enabled" "yes"') }}"
+check_fails "list: needs the root data" 'cdata helpers need the root data' \
+  '{{ includeTemplate "cdata/featureFlags/helpers/list" . }}'
 
 finish

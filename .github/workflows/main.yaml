@@ -84,7 +84,9 @@ jobs:
       - name: Verify dotfiles
         ## the answers the script checks come from the apply itself; this says what the job wanted
         env:
-          KDF_VERIFY_EXPECT: linux/ubuntu actions lite
+          KDF_VERIFY_EXPECT_PLATFORM: linux/ubuntu
+          KDF_VERIFY_EXPECT_PROFILE_NAME: actions
+          KDF_VERIFY_EXPECT_PROFILE_VARIANT: lite
         run: '"$HOME/.local/bin/kdf-verify.sh"'
 
   full:
@@ -109,5 +111,7 @@ jobs:
       - name: Verify dotfiles
         ## the answers the script checks come from the apply itself; this says what the job wanted
         env:
-          KDF_VERIFY_EXPECT: linux/ubuntu actions full
+          KDF_VERIFY_EXPECT_PLATFORM: linux/ubuntu
+          KDF_VERIFY_EXPECT_PROFILE_NAME: actions
+          KDF_VERIFY_EXPECT_PROFILE_VARIANT: full
         run: '"$HOME/.local/bin/kdf-verify.sh"'

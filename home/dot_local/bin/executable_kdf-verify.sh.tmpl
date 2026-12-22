@@ -1,72 +1,60 @@
 #!/usr/bin/env bash
-## ~/.local/bin/kdf-verify.sh: checks this home after a real `chezmoi init --apply`: the saved
-## answers and what the enabled flags wrote. Managed by chezmoi, do not edit.
-## The expected answers and the flags to check were filled in when chezmoi applied this file.
-## Does not call chezmoi, so it also works after `--purge-binary`. Writes nothing itself; the
-## interactive zsh it starts writes what any zsh start writes (~/.zcompdump).
-##
-## The ~/.zshrc checks look at the shape of the file (header, sections) and at how it runs. They
-## do not compare it with a fresh render: that needs chezmoi, and tests/source/04-shell-zsh.sh
-## does it on the apply path.
+## ~/.local/bin/kdf-verify.sh: checks this home after a real `chezmoi init --apply`. Managed by
+## chezmoi, do not edit. Prints three parts, then a summary:
+##   1. Information: what the apply chose and where (no checks).
+##   2. Expected data: the answers saved in the chezmoi config, and the KDF_VERIFY_EXPECT_*
+##      variables below, each against the answers filled in when chezmoi applied this file.
+##   3. Feature flags: every enabled flag with its description and its checks (the verify file
+##      in .featureFlags/<flag>/), then the disabled ones.
+## Does not need chezmoi (it only prints its version when it is on PATH), so it also works after
+## `--purge-binary`. Writes nothing itself; a flag's checks may start programs that write what they
+## always write (zsh: ~/.zcompdump). Report helpers come from .kdf-utils/ next to this file.
 ##
 ## Usage: kdf-verify.sh (no arguments)
 ##
-## KDF_VERIFY_EXPECT="<platform> <profile name> <variant>" (optional): what the caller expects
-## the apply to have chosen, e.g. "linux/ubuntu actions full" in CI. The answers above come from
-## the same data chezmoi saved, so only this catches a wrong detection or a misspelled
-## --promptString. Set: one more check, that it equals the filled-in answers. Unset or empty:
-## not checked. Any other value than 3 non-empty words is rejected (status 2).
+## Optional, each on its own; unset or empty: not checked (SKIP). Set: one check that it equals the
+## filled-in answer. The answers come from the same data chezmoi saved, so only these catch a wrong
+## detection or a misspelled --promptString (varient=full applies the default variant).
+##   KDF_VERIFY_EXPECT_PLATFORM         e.g. linux/ubuntu
+##   KDF_VERIFY_EXPECT_PROFILE_NAME     e.g. actions
+##   KDF_VERIFY_EXPECT_PROFILE_VARIANT  e.g. full
+##
+## Exit status: 0 every check passed, 1 a check failed, 2 usage, a missing helper file, or no
+## sandbox marker.
 {{- /*
   Always managed (no flag); while the host guard exists that means only where the marker exists
-  (.chezmoiignore). The checks follow the flags: a disabled flag's target is not checked, because
-  disabling a flag leaves an applied file in place. A check for a new flag goes here, with its
-  cases in tests/source/06-apply-verify.sh.
+  (.chezmoiignore). The flag part is generated from cdata/featureFlags/helpers/list: a flag's
+  checks live in its verify file (helpers/content, optional), with cases in
+  tests/source/06-apply-verify.sh. A disabled flag is not checked: disabling a flag leaves an
+  applied file in place.
 */}}
 
 set -uo pipefail
-
-expected_platform={{ includeTemplate "cdata/settings/helpers/platform" (dict "context" .) | squote }}
-expected_name={{ includeTemplate "cdata/settings/helpers/profileName" (dict "context" .) | squote }}
-expected_variant={{ includeTemplate "cdata/settings/helpers/variant" (dict "context" .) | squote }}
-
-marker="/etc/kdf-sandbox"
-config="${XDG_CONFIG_HOME:-$HOME/.config}/chezmoi/chezmoi.yaml"
-zshrc="$HOME/.zshrc"
-failed=0
 
 if [ "$#" -ne 0 ]; then
   echo "Usage: kdf-verify.sh (no arguments)" >&2
   exit 2
 fi
-expect="${KDF_VERIFY_EXPECT:-}"
-if [ -n "$expect" ]; then
-  ## split into words without a here-string (it needs a writable temp dir) and without globbing
-  set -f
-  # shellcheck disable=SC2206 # split on purpose
-  words=($expect)
-  set +f
-  if [ "${#words[@]}" -ne 3 ]; then
-    echo "KDF_VERIFY_EXPECT must be \"<platform> <profile name> <variant>\" (3 words), not \"$expect\"" >&2
-    exit 2
-  fi
-  expect="${words[*]}"
+
+## shared helpers, next to this file (~/.local/bin/.kdf-utils/), so it runs from any directory
+utils="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/.kdf-utils"
+if [ ! -r "$utils/report.sh" ]; then
+  echo "kdf-verify.sh: $utils/report.sh is missing; run chezmoi apply again" >&2
+  exit 2
 fi
+# shellcheck source=/dev/null
+source "$utils/report.sh"
+
+marker="/etc/kdf-sandbox"
 if [ ! -e "$marker" ]; then
   echo "$marker is missing: nothing is applied here (host guard); run this in CI or the sandbox" >&2
   exit 2
 fi
 
-## check <name> <expected> <actual>
-check() {
-  if [ "$2" = "$3" ]; then
-    echo "  PASS  $1"
-  else
-    echo "  FAIL  $1"
-    echo "        expected: $2"
-    echo "        actual:   $3"
-    failed=1
-  fi
-}
+platform={{ includeTemplate "cdata/settings/helpers/platform" (dict "context" .) | squote }}
+profile_name={{ includeTemplate "cdata/settings/helpers/profileName" (dict "context" .) | squote }}
+profile_variant={{ includeTemplate "cdata/settings/helpers/variant" (dict "context" .) | squote }}
+config="${XDG_CONFIG_HOME:-$HOME/.config}/chezmoi/chezmoi.yaml"
 
 ## config_value <key>... - scalar at a path of nested block maps in the config (2 space indent,
 ## the form home/.chezmoi.yaml.tmpl writes); nothing when the path does not exist
@@ -89,57 +77,63 @@ config_value() {
   done <"$config"
 }
 
-echo "== verify apply: $expected_platform $expected_name/$expected_variant"
+## expect <name> <variable> <filled-in value> - check the variable when it is set and not empty
+expect() {
+  local value="${!2:-}"
+  if [ -z "$value" ]; then
+    kdf_skip "expected $1" "$2 not set"
+  else
+    kdf_check "expected $1 ($2)" "$value" "$3"
+  fi
+}
 
-if [ -n "$expect" ]; then
-  echo "-- expected by the caller (KDF_VERIFY_EXPECT)"
-  check "KDF_VERIFY_EXPECT equals the filled-in answers" "$expect" \
-    "$expected_platform $expected_name $expected_variant"
+kdf_section "Information"
+kdf_info "platform" "$platform"
+kdf_info "profile name" "$profile_name"
+kdf_info "profile variant" "$profile_variant"
+kdf_info "host" "$(uname -n 2>/dev/null || echo unknown)"
+kdf_info "user" "$(id -un 2>/dev/null || echo "${USER:-unknown}")"
+kdf_info "home" "$HOME"
+kdf_info "config" "$config"
+kdf_info "marker" "$marker (present)"
+if command -v chezmoi >/dev/null 2>&1; then
+  kdf_info "chezmoi" "$(command -v chezmoi) ($(chezmoi --version 2>/dev/null | sed -n 's/^chezmoi version \(v[^,]*\).*/\1/p'))"
+else
+  kdf_info "chezmoi" "not on PATH"
 fi
+kdf_info "script" "$0"
 
-echo "-- saved answers ($config)"
-check "config exists" "yes" "$([ -s "$config" ] && echo yes || echo no)"
+kdf_section "Expected data"
+kdf_check "config exists" "yes" "$([ -s "$config" ] && echo yes || echo no)"
 if [ -s "$config" ]; then
-  check "platform" "$expected_platform" "$(config_value data _overrides settings platform)"
-  check "profile name" "$expected_name" "$(config_value data _overrides settings profile name)"
-  check "profile variant" "$expected_variant" "$(config_value data _overrides settings profile variant)"
+  kdf_check "saved platform" "$platform" "$(config_value data _overrides settings platform)"
+  kdf_check "saved profile name" "$profile_name" "$(config_value data _overrides settings profile name)"
+  kdf_check "saved profile variant" "$profile_variant" "$(config_value data _overrides settings profile variant)"
 fi
+expect "platform" KDF_VERIFY_EXPECT_PLATFORM "$platform"
+expect "profile name" KDF_VERIFY_EXPECT_PROFILE_NAME "$profile_name"
+expect "profile variant" KDF_VERIFY_EXPECT_PROFILE_VARIANT "$profile_variant"
 
-{{ if includeTemplate "cdata/featureFlags/helpers/isEnabled" (dict "context" . "flag" "shell/zsh") | fromJson -}}
-## missing_lines <line>... - the given lines that are not a whole line of ~/.zshrc; "none" when
-## all are there
-missing_lines() {
-  local line missing=""
-  for line in "$@"; do
-    grep -qxF -- "$line" "$zshrc" || missing+="[$line] "
-  done
-  printf '%s' "${missing:-none}"
-}
+{{- $context := . }}
+{{- $enabled := includeTemplate "cdata/featureFlags/helpers/list" (dict "context" . "enabled" true) | fromJson }}
+{{- $disabled := includeTemplate "cdata/featureFlags/helpers/list" (dict "context" . "enabled" false) | fromJson }}
 
-## zsh_run <command> - interactive zsh with the applied ~/.zshrc; stdout + stderr, then the status
-zsh_run() {
-  local status=0
-  env -i HOME="$HOME" PATH="$PATH" TERM=dumb zsh -ic "$1" </dev/null 2>&1 || status=$?
-  printf 'status=%s' "$status"
-}
-
-echo "-- shell/zsh ($zshrc)"
-check "exists" "yes" "$([ -s "$zshrc" ] && echo yes || echo no)"
-if [ -s "$zshrc" ]; then
-  check "managed file: missing lines (header, sections, final compinit)" "none" "$(missing_lines \
-    '## ~/.zshrc: core zsh only (feature flag shell/zsh). Managed by chezmoi, do not edit.' \
-    '### Zsh configuration' '### Cleanup' 'compinit -i')"
-  check "no template text left" "0" "$(grep -c -e '{{ "{{" }}' -e '<no value>' "$zshrc")"
-  check "zsh -n" "status=0" "$(zsh -n "$zshrc" 2>&1 && echo status=0)"
-  check "zsh -ic exit: no output, status 0" "status=0" "$(zsh_run exit)"
-  ## the last part of the file removes its helpers: still defined means it stopped early
-  # shellcheck disable=SC2016 # zsh expands it
-  check "runs to the end: helpers are removed, compinit ran" "0 1 status=0" \
-    "$(zsh_run 'print -rn -- "$+functions[__zrc_path_prepend] $+functions[compdef] "')"
-fi
-{{- else -}}
-echo "-- shell/zsh: disabled, $zshrc not checked"
+kdf_section "Feature flags ({{ len $enabled }} enabled, {{ len $disabled }} disabled)"
+{{- range $enabled }}
+{{- $verify := includeTemplate "cdata/featureFlags/helpers/content" (dict "context" $context "flag" .name "name" "verify" "optional" true) }}
+kdf_group {{ printf "%s: %s" .name (.description | default "no description") | replace "'" "'\\''" | printf "'%s'" }}
+{{- if trim $verify }}
+{{ trim $verify }}
+{{- else }}
+kdf_note {{ printf "no checks (no verify file in .featureFlags/%s/)" .name | squote }}
+{{- end }}
+{{- end }}
+{{- if $disabled }}
+kdf_group "disabled, not checked"
+{{- range $disabled }}
+kdf_note {{ .name | squote }}
+{{- end }}
 {{- end }}
 
-if [ "$failed" -eq 0 ]; then echo "apply verified"; else echo "apply verification FAILED"; fi
-exit "$failed"
+kdf_summary "apply verified" "apply verification FAILED"
+exit $?
