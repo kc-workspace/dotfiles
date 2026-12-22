@@ -5,9 +5,9 @@ this machine. Inside, chezmoi is set up the way a real install is (`chezmoi init
 `~/.local/share/chezmoi` is a normal git repo at the default path, so every command works without
 `--source` / `--working-tree`.
 
-How your edits get in: the repo is mounted **read-only** at `/opt/kdf`, and the container copies it into
-`~/.local/share/chezmoi` every second (`rsync --delete`, `.git` and `.claude` excluded). Edit on the host; the
-container sees it within a second. Nothing is ever written to the host repo.
+How your edits get in: the repo is mounted **read-only** at `/opt/kdf`, and the container copies it
+into `~/.local/share/chezmoi` every second (`rsync --delete`, `.git` and `.claude` excluded). Edit
+on the host; the container sees it within a second. Nothing is ever written to the host repo.
 
 The image (`sandbox/Dockerfile`) has the OS, user `kamontat` with passwordless sudo, chezmoi at
 the version in `.chezmoiversion`, and the marker file `/etc/kdf-sandbox`. Nothing is applied at
@@ -20,7 +20,7 @@ build time. The image is never pushed.
 
 Run from the repo root.
 
-```
+```text
 mise run sandbox:start [ubuntu|debian|alpine] [docker|machine|actions] [--init|--apply] [chezmoi init args...]
 mise run sandbox:stop  [ubuntu|debian|alpine] [docker|machine|actions]   # no target: stop every sandbox
 ```

@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+#MISE description="yamllint on the YAML files (.yamllint.yml)"
+
+## mise run linters:yamllint
+
+set -euo pipefail
+root="$(cd "$(dirname "$0")/../../.." && pwd)"
+exec "$root/scripts/linters.sh" yamllint "$@"

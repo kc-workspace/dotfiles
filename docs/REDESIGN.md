@@ -88,7 +88,7 @@ chezmoi: {}            # managed by chezmoi
 
 Lookup order, later wins:
 
-```
+```text
 _base < _dynamic.<platform>.<name> < _dynamic.<platform>.<name>/<variant> < _overrides
 ```
 
@@ -208,7 +208,7 @@ misspelled flag name in any layer fails `apply` / `diff` / `status` / `managed`.
 
 What a flag writes lives next to it, not in `.chezmoitemplates` (which holds logic only):
 
-```
+```text
 home/.featureFlags/<namespace>/<name>/<file>.<ext>
 home/.featureFlags/shell/zsh/general-history.tmpl
 home/.featureFlags/shell/zsh/cleanup-compinit.tmpl
@@ -297,7 +297,7 @@ Render the **resolved** dependency list of each manager into a plain-text, manag
 normal target file, so `chezmoi diff` and `chezmoi status` show package changes as `+` / `-` lines
 even with scripts excluded.
 
-```
+```text
 ~/.local/state/kdf/dependencies/
   Brewfile        # brew: taps, packages, casks (native `brew bundle` format)
   apt.txt         # one package per line, sorted
@@ -322,10 +322,12 @@ Rules:
   list. Both the state file and the install script use it, so they can never disagree.
 - **Script stays thin.** The script contains only the install command plus a hash of the rendered
   list so `run_onchange_` still triggers:
+
   ```bash
   # dependencies hash: {{ includeTemplate "cdata/dependencies/render" (dict "manager" "brew" "context" .) | sha256sum }}
   brew bundle --file="$HOME/.local/state/kdf/dependencies/Brewfile"
   ```
+
 - **Ordering.** `run_onchange_before_` scripts run **before** target files are written, so the state
   file does not exist yet on first apply. Either move dependency scripts to `run_onchange_after_`
   (packages install after config files; check nothing in `before_` needs them), or keep `before_`
@@ -340,7 +342,7 @@ Rules:
 
 ### Directory layout
 
-```
+```text
 home/
   .chezmoi.yaml.tmpl       # prompts, saves platform / profile.name / profile.variant
   .chezmoiignore           # targets of disabled flags; calls validateAll
@@ -386,7 +388,7 @@ profile). Prototype: `home/.chezmoi.yaml.tmpl`.
 | `profile` | `profile.name` | detected (`GITHUB_ACTIONS`, `DOCKER`, else `machine`) |
 | `variant` | `profile.variant` | `_definitions.profiles.<name>.defaultVariant` |
 
-```
+```text
 {{- $platform := promptStringOnce $saved (list "platform") "platform" $detectedPlatform -}}
 {{- $name := promptStringOnce $saved (list "profile" "name") "profile" $detectedName -}}
 {{- $variant := promptStringOnce $saved (list "profile" "variant") "variant" $defaultVariant -}}
@@ -446,11 +448,12 @@ chezmoi init --apply --force --purge-binary --promptDefaults
 chezmoi init --apply --prompt --promptString "variant=full"  # saved
 chezmoi apply --override-data-file extra.yaml                                        # one run only
 
-## 6. PR on GitHub Actions (actions detected, variant lite)
-chezmoi init --apply --force --purge-binary --promptDefaults --source "$GITHUB_WORKSPACE"
+## 6. PR on GitHub Actions (actions detected, variant lite); keeps chezmoi for the verify
+chezmoi init --apply --force --promptDefaults --source "$GITHUB_WORKSPACE"
+chezmoi verify --exclude scripts --source "$GITHUB_WORKSPACE"   # every managed file equals the source
 
-## 7. main branch on GitHub Actions
-chezmoi init --apply --force --purge-binary --promptDefaults --source "$GITHUB_WORKSPACE" \
+## 7. main branch on GitHub Actions (then the same verify)
+chezmoi init --apply --force --promptDefaults --source "$GITHUB_WORKSPACE" \
   --promptString "variant=full"
 
 ## Other
@@ -471,7 +474,7 @@ layers:
 | Schema | Every variant listed in `_definitions.profiles` exists as `_dynamic.<platform>.<name>/<variant>` on each platform that has `<name>` | template check, run in CI |
 | Render | Every supported `<platform>.<name>/<variant>` renders all templates and scripts without error | `chezmoi execute-template` / `chezmoi apply --dry-run` with `--override-data-file` per combination, in CI |
 | Flags | Each flag rendered **on** and **off** at least once (pairwise with platforms) | generated override files in CI |
-| Apply | Real install on supported pairs | **Built** for actions/ubuntu: jobs `lite` (pull request) and `full` (push) in `.github/workflows/main.yaml` run both test suites, `chezmoi init --apply` on the runner (scenarios 6 and 7) and `~/.local/bin/kdf-verify.sh`, which that apply installs. Not built: docker bake for ubuntu, debian, alpine on PR (`push: false`); locally the sandbox covers them |
+| Apply | Real install on supported pairs | **Built** for actions/ubuntu: jobs `lite` (pull request) and `full` (push) in `.github/workflows/main.yaml` run both test suites, `chezmoi init --apply` on the runner (scenarios 6 and 7), `chezmoi verify` (every managed target byte for byte) and `~/.local/bin/kdf-verify.sh`, which that apply installs. Not built: docker bake for ubuntu, debian, alpine on PR (`push: false`); locally the sandbox covers them |
 
 The supported combinations are exactly the keys under `_dynamic.<platform>`, so the matrix is
 generated from data.
@@ -487,7 +490,8 @@ again after the job created it (the apply path). Not built: the generated on / o
 The source was restarted empty and is rebuilt one flag at a time, so steps 1, 2 and 6 are done
 and the rest happens per flag.
 
-1. Add `_definitions` and the one merge rule (see [Merge rules](#merge-rules-one-table-for-every-layer)). **Done.**
+1. Add `_definitions` and the one merge rule (see
+   [Merge rules](#merge-rules-one-table-for-every-layer)). **Done.**
 2. Convert `settings.featureFlags` list → `featureFlags` map. **Done** (no v1 list is read).
 3. Move flag → package mappings into `_definitions.featureFlags.<flag>.packages`.
 4. Add `cdata/dependencies/render` and the `~/.local/state/kdf/dependencies/*` state files; switch
