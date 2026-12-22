@@ -11,6 +11,8 @@ writes what the enabled flags manage:
 | `shell/zsh` | `~/.zshrc`: core zsh only (env, PATH, history, aliases, key bindings, completion, title) | `keymap`, `history.shared`, `history.size`, `paths`, `title.mode`, `title.pathPrefixes` |
 
 `_definitions` holds only flags that manage something; a flag is defined in the epic that builds it.
+Without a flag, `apply` always writes `~/.local/bin/kdf-verify.sh`, the check of an applied home
+(see [Tests](#tests)).
 
 ```
 .chezmoiroot                        # home
@@ -23,12 +25,12 @@ docs/
 sandbox/                            # docker sandbox; with the CI runner the only place this source applies
 tests/
   chezmoi/                          # chezmoi behavior the design relies on
-  source/                           # checks on the real source (host guard, helpers, shell/zsh)
-  apply/                            # checks on the real home after a real apply (CI, sandbox)
+  source/                           # checks on the real source (host guard, helpers, shell/zsh, kdf-verify.sh)
 home/
   .chezmoi.yaml.tmpl                # host guard, profile.name / profile.variant / platform
   .chezmoiignore                    # host guard, targets of disabled flags
   dot_zshrc.tmpl                    # ~/.zshrc (shell/zsh), assembled from flag content
+  dot_local/bin/executable_kdf-verify.sh.tmpl  # ~/.local/bin/kdf-verify.sh (no flag): checks the applied home
   .featureFlags/<namespace>/<name>/  # content files of a flag; the flag name is the directory
   .chezmoidata/
     _definitions/profiles.yaml      # names, variants, default variant
@@ -196,6 +198,8 @@ once, so `apply`, `diff`, `status` and `managed` all fail on a misspelled flag n
 4. Add a line to the marker-present branch of `home/.chezmoiignore` that ignores the target while
    the flag is disabled (see `.zshrc`). Disabling a flag later leaves an applied file in place.
 5. Add a test under `tests/source/` (see `04-shell-zsh.sh`).
+6. Add a check of the target to `home/dot_local/bin/executable_kdf-verify.sh.tmpl`, inside an
+   `isEnabled` block of the flag, and its cases to `tests/source/06-apply-verify.sh`.
 
 ## Tests
 
@@ -214,7 +218,7 @@ bash tests/source/run-all.sh    # the real home/: host guard, helpers, shell/zsh
 | `03-settings.sh` | settings helpers: platform, profile name, variant, generic getter |
 | `04-shell-zsh.sh` | `~/.zshrc` per setting, `zsh -n`, `zsh -ic exit`; the apply path only in the sandbox |
 | `05-data-resolves.sh` | every flag entry of every layer is valid (`validateAll`, with negative cases); every defined flag resolves for every `_dynamic` layer combination |
-| `06-apply-verify.sh` | `tests/apply/verify.sh`: its arguments, the refusal without the marker; in the sandbox, a real apply passes and each broken config or `~/.zshrc` fails on the right check |
+| `06-apply-verify.sh` | `~/.local/bin/kdf-verify.sh`: not managed and refusing to run without the marker; in the sandbox, managed and executable, equal to a fresh render, refuses arguments, passes on the home a real apply leaves, fails on the right check for each other saved answer and each broken config or `~/.zshrc`, and skips `~/.zshrc` while `shell/zsh` is disabled |
 
 On the host the marker is missing, so the apply path is skipped. In the sandbox the same scripts
 are at `~/.local/share/chezmoi/tests/`:
@@ -224,16 +228,23 @@ mise run sandbox:start alpine --apply </dev/null
 docker exec kdf-sandbox-alpine-docker bash .local/share/chezmoi/tests/source/run-all.sh
 ```
 
-`tests/apply/verify.sh <platform> <profile name> <variant>` checks the real home after a real
-`chezmoi init --apply`: the answers saved in `chezmoi.yaml`, and that `~/.zshrc` has the header
-and the sections of the managed file, passes `zsh -n`, starts an interactive zsh without output
-and runs to its end. It does not call chezmoi (it works after `--purge-binary`), so it checks the
-shape of `~/.zshrc`, not that it equals a fresh render; `04-shell-zsh.sh` compares those on its
-apply path. It writes nothing itself, but the zsh it starts writes what any zsh start writes
-(`~/.zcompdump`). It refuses to run without the marker:
+`kdf-verify.sh` (no arguments; `apply` installs it in `~/.local/bin`, from
+`home/dot_local/bin/executable_kdf-verify.sh.tmpl`) checks the real home after a real
+`chezmoi init --apply`. The platform, profile name and variant it expects are filled in at apply
+time through the settings helpers, and it checks only the targets of enabled flags (a disabled
+flag's file may still be there from an earlier apply):
+
+- the answers saved in `chezmoi.yaml` equal the expected ones;
+- `shell/zsh`: `~/.zshrc` has the header and the sections of the managed file, passes `zsh -n`,
+  starts an interactive zsh without output and runs to its end.
+
+It does not call chezmoi (it works after `--purge-binary`), so it checks the shape of `~/.zshrc`,
+not that it equals a fresh render; `04-shell-zsh.sh` compares those on its apply path. It writes
+nothing itself, but the zsh it starts writes what any zsh start writes (`~/.zcompdump`). It refuses
+to run without the marker:
 
 ```shell
-docker exec kdf-sandbox-alpine-docker bash .local/share/chezmoi/tests/apply/verify.sh linux/alpine docker lite
+docker exec kdf-sandbox-alpine-docker .local/bin/kdf-verify.sh
 ```
 
 ### CI
@@ -258,16 +269,15 @@ Each job runs the same steps on a fresh runner, in this order:
 4. `tests/source/run-all.sh` again: now the apply path runs (isolated destination).
 5. `chezmoi init --apply` on the runner's real home. The profile is detected from
    `GITHUB_ACTIONS`, not forced.
-6. `tests/apply/verify.sh linux/ubuntu actions <variant>`.
+6. `~/.local/bin/kdf-verify.sh`, installed by that apply.
 
 Check a workflow change before pushing (the tools are not pinned in `mise.toml`):
 
 ```shell
 mise x actionlint@1.7.12 shellcheck@0.12.0 -- actionlint   # also runs shellcheck on every `run:`
-mise x shellcheck@0.12.0 -- shellcheck -x tests/apply/verify.sh
 ## rehearse the apply and the verification in the sandbox
 mise run sandbox:start ubuntu actions --apply --purge-binary </dev/null
-docker exec kdf-sandbox-ubuntu-actions bash .local/share/chezmoi/tests/apply/verify.sh linux/ubuntu actions lite
+docker exec kdf-sandbox-ubuntu-actions .local/bin/kdf-verify.sh
 mise run sandbox:stop ubuntu actions
 ```
 

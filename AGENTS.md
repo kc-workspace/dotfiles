@@ -33,9 +33,10 @@ Run both suites on the host after every change. Run the source suite in a sandbo
 the change touches data, templates or anything `chezmoi apply` writes; the host skips the apply path.
 
 CI (`.github/workflows/main.yaml`) runs both suites, a real `chezmoi init --apply` on the runner and
-`tests/apply/verify.sh`. Keep its job names `lite` and `full`: they are the required status checks.
-When a flag starts to manage a new target, add a check for it to `tests/apply/verify.sh` and its
-cases to `tests/source/06-apply-verify.sh`.
+`~/.local/bin/kdf-verify.sh` (installed by that apply). Keep its job names `lite` and `full`: they
+are the required status checks. When a flag starts to manage a new target, add a check for it to
+`home/dot_local/bin/executable_kdf-verify.sh.tmpl` (inside an `isEnabled` block of the flag) and
+its cases to `tests/source/06-apply-verify.sh`.
 
 ## Feature flags
 

@@ -25,9 +25,9 @@ Both use an isolated temp source, destination, config and state. See
 ## CI
 
 `.github/workflows/main.yaml` runs both suites, then applies the source for real on the GitHub
-runner and checks the result (`tests/apply/verify.sh`): job `lite` on a pull request, job `full`
-on a push to `main` or `feat/v2-redesign`. Steps and local checks are in the
-[README](README.md#ci).
+runner and checks the result with `~/.local/bin/kdf-verify.sh`, which that apply installs: job
+`lite` on a pull request, job `full` on a push to `main` or `feat/v2-redesign`. Steps and local
+checks are in the [README](README.md#ci).
 
 ## Chezmoi templates
 
