@@ -204,7 +204,10 @@ once, so `apply`, `diff`, `status` and `managed` all fail on a misspelled flag n
 5. Add a test under `tests/source/` (see `04-shell-zsh.sh`).
 6. Add the checks of the target to `home/.featureFlags/<namespace>/<name>/verify.tmpl` (bash,
    using `kdf_check` / `kdf_skip`; kdf-verify.sh includes it while the flag is enabled), and their
-   cases to `tests/source/06-apply-verify.sh`.
+   cases to `tests/source/06-apply-verify.sh`. The file runs in the script's global scope: never
+   `exit`, `return` or `set -e` (a failed check is `kdf_check`, the summary decides the status),
+   and prefix its own variables and functions with the flag name (`zsh_rc`, `zsh_run`) so they
+   do not collide with the script's or another flag's.
 
 ## Tests
 

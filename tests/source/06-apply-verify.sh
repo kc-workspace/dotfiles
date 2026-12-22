@@ -159,10 +159,11 @@ flags="$(render '{{ len (includeTemplate "cdata/featureFlags/helpers/list" (dict
 check "sections, in order" "== Information|== Expected data|== Feature flags ($flags)|== Summary|" \
   "$(grep '^== ' <<<"$output" | tr '\n' '|')"
 check "no color codes when not a terminal" "0" "$(grep -c $'\033' <<<"$output")"
+real_script="$(cd -P "$(dirname "$applied")" && pwd)/kdf-verify.sh"
 chezmoi_line="$(sed -n 's/^  chezmoi  *//p' <<<"$output")"
 for line in "platform|$platform" "profile name|$name" "profile variant|$variant" \
   "host|$(uname -n)" "user|$(id -un)" "home|$vhome" "config|$vhome/.config/chezmoi/chezmoi.yaml" \
-  "marker|$MARKER (present)" "script|$script"; do
+  "marker|$MARKER (present)" "script|$real_script"; do
   check "information: ${line%%|*}" "yes" "$(has_line "$output" "$(printf '  %-16s %s' "${line%%|*}" "${line#*|}")")"
 done
 check "information: chezmoi (path and version, or not on PATH)" "yes" \
@@ -174,6 +175,23 @@ check "flags: its checks under it" "-- shell/zsh: $description|  file: $vhome/.z
 mkdir -p "$EXP_DIR/xdg/chezmoi"
 mv "$vconfig" "$EXP_DIR/xdg/chezmoi/chezmoi.yaml"
 check_passes "config under XDG_CONFIG_HOME" "10 passed, 0 failed, 3 skipped" XDG_CONFIG_HOME="$EXP_DIR/xdg"
+
+log ""
+log "-- through a symlink in another directory"
+reset_home
+mkdir -p "$EXP_DIR/links/abs" "$EXP_DIR/links/rel" "$EXP_DIR/links/chain"
+ln -s "$applied" "$EXP_DIR/links/abs/kdf-verify"
+## relative target, and a link to that link
+ln -s "../../dst/$target" "$EXP_DIR/links/rel/kdf-verify"
+ln -s ../rel/kdf-verify "$EXP_DIR/links/chain/kdf-verify"
+for kind in abs rel chain; do
+  script="$EXP_DIR/links/$kind/kdf-verify"
+  output="$(verify)"
+  check "$kind link: verified" "status 0: " "status $(status_of "$output"): $(failed_checks "$output")"
+  check "$kind link: script is the real path" "yes" \
+    "$(has_line "$output" "$(printf '  %-16s %s' script "$real_script")")"
+done
+script="$applied"
 
 log ""
 log "-- KDF_VERIFY_EXPECT_*: what the caller expects"

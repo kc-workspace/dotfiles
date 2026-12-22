@@ -36,8 +36,24 @@ if [ "$#" -ne 0 ]; then
   exit 2
 fi
 
-## shared helpers, next to this file (~/.local/bin/.kdf-utils/), so it runs from any directory
-utils="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/.kdf-utils"
+## the real path of this script, through symlinks (absolute or relative, chained), so the shared
+## helpers are found next to the real file. Portable: no `readlink -f` (macOS bash 3.2, busybox).
+## Other kdf-* commands copy this block: it has to run before .kdf-utils/ can be found.
+self="${BASH_SOURCE[0]}"
+hops=0
+while [ -L "$self" ] && [ "$hops" -lt 40 ]; do
+  link="$(readlink "$self")"
+  case "$link" in
+    /*) self="$link" ;;
+    *) self="$(dirname "$self")/$link" ;;
+  esac
+  hops=$((hops + 1))
+done
+self_dir="$(cd -P "$(dirname "$self")" && pwd)"
+self="$self_dir/$(basename "$self")"
+
+## shared helpers, next to the real file (~/.local/bin/.kdf-utils/), so it runs from any directory
+utils="$self_dir/.kdf-utils"
 if [ ! -r "$utils/report.sh" ]; then
   echo "kdf-verify.sh: $utils/report.sh is missing; run chezmoi apply again" >&2
   exit 2
@@ -101,7 +117,7 @@ if command -v chezmoi >/dev/null 2>&1; then
 else
   kdf_info "chezmoi" "not on PATH"
 fi
-kdf_info "script" "$0"
+kdf_info "script" "$self"
 
 kdf_section "Expected data"
 kdf_check "config exists" "yes" "$([ -s "$config" ] && echo yes || echo no)"
