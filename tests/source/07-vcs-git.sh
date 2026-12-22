@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-## git/config: ~/.gitconfig (home/dot_gitconfig.tmpl) with the plain git settings of the flag, and
+## vcs/git: ~/.gitconfig (home/dot_gitconfig.tmpl) with the plain git settings of the flag, and
 ## managed only while the flag is enabled. Every key is read back with `git config --file`, so the
 ## test sees what git sees.
 ## Rendering runs everywhere (execute-template on a temp copy of home/). The apply path needs the
@@ -9,20 +9,20 @@
 # shellcheck disable=SC2016 # template text in single quotes is meant literally
 # shellcheck source=SCRIPTDIR/lib.sh
 source "$(dirname "$0")/lib.sh"
-title "07 git/config"
+title "07 vcs/git"
 
 use_source
 use_config "linux/alpine" "docker" "lite"
 
-off="$(flag_override git/config '{"value":false}')"
+off="$(flag_override vcs/git '{"value":false}')"
 
 ## gitconfig [chezmoi args...] - render the real dot_gitconfig.tmpl
 gitconfig() {
   cz execute-template "$@" <"$EXP_SRC/dot_gitconfig.tmpl"
 }
-## setting <json> - --override-data value that sets git/config settings
+## setting <json> - --override-data value that sets vcs/git settings
 setting() {
-  flag_override git/config "{\"settings\":$1}"
+  flag_override vcs/git "{\"settings\":$1}"
 }
 ## git_list <file> - every key=value git reads from the file, one per line; "status=<n>" when git
 ## cannot read it
@@ -89,23 +89,23 @@ LIST
 log ""
 log "-- flag and settings (defaults)"
 check "enabled in _base" "true" \
-  "$(render '{{ includeTemplate "cdata/featureFlags/helpers/isEnabled" (dict "context" . "flag" "git/config") }}')"
+  "$(render '{{ includeTemplate "cdata/featureFlags/helpers/isEnabled" (dict "context" . "flag" "vcs/git") }}')"
 check "off by default (the definition)" "false" \
-  "$(render '{{ index ._definitions.featureFlags "git/config" "default" "value" }}')"
+  "$(render '{{ index ._definitions.featureFlags "vcs/git" "default" "value" }}')"
 check "off by default (resolved without the _base entry)" "false" \
-  "$(sed '/^    git\/config:$/,/^      value: true$/d' "$EXP_SRC/.chezmoidata/_base.yaml" >"$EXP_DIR/base.yaml" &&
+  "$(sed '/^    vcs\/git:$/,/^      value: true$/d' "$EXP_SRC/.chezmoidata/_base.yaml" >"$EXP_DIR/base.yaml" &&
     cp "$EXP_DIR/base.yaml" "$EXP_SRC/.chezmoidata/_base.yaml" &&
-    render '{{ includeTemplate "cdata/featureFlags/helpers/isEnabled" (dict "context" . "flag" "git/config") }}';
+    render '{{ includeTemplate "cdata/featureFlags/helpers/isEnabled" (dict "context" . "flag" "vcs/git") }}';
     cp "$REPO/home/.chezmoidata/_base.yaml" "$EXP_SRC/.chezmoidata/_base.yaml")"
 check "disabled by _overrides" "false" \
-  "$(render '{{ includeTemplate "cdata/featureFlags/helpers/isEnabled" (dict "context" . "flag" "git/config") }}' --override-data "$off")"
-check "no requires: shell/zsh off keeps git/config on" "true" \
-  "$(render '{{ includeTemplate "cdata/featureFlags/helpers/isEnabled" (dict "context" . "flag" "git/config") }}' \
+  "$(render '{{ includeTemplate "cdata/featureFlags/helpers/isEnabled" (dict "context" . "flag" "vcs/git") }}' --override-data "$off")"
+check "no requires: shell/zsh off keeps vcs/git on" "true" \
+  "$(render '{{ includeTemplate "cdata/featureFlags/helpers/isEnabled" (dict "context" . "flag" "vcs/git") }}' \
     --override-data "$(flag_override shell/zsh '{"value":false}')")"
 gitconfig >"$EXP_DIR/default.gitconfig"
 rendered="$(cat "$EXP_DIR/default.gitconfig")"
-check_contains "header" "$rendered" '## ~/.gitconfig: git settings of the git/* feature flags. Managed by chezmoi, do not edit.'
-check_contains "git/config block" "$rendered" '## --- git/config: plain settings ---------------------------------------------'
+check_contains "header" "$rendered" '## ~/.gitconfig: git settings, one block per enabled feature flag. Managed by chezmoi, do not edit.'
+check_contains "vcs/git block" "$rendered" '## --- vcs/git: plain settings ------------------------------------------------'
 check "git reads every key, exactly these" "$expected_list" "$(git_list "$EXP_DIR/default.gitconfig")"
 check "sections, in order" \
   '[core]|[init]|[log]|[blame]|[color]|[color "diff"]|[color "status"]|[color "branch"]|[color "blame"]|[color "interactive"]|[alias]|[push]|[pull]|[column]|[rerere]|[branch]|' \
@@ -190,9 +190,9 @@ fi
 log ""
 log "-- flag off"
 rendered="$(gitconfig --override-data "$off")"
-check "only the header, no section" "0" "$(grep -c -e '^\[' -e 'git/config' <<<"$rendered")"
+check "only the header, no section" "0" "$(grep -c -e '^\[' -e 'vcs/git' <<<"$rendered")"
 check "the verify file renders nothing" "" \
-  "$(render '{{ includeTemplate "cdata/featureFlags/helpers/content" (dict "context" . "flag" "git/config" "name" "verify") }}' --override-data "$off")"
+  "$(render '{{ includeTemplate "cdata/featureFlags/helpers/content" (dict "context" . "flag" "vcs/git" "name" "verify") }}' --override-data "$off")"
 
 log ""
 if [ ! -e "$MARKER" ]; then

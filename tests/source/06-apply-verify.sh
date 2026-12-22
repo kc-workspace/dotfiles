@@ -155,7 +155,7 @@ log "-- the applied home"
 reset_home
 output="$(verify)"
 check "verified" "status 0: " "status $(status_of "$output"): $(failed_checks "$output")"
-check "summary: 4 answers + 7 git/config + 6 shell/zsh checks, 3 expect variables skipped" \
+check "summary: 4 answers + 7 vcs/git + 6 shell/zsh checks, 3 expect variables skipped" \
   "17 passed, 0 failed, 3 skipped" "$(summary_of "$output")"
 check "last line" "apply verified" "$(last_line "$output")"
 flags="$(render '{{ len (includeTemplate "cdata/featureFlags/helpers/list" (dict "context" . "enabled" true) | fromJson) }} enabled, {{ len (includeTemplate "cdata/featureFlags/helpers/list" (dict "context" . "enabled" false) | fromJson) }} disabled')"
@@ -175,9 +175,9 @@ description="$(render '{{ (includeTemplate "cdata/featureFlags/helpers/get" (dic
 check "flags: shell/zsh with its description" "yes" "$(has_line "$output" "-- shell/zsh: $description")"
 check "flags: its checks under it" "-- shell/zsh: $description|  file: $vhome/.zshrc|  PASS  exists|" \
   "$(sed -n '/^-- shell\/zsh: /,/^  PASS  exists$/p' <<<"$output" | tr '\n' '|')"
-git_description="$(render '{{ (includeTemplate "cdata/featureFlags/helpers/get" (dict "context" . "flag" "git/config") | fromJson).description }}')"
-check "flags: git/config with its checks under it" "-- git/config: $git_description|  file: $vhome/.gitconfig|  PASS  exists|" \
-  "$(sed -n '/^-- git\/config: /,/^  PASS  exists$/p' <<<"$output" | tr '\n' '|')"
+git_description="$(render '{{ (includeTemplate "cdata/featureFlags/helpers/get" (dict "context" . "flag" "vcs/git") | fromJson).description }}')"
+check "flags: vcs/git with its checks under it" "-- vcs/git: $git_description|  file: $vhome/.gitconfig|  PASS  exists|" \
+  "$(sed -n '/^-- vcs\/git: /,/^  PASS  exists$/p' <<<"$output" | tr '\n' '|')"
 mkdir -p "$EXP_DIR/xdg/chezmoi"
 mv "$vconfig" "$EXP_DIR/xdg/chezmoi/chezmoi.yaml"
 check_passes "config under XDG_CONFIG_HOME" "17 passed, 0 failed, 3 skipped" XDG_CONFIG_HOME="$EXP_DIR/xdg"
@@ -292,7 +292,7 @@ check "one fake header line: rejected as not the managed file" "status 1, yes" \
 
 log ""
 log "-- broken ~/.gitconfig"
-gblock="managed file: git/config block;"
+gblock="managed file: vcs/git block;"
 gparse="git config --list;"
 reset_home && rm "$vhome/.gitconfig"
 check_fails_on "missing" "exists;"
@@ -302,7 +302,7 @@ reset_home && : >"$vhome/.gitconfig"
 check_fails_on "empty" "exists;"
 reset_home && echo '[core' >>"$vhome/.gitconfig"
 check_fails_on "git cannot read it" "${gparse}core.editor (setting editor);init.defaultBranch (setting defaultBranch);fixed settings: missing keys;"
-reset_home && edit "$vhome/.gitconfig" '/^## --- git\/config: /d'
+reset_home && edit "$vhome/.gitconfig" '/^## --- vcs\/git: /d'
 check_fails_on "block line removed" "$gblock"
 reset_home && edit "$vhome/.gitconfig" 's/^\teditor = .*/\teditor = nano/'
 check_fails_on "other editor" "core.editor (setting editor);"
@@ -313,7 +313,7 @@ check_fails_on "a fixed key removed" "fixed settings: missing keys;"
 reset_home && echo '## {{ .left }}' >>"$vhome/.gitconfig"
 check_fails_on "template text left" "no template text left;"
 ## settings filled in at apply time: a script rendered with other settings expects them
-render_bin "$EXP_DIR/gitset" --override-data "$(flag_override git/config '{"settings":{"editor":"it'"'"'s \"ed\"","defaultBranch":"trunk"}}')"
+render_bin "$EXP_DIR/gitset" --override-data "$(flag_override vcs/git '{"settings":{"editor":"it'"'"'s \"ed\"","defaultBranch":"trunk"}}')"
 script="$EXP_DIR/gitset/kdf-verify.sh"
 check "rendered with other settings: bash -n" "status=0" "$(bash -n "$script" 2>&1 && echo status=0)"
 reset_home
@@ -324,14 +324,14 @@ check "the expected editor, quotes kept" "yes" "$(has_line "$output" "        ex
 script="$applied"
 
 log ""
-log "-- git/config disabled: listed, ~/.gitconfig not checked"
-render_bin "$EXP_DIR/nogit" --override-data "$(flag_override git/config '{"value":false}')"
+log "-- vcs/git disabled: listed, ~/.gitconfig not checked"
+render_bin "$EXP_DIR/nogit" --override-data "$(flag_override vcs/git '{"value":false}')"
 script="$EXP_DIR/nogit/kdf-verify.sh"
 reset_home && rm "$vhome/.gitconfig"
 output="$(verify)"
 check ".gitconfig missing: verified" "status 0: 10 passed, 0 failed, 3 skipped" \
   "status $(status_of "$output"): $(summary_of "$output")"
-check "listed as disabled" "-- disabled, not checked|  git/config|" \
+check "listed as disabled" "-- disabled, not checked|  vcs/git|" \
   "$(sed -n '/^-- disabled, not checked$/,/^$/p' <<<"$output" | sed '/^$/d' | tr '\n' '|')"
 script="$applied"
 

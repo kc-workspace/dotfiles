@@ -1,16 +1,17 @@
-## ~/.gitconfig: git settings of the git/* feature flags. Managed by chezmoi, do not edit.
+## ~/.gitconfig: git settings, one block per enabled feature flag. Managed by chezmoi, do not edit.
 ## Prerequisites:
 ##   - git
 {{- /*
   Not managed while no flag below is enabled (.chezmoiignore). Each flag adds its own block,
-  rendered only while it is enabled; its parts live in .featureFlags/<flag>/. A later flag (a user
-  identity, say) adds a block like git/config, works alone or next to it, and joins the
-  .chezmoiignore condition.
+  rendered only while it is enabled; its parts live in .featureFlags/<flag>/. A flag of any
+  namespace can write here: a later group flag such as kamontat/git (a user identity) adds its
+  block like vcs/git, works alone or next to it, and joins the .gitconfig condition of
+  .chezmoiignore.
 */}}
-{{- $config := dict "context" . "flag" "git/config" }}
+{{- $config := dict "context" . "flag" "vcs/git" }}
 {{- if includeTemplate "cdata/featureFlags/helpers/isEnabled" $config | fromJson }}
 
-## --- git/config: plain settings ---------------------------------------------
+## --- vcs/git: plain settings ------------------------------------------------
 {{- range list "core" "init" "log" "blame" "color" "alias" "push" "pull" "column" "rerere" "branch" }}
 
 {{ includeTemplate "cdata/featureFlags/helpers/content" (merge (dict "name" (printf "general-%s" .)) $config) | trim }}

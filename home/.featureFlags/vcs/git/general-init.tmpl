@@ -1,4 +1,4 @@
-{{- $branch := includeTemplate "cdata/featureFlags/helpers/setting" (dict "context" . "flag" "git/config" "key" "defaultBranch" "type" "string") | fromJson -}}
+{{- $branch := includeTemplate "cdata/featureFlags/helpers/setting" (dict "context" . "flag" "vcs/git" "key" "defaultBranch" "type" "string") | fromJson -}}
 {{- /*
   The rules of `git check-ref-format --branch` that apply to these characters (git is not called
   at render time): a name git rejects here makes every `git init` fail.
@@ -28,7 +28,7 @@
   {{- end -}}
 {{- end -}}
 {{- if $why -}}
-  {{- fail (printf "feature flag \"git/config\": setting \"defaultBranch\" must be a branch name git accepts (%s), got %q" $why $branch) -}}
+  {{- fail (printf "feature flag \"vcs/git\": setting \"defaultBranch\" must be a branch name git accepts (%s), got %q" $why $branch) -}}
 {{- end -}}
 [init]
 	defaultBranch = {{ $branch }}

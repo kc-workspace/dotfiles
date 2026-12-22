@@ -1,10 +1,10 @@
-## git/config checks of kdf-verify.sh (home/dot_local/bin/executable_kdf-verify.sh.tmpl): included
+## vcs/git checks of kdf-verify.sh (home/dot_local/bin/executable_kdf-verify.sh.tmpl): included
 ## while the flag is enabled; report helpers from ~/.local/bin/.kdf-utils/report.sh.
 ## The checks read ~/.gitconfig with `git config --file`, so only this file counts (no system or
 ## repository config). The settings were filled in at apply time. They do not compare the file
-## with a fresh render: tests/source/07-git-config.sh does that on the apply path.
+## with a fresh render: tests/source/07-vcs-git.sh does that on the apply path.
 
-{{ $flag := dict "context" . "flag" "git/config" -}}
+{{ $flag := dict "context" . "flag" "vcs/git" -}}
 {{- $editor := includeTemplate "cdata/featureFlags/helpers/setting" (merge (dict "key" "editor" "type" "string") $flag) | fromJson -}}
 {{- $branch := includeTemplate "cdata/featureFlags/helpers/setting" (merge (dict "key" "defaultBranch" "type" "string") $flag) | fromJson -}}
 {{- /* shell single quotes: each ' becomes '\'' so any value is safe */ -}}
@@ -29,8 +29,8 @@ gitcfg_missing_keys() {
 kdf_note "file: $gitcfg_file"
 kdf_check "exists" "yes" "$([ -s "$gitcfg_file" ] && echo yes || echo no)"
 if [ -s "$gitcfg_file" ]; then
-  kdf_check "managed file: git/config block" "yes" \
-    "$(grep -qxF '## --- git/config: plain settings ---------------------------------------------' "$gitcfg_file" && echo yes || echo no)"
+  kdf_check "managed file: vcs/git block" "yes" \
+    "$(grep -qxF '## --- vcs/git: plain settings ------------------------------------------------' "$gitcfg_file" && echo yes || echo no)"
   kdf_check "no template text left" "0" "$(grep -c -e '{{ "{{" }}' -e '<no value>' "$gitcfg_file")"
   if command -v git >/dev/null 2>&1; then
     kdf_check "git config --list" "status=0" \

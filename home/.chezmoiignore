@@ -18,8 +18,8 @@
 {{- if not (includeTemplate "cdata/featureFlags/helpers/isEnabled" (dict "context" . "flag" "shell/zsh") | fromJson) }}
 .zshrc
 {{- end }}
-{{- /* ~/.gitconfig: every flag that writes a block of it (home/dot_gitconfig.tmpl) */ -}}
-{{- if not (includeTemplate "cdata/featureFlags/helpers/isEnabled" (dict "context" . "flag" "git/config") | fromJson) }}
+{{- /* ~/.gitconfig: ignored while no flag that writes a block of it is enabled (home/dot_gitconfig.tmpl) */ -}}
+{{- if not (includeTemplate "cdata/featureFlags/helpers/isEnabled" (dict "context" . "flag" "vcs/git") | fromJson) }}
 .gitconfig
 {{- end }}
 {{- end }}

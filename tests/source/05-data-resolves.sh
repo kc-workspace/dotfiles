@@ -21,7 +21,7 @@ while read -r platform name variant; do
   output="$(render "$all" --override-data "$(profile_override "$platform" "$name" "$variant")" 2>/dev/null)" || output="failed"
   check "$platform $name/$variant" "ok" "${output%%:*}"
   check "$platform $name/$variant: shell/zsh enabled" "yes" "$([[ " ${output#*enabled: } " == *" shell/zsh "* ]] && echo yes || echo no)"
-  check "$platform $name/$variant: git/config enabled" "yes" "$([[ " ${output#*enabled: } " == *" git/config "* ]] && echo yes || echo no)"
+  check "$platform $name/$variant: vcs/git enabled" "yes" "$([[ " ${output#*enabled: } " == *" vcs/git "* ]] && echo yes || echo no)"
 done <<<"$combinations"
 
 log ""
