@@ -7,6 +7,9 @@
 {{- /* shell single quotes: each ' becomes '\'' so any value is safe */ -}}
 smartertravel_dir_path={{ $dir.path | replace "'" "'\\''" | printf "'%s'" }}
 smartertravel_dir="$HOME/$smartertravel_dir_path"
+smartertravel_dir_state="$HOME/.local/share/kdf/directories.txt"
 
 kdf_note "folder: $smartertravel_dir"
 kdf_check "~/$smartertravel_dir_path is a directory" "yes" "$([ -d "$smartertravel_dir" ] && echo yes || echo no)"
+kdf_check "~/.local/share/kdf/directories.txt lists $smartertravel_dir_path" "yes" \
+  "$(grep -qxF -- "$smartertravel_dir_path  # flag: smartertravel/directory" "$smartertravel_dir_state" 2>/dev/null && echo yes || echo no)"

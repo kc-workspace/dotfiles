@@ -83,6 +83,20 @@ kdf-verify.sh template while the flag is enabled) and their cases to
   then the code.
 - Helpers that return JSON are piped to `fromJson`; integers come back as `int64`.
 
+## Scripts (`home/.chezmoiscripts/`)
+
+- `chezmoi diff` / `status` show a changed `run_onchange_` script as a whole new file, not a diff
+  against what last ran. So every script writes the data it is rendered from to its own managed
+  state file under `~/.local/share/kdf/` (`home/dot_local/share/kdf/`), one file per script, never
+  one shared file: named after the script without `run_`, `once_`, `onchange_`, `before_`,
+  `after_` and `.tmpl` (`run_onchange_after_directories.sh.tmpl` writes `directories.txt`). That
+  file gives a real `+`/`-` diff.
+- The state file and the script share one template in `home/.chezmoitemplates/cdata/<topic>/`, so
+  they cannot disagree. The script keeps only a `sha256sum` of that data (so `run_onchange_` runs
+  when it changes) plus the commands.
+- `tests/chezmoi/11-run-onchange-diff-whole-script.sh` checks the chezmoi behavior behind this
+  rule; when it fails because chezmoi shows a real diff for scripts, the rule can be dropped.
+
 ## Conventions
 
 - Versions are calver. `.chezmoiversion` and `mise.toml` pin chezmoi; keep them equal.

@@ -7,6 +7,9 @@
 {{- /* shell single quotes: each ' becomes '\'' so any value is safe */ -}}
 kamontat_dir_path={{ $dir.path | replace "'" "'\\''" | printf "'%s'" }}
 kamontat_dir="$HOME/$kamontat_dir_path"
+kamontat_dir_state="$HOME/.local/share/kdf/directories.txt"
 
 kdf_note "folder: $kamontat_dir"
 kdf_check "~/$kamontat_dir_path is a directory" "yes" "$([ -d "$kamontat_dir" ] && echo yes || echo no)"
+kdf_check "~/.local/share/kdf/directories.txt lists $kamontat_dir_path" "yes" \
+  "$(grep -qxF -- "$kamontat_dir_path  # flag: kamontat/directory" "$kamontat_dir_state" 2>/dev/null && echo yes || echo no)"

@@ -137,6 +137,66 @@ rendered="$(script --override-data '{"_overrides":{"featureFlags":{"config/direc
 check "root with a ' stays one shell word" 'mkdir -p "$HOME"/'"'it'\\''s dir/personal'|" "$(mkdirs "$rendered")"
 
 log ""
+log "-- the state file ~/.local/share/kdf/directories.txt and the script hash"
+state_tmpl="$EXP_SRC/dot_local/share/kdf/directories.txt.tmpl"
+## state [chezmoi args...] - render the real state file template
+state() {
+  cz execute-template "$@" <"$state_tmpl"
+}
+## state_lines [chezmoi args...] - the data lines of the state file (not the ## header), each followed by "|"
+state_lines() {
+  state "$@" | grep -v -e '^##' -e '^$' | tr '\n' '|'
+}
+## hash_of <rendered script> - its "## directories hash:" value
+hash_of() {
+  sed -n 's/^## directories hash: //p' <<<"$1"
+}
+kl='Projects/personal  # flag: kamontat/directory'
+sl='Projects/smartertravel  # flag: smartertravel/directory'
+header='## ~/.local/share/kdf/directories.txt: the folders of the enabled <group>/directory feature flags,'
+rendered_state="$(state)"
+check "header first" "$header" "$(head -n 1 <<<"$rendered_state")"
+check "no template text left" "0" "$(grep -c -e '{{' -e '<no value>' <<<"$rendered_state")"
+check "linux/alpine docker/lite: personal only" "$kl|" "$(state_lines)"
+check "darwin machine/full: personal, then smartertravel" "$kl|$sl|" \
+  "$(state_lines --override-data "$(profile_override darwin machine full)")"
+for combination in "linux/ubuntu machine full" "linux/debian docker minimal" "linux/ubuntu actions lite"; do
+  # shellcheck disable=SC2086 # split into the three arguments
+  check "$combination: personal only" "$kl|" "$(state_lines --override-data "$(profile_override $combination)")"
+done
+for platform in linux/alpine linux/debian linux/ubuntu; do
+  check "$platform docker/none: the header only" \
+    "$(sed -n '/^##/p' <<<"$rendered_state")" \
+    "$(state --override-data "$(profile_override "$platform" docker none)")"
+  check "$platform docker/none: one newline after the header" ".N" \
+    "$(state --override-data "$(profile_override "$platform" docker none)" | tail -c 2 | tr '\n' N)"
+done
+check "order is fixed: smartertravel alone keeps its line" "$sl|" \
+  "$(state_lines --override-data '{"_overrides":{"featureFlags":{"kamontat/directory":{"value":false},"smartertravel/directory":{"value":true}}}}')"
+check "overrides change the lines" 'src/kc/home  # flag: kamontat/directory|src/kc/smartertravel  # flag: smartertravel/directory|' \
+  "$(state_lines --override-data '{"_overrides":{"featureFlags":{"config/directories":{"settings":{"root":"src/kc"}},"kamontat/directory":{"settings":{"name":"home"}},"smartertravel/directory":{"value":true}}}}')"
+check "a bad setting fails the state file too" "yes" \
+  "$(out="$(state --override-data "$(flag_override kamontat/directory '{"settings":{"name":"a/b"}}')" 2>&1)"; [[ "$out" == *'setting "name" must be one folder name'* ]] && echo yes || echo no)"
+## the script and the state file come from the same helpers: one mkdir per state line, same order
+check "script mkdir lines follow the state lines" \
+  "$(state_lines --override-data "$(profile_override darwin machine full)" | tr '|' '\n' | sed -n "s/^\(.*\)  # flag: .*$/mkdir -p \"\$HOME\"\/'\1'/p" | tr '\n' '|')" \
+  "$(mkdirs "$(script --override-data "$(profile_override darwin machine full)")")"
+script_lite="$(script)"
+check "script hash: sha256sum of the state lines" \
+  "$(state | grep -v -e '^##' -e '^$' | { sha256sum 2>/dev/null || shasum -a 256; } | cut -d' ' -f1)" \
+  "$(hash_of "$script_lite")"
+check "script hash: the same for the same list" "$(hash_of "$script_lite")" "$(hash_of "$(script)")"
+check "script hash: the same when an unrelated setting changes" "$(hash_of "$script_lite")" \
+  "$(hash_of "$(script --override-data "$(flag_override shell/zsh '{"settings":{"keymap":"vi"}}')")")"
+check "script hash: the same when only shortName changes (not in the list)" "$(hash_of "$script_lite")" \
+  "$(hash_of "$(script --override-data "$(flag_override kamontat/directory '{"settings":{"shortName":"me"}}')")")"
+hash_st="$(hash_of "$(script --override-data "$(flag_override smartertravel/directory '{"value":true}')")")"
+hash_name="$(hash_of "$(script --override-data "$(flag_override kamontat/directory '{"settings":{"name":"home"}}')")")"
+check "script hash: changes with a flag" "yes" "$([ -n "$hash_st" ] && [ "$hash_st" != "$(hash_of "$script_lite")" ] && echo yes || echo no)"
+check "script hash: changes with a folder name" "yes" \
+  "$([ -n "$hash_name" ] && [ "$hash_name" != "$(hash_of "$script_lite")" ] && [ "$hash_name" != "$hash_st" ] && echo yes || echo no)"
+
+log ""
 log "-- the script, run with bash on a temp HOME"
 shome="$EXP_DIR/shome"
 mkdir -p "$shome"
@@ -182,5 +242,31 @@ check "every flag off later: nothing removed" \
   "./Projects/personal|./Projects/smartertravel|./Projects/smartertravel/keep|" \
   "$(tree "$ahome" | tr '|' '\n' | grep '^./Projects/' | tr '\n' '|')"
 check "nothing in the destination" "no" "$([ -e "$EXP_DIR/dst/Projects" ] && echo yes || echo no)"
+state_file="$EXP_DIR/dst/.local/share/kdf/directories.txt"
+check "every flag off: the state file is managed, header only" "yes $(sed -n '/^##/p' <<<"$rendered_state" | wc -l | tr -d ' ')" \
+  "$([ -f "$state_file" ] && echo yes || echo no) $(wc -l <"$state_file" | tr -d ' ')"
+
+log ""
+log "-- apply path: the state file matches the folders"
+run apply --force --override-data "$st_on" >/dev/null
+check "state file managed" ".local/share/kdf/directories.txt" "$(run managed | grep -xF .local/share/kdf/directories.txt)"
+check "state file is the rendered template" "same" \
+  "$(state --override-data "$st_on" | cmp -s - "$state_file" && echo same || echo different)"
+check "every folder in the state file exists" "./Projects/personal|./Projects/smartertravel|" \
+  "$(sed -n 's/^\(.*\)  # flag: .*$/\1/p' "$state_file" | while IFS= read -r d; do [ -d "$ahome/$d" ] && printf './%s|' "$d"; done)"
+check "diff after the apply: empty" "" "$(run diff --no-pager --override-data "$st_on")"
+diff_out="$(run diff --no-pager --exclude=scripts)"
+check "diff when smartertravel goes off: its line removed from the state file" "yes" \
+  "$(grep -qxF -- "-$sl" <<<"$diff_out" && grep -qxF -- " $kl" <<<"$diff_out" && echo yes || echo no)"
+
+log ""
+log "-- apply path: a folder deleted by hand (README, recovery)"
+run apply --force >/dev/null
+rm -r "$ahome/Projects/personal"
+run apply --force >/dev/null
+check "run_onchange_: a plain apply does not create it again" "no" "$([ -d "$ahome/Projects/personal" ] && echo yes || echo no)"
+run state delete --bucket=entryState --key="$EXP_DIR/dst/.chezmoiscripts/directories.sh" >/dev/null
+run apply --force >/dev/null
+check "after state delete of the script entry, apply creates it" "yes" "$([ -d "$ahome/Projects/personal" ] && echo yes || echo no)"
 
 finish

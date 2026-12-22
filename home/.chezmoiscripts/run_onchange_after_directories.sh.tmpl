@@ -1,31 +1,24 @@
 {{- /*
-  Creates the folder of each enabled <group>/directory flag (cdata/directories/helpers/path).
+  Creates the folder of each enabled <group>/directory flag (cdata/directories/helpers/list).
   Only creates, never removes: disabling a flag leaves its folder and what is in it. Renders
-  empty while no group flag is enabled, and chezmoi does not run an empty script. run_onchange_:
-  runs again when the rendered text changes (a flag or a setting). One explicit block per group
-  flag; a new <group>/directory flag adds its own. The path goes in shell single quotes (each '
-  becomes '\'') after "$HOME"/.
+  empty while no group flag is enabled, and chezmoi does not run an empty script.
+  chezmoi diff shows a changed script as a new file, so the data it is rendered from is the
+  managed file ~/.local/share/kdf/directories.txt (same helpers); the script keeps only its hash
+  and the commands (AGENTS.md, Scripts). run_onchange_: runs again when the list changes.
+  The folders come from the same list, not from reading the file: each path goes in shell single
+  quotes (each ' becomes '\'') after "$HOME"/.
 */ -}}
-{{- $kamontat := dict "context" . "flag" "kamontat/directory" -}}
-{{- $smartertravel := dict "context" . "flag" "smartertravel/directory" -}}
-{{- $isKamontat := includeTemplate "cdata/featureFlags/helpers/isEnabled" $kamontat | fromJson -}}
-{{- $isSmartertravel := includeTemplate "cdata/featureFlags/helpers/isEnabled" $smartertravel | fromJson -}}
-{{- if or $isKamontat $isSmartertravel -}}
+{{- $list := includeTemplate "cdata/directories/helpers/list" (dict "context" .) | fromJson -}}
+{{- if $list -}}
 #!/usr/bin/env bash
 
-## Project folders of the <group>/directory feature flags. Managed by chezmoi, do not edit.
+## Project folders of the <group>/directory feature flags, listed in
+## ~/.local/share/kdf/directories.txt. Managed by chezmoi, do not edit.
 
 set -euo pipefail
-{{- if $isKamontat }}
-{{- $dir := includeTemplate "cdata/directories/helpers/path" $kamontat | fromJson }}
 
-## kamontat/directory
-mkdir -p "$HOME"/{{ $dir.path | replace "'" "'\\''" | printf "'%s'" }}
-{{- end }}
-{{- if $isSmartertravel }}
-{{- $dir := includeTemplate "cdata/directories/helpers/path" $smartertravel | fromJson }}
-
-## smartertravel/directory
-mkdir -p "$HOME"/{{ $dir.path | replace "'" "'\\''" | printf "'%s'" }}
+## directories hash: {{ includeTemplate "cdata/directories/helpers/render" (dict "context" .) | sha256sum }}
+{{- range $list }}
+mkdir -p "$HOME"/{{ .path | replace "'" "'\\''" | printf "'%s'" }}
 {{- end }}
 {{ end -}}
