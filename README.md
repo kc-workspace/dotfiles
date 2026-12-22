@@ -186,10 +186,12 @@ flag helpers and `settings/helpers/get` return JSON: pipe to `fromJson`.
 
 `directories/helpers/path` takes one `<group>/directory` flag and returns
 `{"path": "<root>/<name>", "shortName": "<shortName>"}`: `root` from `config/directories`, the
-path relative to `$HOME` (`Projects/personal`). It fails the render on a `root` that is empty,
-starts with `/`, has `~`, `$` or a `..` segment, on a `name` that is not one folder name (letters,
-digits, `.`, `_`, `-`; not `.` or `..`), and on a `shortName` that is not lowercase letters and
-digits. It does not check that the flag is enabled.
+path relative to `$HOME` (`Projects/personal`). It fails the render on a `root` that is not
+folder names joined by one `/` (empty, a leading, trailing or double `/`, a `.` or `..` segment) or
+that has `~`, `$` or `:`, on a `name` that is not one folder name (letters, digits, `.`, `_`, `-`;
+not `.` or `..`), and on a `shortName` that is not lowercase letters and digits. It does not check
+that the flag is enabled. The zsh title writes the folder in shell single quotes after `"$HOME"`,
+so nothing in it is expanded.
 
 `setting` takes a dotted key for a nested setting and keeps the type (a list stays a list); with
 `type` (`boolean`, `integer`, `string`, `list`, `map`) it fails on any other type. An integer comes back as `int64`: sprig functions that need `int`
@@ -256,11 +258,11 @@ bash tests/source/run-all.sh    # the real home/: host guard, helpers, flags, da
 | `01-host-guard.sh` | without the marker nothing is managed or applied (in the sandbox: the opposite) |
 | `02-feature-flags.sh` | flag helpers: layers, types, enabled rule, every validation failure, `content` (also `optional`), `list` |
 | `03-settings.sh` | settings helpers: platform, profile name, variant, generic getter |
-| `04-shell-zsh.sh` | `~/.zshrc` per setting, `zsh -n`, `zsh -ic exit`; the title prefixes of the `<group>/directory` folders per layer combination, before `title.pathPrefixes`; the apply path only in the sandbox |
+| `04-shell-zsh.sh` | `~/.zshrc` per setting, `zsh -n`, `zsh -ic exit`; the title prefixes of the `<group>/directory` folders per layer combination, before `title.pathPrefixes`, read back by zsh (a backtick, quotes or a glob in `root` stay literal); the apply path only in the sandbox |
 | `05-data-resolves.sh` | every flag entry of every layer is valid (`validateAll`, with negative cases); every defined flag resolves for every `_dynamic` layer combination |
 | `06-apply-verify.sh` | `~/.local/bin/kdf-verify.sh`: not managed and refusing to run without the marker; in the sandbox, managed and executable, equal to a fresh render, refuses arguments, checks each `KDF_VERIFY_EXPECT_*` (alone, all three, mismatch, empty), the information, flags and summary parts, no colors without a terminal, the helper files (managed, missing), passes on the home a real apply leaves, fails on the right check for each other saved answer and each broken config or `~/.zshrc` or `~/.gitconfig`, and skips each while its flag is disabled; the `<group>/directory` folder checks (passes, folder removed or a file, flag disabled, `smartertravel/directory` enabled, a root with a `'`) |
 | `07-vcs-git.sh` | `~/.gitconfig`: every key git reads (exactly the managed sections, none of the left-out ones), off by default, both settings, rejected settings (`editor` with a control character, `defaultBranch` against the `git check-ref-format --branch` rules); the apply path only in the sandbox (not written and an existing file left alone while disabled) |
-| `08-directories.sh` | `config/directories`, `kamontat/directory`, `smartertravel/directory`: enabled per layer combination, `cdata/directories/helpers/path` (every rejected `root`, `name`, `shortName`), `requires`, the script (one `mkdir -p` per enabled flag, empty when none, run with bash on a temp HOME: creates, never removes); the apply path only in the sandbox (folders created, an empty script runs nothing, disabling a flag leaves its folder and files) |
+| `08-directories.sh` | `config/directories`, `kamontat/directory`, `smartertravel/directory`: enabled per layer combination, `cdata/directories/helpers/path` (every rejected `root`, `name`, `shortName`, including empty, `.` and `..` segments and `:`), `requires`, the script (one `mkdir -p` per enabled flag, empty when none, run with bash on a temp HOME: creates, never removes); the apply path only in the sandbox (folders created, an empty script runs nothing, disabling a flag leaves its folder and files) |
 
 On the host the marker is missing, so the apply path is skipped. In the sandbox the same scripts
 are at `~/.local/share/chezmoi/tests/`:
