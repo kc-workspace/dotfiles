@@ -10,6 +10,12 @@
 ## does it on the apply path.
 ##
 ## Usage: kdf-verify.sh (no arguments)
+##
+## KDF_VERIFY_EXPECT="<platform> <profile name> <variant>" (optional): what the caller expects
+## the apply to have chosen, e.g. "linux/ubuntu actions full" in CI. The answers above come from
+## the same data chezmoi saved, so only this catches a wrong detection or a misspelled
+## --promptString. Set: one more check, that it equals the filled-in answers. Unset or empty:
+## not checked. Any other value than 3 non-empty words is rejected (status 2).
 {{- /*
   Always managed (no flag); while the host guard exists that means only where the marker exists
   (.chezmoiignore). The checks follow the flags: a disabled flag's target is not checked, because
@@ -31,6 +37,19 @@ failed=0
 if [ "$#" -ne 0 ]; then
   echo "Usage: kdf-verify.sh (no arguments)" >&2
   exit 2
+fi
+expect="${KDF_VERIFY_EXPECT:-}"
+if [ -n "$expect" ]; then
+  ## split into words without a here-string (it needs a writable temp dir) and without globbing
+  set -f
+  # shellcheck disable=SC2206 # split on purpose
+  words=($expect)
+  set +f
+  if [ "${#words[@]}" -ne 3 ]; then
+    echo "KDF_VERIFY_EXPECT must be \"<platform> <profile name> <variant>\" (3 words), not \"$expect\"" >&2
+    exit 2
+  fi
+  expect="${words[*]}"
 fi
 if [ ! -e "$marker" ]; then
   echo "$marker is missing: nothing is applied here (host guard); run this in CI or the sandbox" >&2
@@ -71,6 +90,12 @@ config_value() {
 }
 
 echo "== verify apply: $expected_platform $expected_name/$expected_variant"
+
+if [ -n "$expect" ]; then
+  echo "-- expected by the caller (KDF_VERIFY_EXPECT)"
+  check "KDF_VERIFY_EXPECT equals the filled-in answers" "$expect" \
+    "$expected_platform $expected_name $expected_variant"
+fi
 
 echo "-- saved answers ($config)"
 check "config exists" "yes" "$([ -s "$config" ] && echo yes || echo no)"

@@ -82,6 +82,9 @@ jobs:
             --promptDefaults \
             --source "$GITHUB_WORKSPACE"
       - name: Verify dotfiles
+        ## the answers the script checks come from the apply itself; this says what the job wanted
+        env:
+          KDF_VERIFY_EXPECT: linux/ubuntu actions lite
         run: '"$HOME/.local/bin/kdf-verify.sh"'
 
   full:
@@ -104,4 +107,7 @@ jobs:
             --promptString "variant=full" \
             --source "$GITHUB_WORKSPACE"
       - name: Verify dotfiles
+        ## the answers the script checks come from the apply itself; this says what the job wanted
+        env:
+          KDF_VERIFY_EXPECT: linux/ubuntu actions full
         run: '"$HOME/.local/bin/kdf-verify.sh"'

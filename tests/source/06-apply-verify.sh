@@ -26,10 +26,12 @@ render_script() {
 script="$EXP_DIR/kdf-verify.sh"
 
 ## verify [args...] - run the script on the temp home, from another directory than the source;
-## output, then the status
+## output, then the status. KDF_VERIFY_EXPECT is $expect_case when that is set (also empty),
+## and unset otherwise.
 verify() {
-  local status=0
-  (cd / && env -u XDG_CONFIG_HOME HOME="$vhome" "$script" "$@" 2>&1) || status=$?
+  local status=0 expect=(-u KDF_VERIFY_EXPECT)
+  [ -n "${expect_case+set}" ] && expect=("KDF_VERIFY_EXPECT=$expect_case")
+  (cd / && env -u XDG_CONFIG_HOME "${expect[@]}" HOME="$vhome" "$script" "$@" 2>&1) || status=$?
   printf '\nstatus=%s' "$status"
 }
 ## status_of <output of verify> - the status
@@ -64,6 +66,9 @@ if [ ! -e "$MARKER" ]; then
   check "rendered: bash -n" "status=0" "$(bash -n "$script" 2>&1 && echo status=0)"
   check_refuses "any argument: usage" "Usage: kdf-verify.sh (no arguments)" extra
   check_refuses "refuses to run" "$MARKER is missing"
+  expect_case="linux/alpine docker"
+  check_refuses "KDF_VERIFY_EXPECT with 2 words: rejected" "KDF_VERIFY_EXPECT must be"
+  unset expect_case
   log "-- cases on a home: skipped, $MARKER is missing (run this in the sandbox)"
   finish
 fi
@@ -136,6 +141,31 @@ script="$EXP_DIR/kdf-verify-other.sh"
 render_script "$script" --override-data "$(profile_override "$platform" "$name" "$other_variant")"
 check_fails_on "rendered for $name/$other_variant" "profile variant;"
 script="$applied"
+
+log ""
+log "-- KDF_VERIFY_EXPECT: what the caller expects"
+reset_home
+expect_case="$platform $name $variant"
+output="$(verify)"
+check "matching: verified" "status 0: " "status $(status_of "$output"): $(failed_checks "$output")"
+check "matching: one more check" "11" "$(grep -c '^  PASS  ' <<<"$output")"
+expect_case="  $platform   $name $variant "
+check "matching, extra spaces: verified" "status 0" "status $(status_of "$(verify)")"
+expected_check="KDF_VERIFY_EXPECT equals the filled-in answers;"
+expect_case="other $name $variant"
+check_fails_on "other platform" "$expected_check"
+expect_case="$platform other $variant"
+check_fails_on "other profile name" "$expected_check"
+expect_case="$platform $name $other_variant"
+check_fails_on "other variant ($other_variant)" "$expected_check"
+expect_case=""
+output="$(verify)"
+check "empty: same as unset (verified, 10 checks)" "status 0: 10" \
+  "status $(status_of "$output"): $(grep -c '^  PASS  ' <<<"$output")"
+for expect_case in "$platform $name" "$platform $name $variant extra" " " "$platform"; do
+  check_refuses "malformed [$expect_case]: rejected" "KDF_VERIFY_EXPECT must be \"<platform> <profile name> <variant>\" (3 words)"
+done
+unset expect_case
 
 log ""
 log "-- broken config"

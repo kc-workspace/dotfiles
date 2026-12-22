@@ -218,7 +218,7 @@ bash tests/source/run-all.sh    # the real home/: host guard, helpers, shell/zsh
 | `03-settings.sh` | settings helpers: platform, profile name, variant, generic getter |
 | `04-shell-zsh.sh` | `~/.zshrc` per setting, `zsh -n`, `zsh -ic exit`; the apply path only in the sandbox |
 | `05-data-resolves.sh` | every flag entry of every layer is valid (`validateAll`, with negative cases); every defined flag resolves for every `_dynamic` layer combination |
-| `06-apply-verify.sh` | `~/.local/bin/kdf-verify.sh`: not managed and refusing to run without the marker; in the sandbox, managed and executable, equal to a fresh render, refuses arguments, passes on the home a real apply leaves, fails on the right check for each other saved answer and each broken config or `~/.zshrc`, and skips `~/.zshrc` while `shell/zsh` is disabled |
+| `06-apply-verify.sh` | `~/.local/bin/kdf-verify.sh`: not managed and refusing to run without the marker; in the sandbox, managed and executable, equal to a fresh render, refuses arguments, checks `KDF_VERIFY_EXPECT` (match, each part different, empty, malformed), passes on the home a real apply leaves, fails on the right check for each other saved answer and each broken config or `~/.zshrc`, and skips `~/.zshrc` while `shell/zsh` is disabled |
 
 On the host the marker is missing, so the apply path is skipped. In the sandbox the same scripts
 are at `~/.local/share/chezmoi/tests/`:
@@ -238,6 +238,12 @@ flag's file may still be there from an earlier apply):
 - `shell/zsh`: `~/.zshrc` has the header and the sections of the managed file, passes `zsh -n`,
   starts an interactive zsh without output and runs to its end.
 
+The expected answers come from the same data chezmoi saved, so on their own they do not catch a
+wrong detection or a misspelled `--promptString` (`varient=full` applies the default variant and
+still passes). Set `KDF_VERIFY_EXPECT="<platform> <profile name> <variant>"` to add one check that
+the filled-in answers equal what you expected; CI sets it per job (`linux/ubuntu actions lite` or
+`... full`). Unset or empty, it is not checked; a value that is not 3 words is rejected (status 2).
+
 It does not call chezmoi (it works after `--purge-binary`), so it checks the shape of `~/.zshrc`,
 not that it equals a fresh render; `04-shell-zsh.sh` compares those on its apply path. It writes
 nothing itself, but the zsh it starts writes what any zsh start writes (`~/.zcompdump`). It refuses
@@ -245,6 +251,7 @@ to run without the marker:
 
 ```shell
 docker exec kdf-sandbox-alpine-docker .local/bin/kdf-verify.sh
+docker exec -e KDF_VERIFY_EXPECT="linux/alpine docker lite" kdf-sandbox-alpine-docker .local/bin/kdf-verify.sh
 ```
 
 ### CI
@@ -269,7 +276,8 @@ Each job runs the same steps on a fresh runner, in this order:
 4. `tests/source/run-all.sh` again: now the apply path runs (isolated destination).
 5. `chezmoi init --apply` on the runner's real home. The profile is detected from
    `GITHUB_ACTIONS`, not forced.
-6. `~/.local/bin/kdf-verify.sh`, installed by that apply.
+6. `~/.local/bin/kdf-verify.sh`, installed by that apply, with `KDF_VERIFY_EXPECT` set to the
+   job's `linux/ubuntu actions <variant>`.
 
 Check a workflow change before pushing (the tools are not pinned in `mise.toml`):
 
@@ -277,7 +285,7 @@ Check a workflow change before pushing (the tools are not pinned in `mise.toml`)
 mise x actionlint@1.7.12 shellcheck@0.12.0 -- actionlint   # also runs shellcheck on every `run:`
 ## rehearse the apply and the verification in the sandbox
 mise run sandbox:start ubuntu actions --apply --purge-binary </dev/null
-docker exec kdf-sandbox-ubuntu-actions .local/bin/kdf-verify.sh
+docker exec -e KDF_VERIFY_EXPECT="linux/ubuntu actions lite" kdf-sandbox-ubuntu-actions .local/bin/kdf-verify.sh
 mise run sandbox:stop ubuntu actions
 ```
 
