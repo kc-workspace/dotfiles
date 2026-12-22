@@ -11,7 +11,7 @@
 # shellcheck disable=SC2016 # template and shell text in single quotes is meant literally
 # shellcheck source=SCRIPTDIR/lib.sh
 source "$(dirname "$0")/lib.sh"
-title "08 project directories"
+title "09 project directories"
 
 use_source
 use_config "linux/alpine" "docker" "lite"

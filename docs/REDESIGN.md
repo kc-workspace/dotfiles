@@ -89,7 +89,7 @@ chezmoi: {}            # managed by chezmoi
 
 Lookup order, later wins:
 
-```
+```text
 _base < _dynamic.<platform>.<name> < _dynamic.<platform>.<name>/<variant> < _overrides
 ```
 
@@ -209,7 +209,7 @@ misspelled flag name in any layer fails `apply` / `diff` / `status` / `managed`.
 
 What a flag writes lives next to it, not in `.chezmoitemplates` (which holds logic only):
 
-```
+```text
 home/.featureFlags/<namespace>/<name>/<file>.<ext>
 home/.featureFlags/shell/zsh/general-history.tmpl
 home/.featureFlags/shell/zsh/cleanup-compinit.tmpl
@@ -296,7 +296,7 @@ When a flag needs secret content and `secret::age:enable` / `secret::onepassword
 
 `chezmoi diff` and `chezmoi status` show a changed `run_onchange_` script as a whole new file,
 not as a diff against the version that last ran (pinned by
-`tests/chezmoi/11-run-onchange-diff-whole-script.sh`). So every script in `.chezmoiscripts/`
+`tests/chezmoi/13-run-onchange-diff-whole-script.sh`). So every script in `.chezmoiscripts/`
 writes the data it is rendered from (the **resolved** list) into a plain-text, managed state file
 under `~/.local/share/kdf/` (a managed record, not a cache: `~/.cache` can be wiped). It is a
 normal target file, so `chezmoi diff` and `chezmoi status` show the change as `+` / `-` lines even
@@ -307,7 +307,7 @@ One state file per script, never one file shared by several scripts. It is named
 without `run_`, `once_`, `onchange_`, `before_`, `after_` and `.tmpl`, with the extension its
 content needs:
 
-```
+```text
 ~/.local/share/kdf/
   directories.txt               # run_onchange_after_directories.sh.tmpl (built)
   dependencies-brew.Brewfile    # run_onchange_after_dependencies-brew.sh.tmpl: taps, packages, casks
@@ -333,10 +333,12 @@ Rules (also in AGENTS.md, "Scripts"):
   Both the state file and the script use it, so they can never disagree.
 - **Script stays thin.** The script contains only the commands plus a hash of the rendered list
   so `run_onchange_` still triggers:
+
   ```bash
   ## dependencies hash: {{ includeTemplate "cdata/dependencies/render" (dict "manager" "brew" "context" .) | sha256sum }}
   brew bundle --file="$HOME/.local/share/kdf/dependencies-brew.Brewfile"
   ```
+
   A script may render its commands from the same template instead of reading the file back when
   that keeps quoting exact (`directories` renders one `mkdir -p` per entry).
 - **Ordering.** `run_onchange_before_` scripts run **before** target files are written, so the state
@@ -353,7 +355,7 @@ Rules (also in AGENTS.md, "Scripts"):
 
 ### Directory layout
 
-```
+```text
 home/
   .chezmoi.yaml.tmpl       # prompts, saves platform / profile.name / profile.variant
   .chezmoiignore           # targets of disabled flags; calls validateAll
@@ -402,7 +404,7 @@ profile). Prototype: `home/.chezmoi.yaml.tmpl`.
 | `profile` | `profile.name` | detected (`GITHUB_ACTIONS`, `DOCKER`, else `machine`) |
 | `variant` | `profile.variant` | `_definitions.profiles.<name>.defaultVariant` |
 
-```
+```text
 {{- $platform := promptStringOnce $saved (list "platform") "platform" $detectedPlatform -}}
 {{- $name := promptStringOnce $saved (list "profile" "name") "profile" $detectedName -}}
 {{- $variant := promptStringOnce $saved (list "profile" "variant") "variant" $defaultVariant -}}
@@ -462,11 +464,12 @@ chezmoi init --apply --force --purge-binary --promptDefaults
 chezmoi init --apply --prompt --promptString "variant=full"  # saved
 chezmoi apply --override-data-file extra.yaml                                        # one run only
 
-## 6. PR on GitHub Actions (actions detected, variant lite)
-chezmoi init --apply --force --purge-binary --promptDefaults --source "$GITHUB_WORKSPACE"
+## 6. PR on GitHub Actions (actions detected, variant lite); keeps chezmoi for the verify
+chezmoi init --apply --force --promptDefaults --source "$GITHUB_WORKSPACE"
+chezmoi verify --exclude scripts --source "$GITHUB_WORKSPACE"   # every managed file equals the source
 
-## 7. main branch on GitHub Actions
-chezmoi init --apply --force --purge-binary --promptDefaults --source "$GITHUB_WORKSPACE" \
+## 7. main branch on GitHub Actions (then the same verify)
+chezmoi init --apply --force --promptDefaults --source "$GITHUB_WORKSPACE" \
   --promptString "variant=full"
 
 ## Other
@@ -487,7 +490,7 @@ layers:
 | Schema | Every variant listed in `_definitions.profiles` exists as `_dynamic.<platform>.<name>/<variant>` on each platform that has `<name>` | template check, run in CI |
 | Render | Every supported `<platform>.<name>/<variant>` renders all templates and scripts without error | `chezmoi execute-template` / `chezmoi apply --dry-run` with `--override-data-file` per combination, in CI |
 | Flags | Each flag rendered **on** and **off** at least once (pairwise with platforms) | generated override files in CI |
-| Apply | Real install on supported pairs | **Built** for actions/ubuntu: jobs `lite` (pull request) and `full` (push) in `.github/workflows/main.yaml` run both test suites, `chezmoi init --apply` on the runner (scenarios 6 and 7) and `~/.local/bin/kdf-verify.sh`, which that apply installs. Not built: docker bake for ubuntu, debian, alpine on PR (`push: false`); locally the sandbox covers them |
+| Apply | Real install on supported pairs | **Built** for actions/ubuntu: jobs `lite` (pull request) and `full` (push) in `.github/workflows/main.yaml` run both test suites, `chezmoi init --apply` on the runner (scenarios 6 and 7), `chezmoi verify` (every managed target byte for byte) and `~/.local/bin/kdf-verify.sh`, which that apply installs. Not built: docker bake for ubuntu, debian, alpine on PR (`push: false`); locally the sandbox covers them |
 
 The supported combinations are exactly the keys under `_dynamic.<platform>`, so the matrix is
 generated from data.
@@ -503,7 +506,8 @@ again after the job created it (the apply path). Not built: the generated on / o
 The source was restarted empty and is rebuilt one flag at a time, so steps 1, 2 and 6 are done
 and the rest happens per flag.
 
-1. Add `_definitions` and the one merge rule (see [Merge rules](#merge-rules-one-table-for-every-layer)). **Done.**
+1. Add `_definitions` and the one merge rule (see
+   [Merge rules](#merge-rules-one-table-for-every-layer)). **Done.**
 2. Convert `settings.featureFlags` list → `featureFlags` map. **Done** (no v1 list is read).
 3. Move flag → package mappings into `_definitions.featureFlags.<flag>.packages`.
 4. Add `cdata/dependencies/render` and the `~/.local/share/kdf/dependencies-<manager>.*` state

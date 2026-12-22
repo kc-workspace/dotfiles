@@ -11,7 +11,7 @@
 
 # shellcheck source=SCRIPTDIR/lib.sh
 source "$(dirname "$0")/lib.sh"
-title "11 run_onchange_ script: diff shows the whole new script"
+title "13 run_onchange_ script: diff shows the whole new script"
 
 write src/.chezmoiscripts/run_onchange_after_probe.sh.tmpl <<'TMPL'
 #!/bin/sh

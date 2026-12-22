@@ -1,0 +1,38 @@
+## MegaLinter (https://megalinter.io), run by the job `lint` of .github/workflows/main.yaml with
+## the flavor documentation. Opt-in: only the linters listed in ENABLE_LINTERS run. Each reads its
+## own config file at the repository root, the same file `mise run linters` uses locally:
+##   ACTION_ACTIONLINT      no config file (actionlint defaults; runs shellcheck on `run:` too)
+##   BASH_SHELLCHECK        no config file (shellcheck defaults, `--external-sources`)
+##   YAML_YAMLLINT          .yamllint.yml
+##   MARKDOWN_MARKDOWNLINT  .markdownlint.yaml, files left out in .markdownlintignore
+## Go templates (*.tmpl) are not linted: no enabled linter reads that extension.
+## Configuration: https://megalinter.io/latest/config-file/
+
+ENABLE_LINTERS:
+  - ACTION_ACTIONLINT
+  - BASH_SHELLCHECK
+  - YAML_YAMLLINT
+  - MARKDOWN_MARKDOWNLINT
+
+## Config files at the repository root, not in .github/linters.
+LINTER_RULES_PATH: .
+MARKDOWN_MARKDOWNLINT_CONFIG_FILE: .markdownlint.yaml
+
+## Every tracked file on every run; locally (docker) also skip what git ignores.
+VALIDATE_ALL_CODEBASE: true
+IGNORE_GITIGNORED_FILES: true
+
+## markdownlint counts as a formatter in MegaLinter, whose errors only warn by default: make them
+## fail the job, as they fail `mise run linters`.
+FORMATTERS_DISABLE_ERRORS: false
+
+## Report only: no fixes, nothing written to the pull request, no mail, no upload.
+APPLY_FIXES: none
+GITHUB_COMMENT_REPORTER: false
+GITHUB_STATUS_REPORTER: false
+EMAIL_REPORTER: false
+FILEIO_REPORTER: false
+CONFIG_REPORTER: false
+FLAVOR_SUGGESTIONS: false
+PRINT_ALPACA: false
+SHOW_ELAPSED_TIME: true

@@ -202,3 +202,7 @@ $RECYCLE.BIN/
 *.lnk
 
 # End of https://www.toptal.com/developers/gitignore/api/windows,macos,linux,visualstudiocode,jetbrains+all,vim
+
+### MegaLinter ###
+## reports of a local MegaLinter run (docker)
+megalinter-reports/

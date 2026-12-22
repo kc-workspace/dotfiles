@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+#MISE description="Start (or reuse) a Linux sandbox and open zsh; --init / --apply runs chezmoi first"
+#USAGE arg "[args]..." help="[ubuntu|debian|alpine] [docker|machine|actions] [--init|--apply] [chezmoi init args...]" var=#true double_dash="automatic"
+
+## mise run sandbox:start [ubuntu|debian|alpine] [docker|machine|actions] [--init|--apply] [chezmoi init args...]
+
+set -euo pipefail
+root="$(cd "$(dirname "$0")/../../.." && pwd)"
+exec "$root/sandbox/sandbox.sh" start "$@"

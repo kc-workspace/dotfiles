@@ -26,18 +26,34 @@ bash tests/source/run-all.sh            # the real home/: host guard, helpers, f
 mise run sandbox:start alpine --apply   # init + apply in a container (also ubuntu, debian)
 docker exec kdf-sandbox-alpine-docker bash .local/share/chezmoi/tests/source/run-all.sh
 mise run sandbox:stop
-mise x actionlint@1.7.12 shellcheck@0.12.0 -- actionlint   # after a change under .github/workflows/
+mise run linters                        # actionlint, shellcheck, yamllint, markdownlint (as CI)
 ```
 
-Run both suites on the host after every change. Run the source suite in a sandbox container when
-the change touches data, templates or anything `chezmoi apply` writes; the host skips the apply path.
+Run both suites and `mise run linters` on the host after every change. Run the source suite in a
+sandbox container when the change touches data, templates or anything `chezmoi apply` writes; the
+host skips the apply path.
 
-CI (`.github/workflows/main.yaml`) runs both suites, a real `chezmoi init --apply` on the runner and
-`~/.local/bin/kdf-verify.sh` (installed by that apply). Keep its job names `lite` and `full`: they
-are the required status checks. When a flag starts to manage a new target, add its checks to a
-verify file in the flag directory (`home/.featureFlags/<namespace>/<name>/verify.tmpl`, read by the
-kdf-verify.sh template while the flag is enabled) and their cases to
-`tests/source/06-apply-verify.sh`.
+CI (`.github/workflows/main.yaml`, pull requests into `main` or `feat/v2-redesign`, pushes to
+both) runs both suites, a real `chezmoi init --apply` on the runner (no `--purge-binary`),
+`chezmoi verify --exclude scripts` (every managed file equals the source; what a script does is
+checked by kdf-verify.sh) and `~/.local/bin/kdf-verify.sh`
+(installed by that apply). Keep its job names `lite` and `full`: they are the required status
+checks. The job `lint` runs MegaLinter with only the four linters of `.mega-linter.yml`; their
+configs are `.yamllint.yml` and `.markdownlint.yaml` (actionlint, shellcheck: defaults), and
+`.mise/config.toml` pins the versions of the MegaLinter release the action uses: change both
+together (the job's first step, `mise run linters:pins`, fails until they agree).
+MegaLinter is configured only in `.mega-linter.yml`: no MegaLinter setting in the workflow (no
+`env:` at workflow level or on the lint job or its steps, in any spelling of the key, no `with:` on
+the action, and nothing in the lint job or `scripts/check-megalinter-pins.sh` writing
+`$GITHUB_ENV`; `lite` and `full` may use it); `tests/source/08-ci-linters.sh` fails on any.
+Fix what a linter reports. Turn a rule off for the whole repository in its config file, with the
+reason above it. An inline directive (`# shellcheck disable=...`, `# yamllint disable-line ...`)
+is allowed for one line or one file, with the reason in a comment next to it (on the same line,
+or on the line above when the tool reads the whole comment).
+
+When a flag starts to manage a new target, add its checks to a verify file in the flag directory
+(`home/.featureFlags/<namespace>/<name>/verify.tmpl`, read by the kdf-verify.sh template while the
+flag is enabled) and their cases to `tests/source/06-apply-verify.sh`.
 
 ## Feature flags
 
@@ -94,12 +110,15 @@ kdf-verify.sh template while the flag is enabled) and their cases to
 - The state file and the script share one template in `home/.chezmoitemplates/cdata/<topic>/`, so
   they cannot disagree. The script keeps only a `sha256sum` of that data (so `run_onchange_` runs
   when it changes) plus the commands.
-- `tests/chezmoi/11-run-onchange-diff-whole-script.sh` checks the chezmoi behavior behind this
+- `tests/chezmoi/13-run-onchange-diff-whole-script.sh` checks the chezmoi behavior behind this
   rule; when it fails because chezmoi shows a real diff for scripts, the rule can be dropped.
 
 ## Conventions
 
-- Versions are calver. `.chezmoiversion` and `mise.toml` pin chezmoi; keep them equal.
+- Versions are calver. `.chezmoiversion` and `.mise/config.toml` pin chezmoi; keep them equal.
+- mise: tools in `.mise/config.toml` (no root `mise.toml`), tasks as file tasks in `.mise/tasks/`
+  (`<group>/<name>` is the task `<group>:<name>`, `<group>/_default` is `<group>`). A task file is
+  a thin wrapper that runs a script of `scripts/` or `sandbox/`.
 - Comments, by purpose:
   - `{{/* */}}`: internal, chezmoi-specific notes (rendering, helpers, the host guard, how the
     source works). Not installed.

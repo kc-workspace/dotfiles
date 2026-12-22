@@ -28,11 +28,17 @@ chezmoi state delete --bucket=entryState --key="$HOME/.chezmoiscripts/directorie
 Without a flag, `apply` always writes `~/.local/bin/kdf-verify.sh`, the check of an applied home
 (see [Tests](#tests)).
 
-```
+```text
 .chezmoiroot                        # home
 .chezmoiversion                     # pinned chezmoi version
-.github/workflows/main.yaml         # CI: jobs lite (pull request) and full (push), see Tests
-mise.toml                           # tools, sandbox:start / sandbox:stop
+.github/workflows/main.yaml         # CI: jobs lite (pull request), full (push), lint; see Tests
+.mega-linter.yml                    # CI job lint: MegaLinter, only the four linters below
+.yamllint.yml                       # yamllint config (YAML rules of AGENTS.md)
+.markdownlint.yaml                  # markdownlint config; .markdownlintignore: files left out
+.mise/config.toml                   # mise: tools and linter versions (no root mise.toml)
+.mise/tasks/                        # mise file tasks: sandbox:start / sandbox:stop, linters, linters:<name>
+scripts/linters.sh                  # the linters of the job lint, locally (mise run linters)
+scripts/check-megalinter-pins.sh    # job lint: action commit = tag, image and versions = .mise/config.toml
 docs/
   REDESIGN.md                       # the design
   data-v1.yaml                      # v1 data dump, for comparison
@@ -65,8 +71,8 @@ home/
     zshrc/helpers/                  # h1, h2, h3 headings of ~/.zshrc
 ```
 
-Edit the data in `home/.chezmoidata`; [`docs/data-v1.yaml`](docs/data-v1.yaml) is the previous data, kept as the
-reference for flags still to build.
+Edit the data in `home/.chezmoidata`; [`docs/data-v1.yaml`](docs/data-v1.yaml) is the previous
+data, kept as the reference for flags still to build.
 
 ## Try it
 
@@ -107,21 +113,23 @@ Not covered:
 ## What the config template does
 
 1. Fails without the sandbox marker (see [Host guard](#host-guard)).
-2. Reads `.chezmoidata` itself (it is not in `.` during `init`, see [`tests/chezmoi`](tests/chezmoi/README.md) 04).
+2. Reads `.chezmoidata` itself (it is not in `.` during `init`, see
+   [`tests/chezmoi`](tests/chezmoi/README.md) 04).
 3. `platform` first, then `profile`, then `variant` (see below).
 4. `profile.name`: detected (`GITHUB_ACTIONS=true` gives actions, `DOCKER=true` gives docker,
    otherwise machine).
 5. `profile.variant`: default from `_definitions.profiles.<name>.defaultVariant`.
 6. `platform`: detected (`darwin`, `linux/<os-release id>`).
 7. Fails if `_dynamic.<platform>.<name>/<variant>` does not exist (through the `cdata` layer
-   helper: `.chezmoitemplates` is available during `init`, [`tests/chezmoi`](tests/chezmoi/README.md) 04).
+   helper: `.chezmoitemplates` is available during `init`,
+   [`tests/chezmoi`](tests/chezmoi/README.md) 04).
 8. Saves the answers in `chezmoi.yaml` under `data._overrides.settings`.
 
 These are the only prompts, asked in that order (`platform`, `profile`, `variant`) and saved once.
 Without a TTY, `--promptDefaults` takes the detected / default values and
 `--promptString "variant=minimal"` (or `"platform=...,profile=...,variant=..."`) sets them. Change a
-saved answer with `--prompt` plus `--promptString` (see [`tests/chezmoi`](tests/chezmoi/README.md) 06, 07). Invalid values fail
-with the allowed list.
+saved answer with `--prompt` plus `--promptString` (see [`tests/chezmoi`](tests/chezmoi/README.md)
+06, 07). Invalid values fail with the allowed list.
 
 ## Feature flags
 
@@ -166,8 +174,9 @@ most 100 columns) and for the empty map `{}`; never for a map with content (chec
   are **enabled**.
 - An integer stays an integer (`2`, also when written `2.0`); other numbers (`2.5`) are rejected.
 - The render fails with the flag and the layer when: the flag is not defined, `value` is not a
-  scalar, a list holds a non-scalar, a map is nested too deep or sits where the definition has none (or
-  the other way round), a setting key (at any level) is not in `default.settings`, or an enabled flag `requires` a disabled one.
+  scalar, a list holds a non-scalar, a map is nested too deep or sits where the definition has none
+  (or the other way round), a setting key (at any level) is not in `default.settings`, or an
+  enabled flag `requires` a disabled one.
 
 One run with another value:
 `chezmoi apply --override-data '{"_overrides":{"featureFlags":{"shell/zsh":{"settings":{"keymap":"vi"}}}}}'`.
@@ -178,7 +187,7 @@ Templates and `.chezmoiignore` read flags and settings only through these (usage
 each file in `home/.chezmoitemplates/cdata/`). Every helper takes `(dict "context" . ...)`. The
 flag helpers and `settings/helpers/get` return JSON: pipe to `fromJson`.
 
-```
+```text
 {{ $flag := dict "context" . "flag" "shell/zsh" }}
 {{ if includeTemplate "cdata/featureFlags/helpers/isEnabled" $flag | fromJson }}...{{ end }}
 {{ $zsh := includeTemplate "cdata/featureFlags/helpers/get" $flag | fromJson }}  {{/* .enabled .value .settings */}}
@@ -218,8 +227,8 @@ While no group flag is enabled the state file has its `##` header only (still ma
 shows the last folder removed) and the script renders empty.
 
 `setting` takes a dotted key for a nested setting and keeps the type (a list stays a list); with
-`type` (`boolean`, `integer`, `string`, `list`, `map`) it fails on any other type. An integer comes back as `int64`: sprig functions that need `int`
-(`until`, `repeat`) take `(int $n)`.
+`type` (`boolean`, `integer`, `string`, `list`, `map`) it fails on any other type. An integer comes
+back as `int64`: sprig functions that need `int` (`until`, `repeat`) take `(int $n)`.
 
 `content` returns a file of the flag from `home/.featureFlags/<flag>/<name>` (flat directory, no
 sub-directories; group files with a name prefix such as `general-` and `cleanup-`; `<name>.tmpl` is
@@ -235,7 +244,8 @@ Only the `internal/` templates read `_definitions` / `_base` / `_dynamic` / `_ov
 templates go through `helpers/`. `cdata/featureFlags/helpers/validateAll` checks every flag entry
 of every layer (active or not: name defined, value / settings rules); `.chezmoiignore` calls it
 once, so `apply`, `diff`, `status` and `managed` all fail on a misspelled flag name
-(`execute-template` alone does not read `.chezmoiignore`). `settings/helpers/get` resolves `settings.<key>` through the same layers.
+(`execute-template` alone does not read `.chezmoiignore`). `settings/helpers/get` resolves
+`settings.<key>` through the same layers.
 
 Comments follow their purpose: `{{/* */}}` for internal notes about the source (rendering,
 helpers, the host guard; not installed), `##` for documentation (installed with the file), `#`
@@ -287,7 +297,8 @@ bash tests/source/run-all.sh    # the real home/: host guard, helpers, flags, da
 | `05-data-resolves.sh` | every flag entry of every layer is valid (`validateAll`, with negative cases); every defined flag resolves for every `_dynamic` layer combination |
 | `06-apply-verify.sh` | `~/.local/bin/kdf-verify.sh`: not managed and refusing to run without the marker; in the sandbox, managed and executable, equal to a fresh render, refuses arguments, checks each `KDF_VERIFY_EXPECT_*` (alone, all three, mismatch, empty), the information, flags and summary parts, no colors without a terminal, the helper files (managed, missing), passes on the home a real apply leaves, fails on the right check for each other saved answer and each broken config or `~/.zshrc` or `~/.gitconfig`, and skips each while its flag is disabled; the `<group>/directory` folder checks (passes, folder removed or a file, flag disabled, `smartertravel/directory` enabled, another root; the state file missing, without the line, with another folder) |
 | `07-vcs-git.sh` | `~/.gitconfig`: every key git reads (exactly the managed sections, none of the left-out ones), off by default, both settings, rejected settings (`editor` with a control character, `defaultBranch` against the `git check-ref-format --branch` rules); the apply path only in the sandbox (not written and an existing file left alone while disabled) |
-| `08-directories.sh` | `config/directories`, `kamontat/directory`, `smartertravel/directory`: enabled per layer combination, `cdata/directories/helpers/path` (the `root` and `name` allowlist: a rejected case for each character group, empty, `.` and `..` segments; `shortName`), `requires`, the state file `~/.local/share/kdf/directories.txt` per layer combination (header only for docker `none`, fixed order, overrides), the script (one `mkdir -p` per state line, empty when none, its hash changes exactly when the list does, run with bash on a temp HOME: creates, never removes); the apply path only in the sandbox (folders created and equal to the state file, `diff` shows a removed state line, an empty script runs nothing, disabling a flag leaves its folder and files, the recovery command for a folder deleted by hand) |
+| `08-ci-linters.sh` | CI and linters: pull request bases `main` / `feat/v2-redesign`, push branches, jobs `lite`, `full`, `lint`, no `--purge-binary`, `chezmoi verify --exclude scripts` between the apply and kdf-verify.sh in both jobs, the `KDF_VERIFY_EXPECT_*` values per job, no `continue-on-error`, MegaLinter pinned with exactly the four linters, exactly the settings of `.mega-linter.yml` and none from the workflow (`env` or `with:` in any spelling of the key, `$GITHUB_ENV` in the lint job), no way to turn errors off, the pin check before it, `.mise/config.toml` pins of the same release and tasks that run all four or one, the `.yamllint.yml` rules (and on sample files when yamllint is on `PATH`), `scripts/linters.sh` with stub linters (files picked, one failure fails the run, the others still run), `scripts/check-megalinter-pins.sh` with stub git, curl and docker, the mise layout (no root `mise.toml`, tasks only as files in `.mise/tasks/`, each wrapper runs its script with every argument, `mise tasks` lists all of them when mise is on `PATH`) |
+| `09-directories.sh` | `config/directories`, `kamontat/directory`, `smartertravel/directory`: enabled per layer combination, `cdata/directories/helpers/path` (the `root` and `name` allowlist: a rejected case for each character group, empty, `.` and `..` segments; `shortName`), `requires`, the state file `~/.local/share/kdf/directories.txt` per layer combination (header only for docker `none`, fixed order, overrides), the script (one `mkdir -p` per state line, empty when none, its hash changes exactly when the list does, run with bash on a temp HOME: creates, never removes); the apply path only in the sandbox (folders created and equal to the state file, `diff` shows a removed state line, an empty script runs nothing, disabling a flag leaves its folder and files, the recovery command for a folder deleted by hand) |
 
 On the host the marker is missing, so the apply path is skipped. In the sandbox the same scripts
 are at `~/.local/share/chezmoi/tests/`:
@@ -339,10 +350,11 @@ run, by kdf-verify.sh from its own directory, and meant for later `kdf-*` comman
 script they have no flag and are managed only where the host guard allows. A verify file uses
 `kdf_check <name> <expected> <actual>`, `kdf_skip <name> <reason>` and `kdf_note <text>`.
 
-It does not call chezmoi other than for its version (it works after `--purge-binary`), so it
+It does not call chezmoi other than for its version (it also works after `--purge-binary`), so it
 checks the shape of `~/.zshrc`, not that it equals a fresh render; `04-shell-zsh.sh` compares
-those on its apply path. It writes nothing itself, but the zsh it starts writes what any zsh
-start writes (`~/.zcompdump`). It refuses to run without the marker:
+those on its apply path, and CI runs `chezmoi verify` for every managed target. It writes nothing
+itself, but the zsh it starts writes what any zsh start writes (`~/.zcompdump`). It refuses to run
+without the marker:
 
 ```shell
 docker exec kdf-sandbox-alpine-docker .local/bin/kdf-verify.sh
@@ -351,16 +363,19 @@ docker exec -e KDF_VERIFY_EXPECT_PROFILE_VARIANT=lite kdf-sandbox-alpine-docker 
 
 ### CI
 
-`.github/workflows/main.yaml` has two jobs on `ubuntu-latest`. Their names are the required status
-checks of the default branch, so both report on every run; the one that does not match the event
-is skipped, which counts as passed.
+`.github/workflows/main.yaml` runs on a pull request into `main` or `feat/v2-redesign` (only those
+two bases for now, until v2 is on `main`) and on a push to `main` or `feat/v2-redesign`. It has three
+jobs on `ubuntu-latest`. The names `lite` and `full` are the required status checks of the default
+branch, so both report on every run; the one that does not match the event is skipped, which
+counts as passed. `lint` runs on every run and is not a required check.
 
 | Job | Runs on | Profile | Command |
 |---|---|---|---|
 | `lite` | a pull request | `actions/lite` on `linux/ubuntu` | scenario 6 in [`docs/REDESIGN.md`](docs/REDESIGN.md#commands-per-scenario) |
-| `full` | a push to `main` or `feat/v2-redesign` | `actions/full` on `linux/ubuntu` | scenario 7 |
+| `full` | a push | `actions/full` on `linux/ubuntu` | scenario 7 |
+| `lint` | both | | MegaLinter, see [Linters](#linters) |
 
-Each job runs the same steps on a fresh runner, in this order:
+`lite` and `full` run the same steps on a fresh runner, in this order:
 
 1. Install zsh (not in the runner image) and chezmoi at the version in `.chezmoiversion`. The
    runner image has a world-writable `/usr/share/zsh`, and the `compinit` in Ubuntu's
@@ -369,22 +384,78 @@ Each job runs the same steps on a fresh runner, in this order:
 2. Both suites **without** the marker: the host guard holds on the runner as on any machine.
 3. `sudo touch /etc/kdf-sandbox`: from here the runner counts as a sandbox.
 4. `tests/source/run-all.sh` again: now the apply path runs (isolated destination).
-5. `chezmoi init --apply` on the runner's real home. The profile is detected from
-   `GITHUB_ACTIONS`, not forced.
-6. `~/.local/bin/kdf-verify.sh`, installed by that apply, with `KDF_VERIFY_EXPECT_PLATFORM`,
+5. `chezmoi init --apply --force` on the runner's real home (no `--purge-binary`: chezmoi stays
+   for the next step). The profile is detected from `GITHUB_ACTIONS`, not forced.
+6. `chezmoi verify --exclude scripts` with the same source: every managed target must equal what
+   the source renders (contents, mode, type), byte for byte; any difference fails the job (see
+   [`tests/chezmoi`](tests/chezmoi/README.md) 11). Scripts are left out: they are not files, a
+   plain `run_` script always counts as not applied (12), and kdf-verify.sh checks what they do.
+7. `~/.local/bin/kdf-verify.sh`, installed by that apply, with `KDF_VERIFY_EXPECT_PLATFORM`,
    `KDF_VERIFY_EXPECT_PROFILE_NAME` and `KDF_VERIFY_EXPECT_PROFILE_VARIANT` set to the job's
    `linux/ubuntu`, `actions` and variant.
 
-Check a workflow change before pushing (the tools are not pinned in `mise.toml`):
+`tests/source/08-ci-linters.sh` checks the triggers, these steps and the lint setup. Check a
+workflow change before pushing:
 
 ```shell
-mise x actionlint@1.7.12 shellcheck@0.12.0 -- actionlint   # also runs shellcheck on every `run:`
-## rehearse the apply and the verification in the sandbox
-mise run sandbox:start ubuntu actions --apply --purge-binary </dev/null
+mise run linters   # actionlint also runs shellcheck on every `run:`
+## rehearse the apply and both verifications in the sandbox
+mise run sandbox:start ubuntu actions --apply </dev/null
+docker exec kdf-sandbox-ubuntu-actions chezmoi verify --exclude scripts
 docker exec -e KDF_VERIFY_EXPECT_PLATFORM=linux/ubuntu -e KDF_VERIFY_EXPECT_PROFILE_NAME=actions \
   -e KDF_VERIFY_EXPECT_PROFILE_VARIANT=lite kdf-sandbox-ubuntu-actions .local/bin/kdf-verify.sh
 mise run sandbox:stop ubuntu actions
 ```
+
+### Linters
+
+The job `lint` runs [MegaLinter](https://megalinter.io) (flavor `documentation`, action pinned to
+a commit) with `.mega-linter.yml`, the only place for MegaLinter settings (the workflow passes it
+no `env` or `with:`). It is opt-in: exactly four linters run, each with its config file at the
+repository root. Go templates (`*.tmpl`) are not linted.
+
+| Linter | Files | Config |
+|---|---|---|
+| actionlint | `.github/workflows/*` (and shellcheck on every `run:`) | defaults |
+| shellcheck | `*.sh`, `*.bash`, `*.dash`, `*.ksh` (not a file without extension, whatever its shebang) | defaults, `--external-sources` |
+| yamllint | `*.yml`, `*.yaml` | `.yamllint.yml`: the YAML rules of [AGENTS.md](AGENTS.md) |
+| markdownlint | `*.md` less `.markdownlintignore` (`CHANGELOG.md`, generated) | `.markdownlint.yaml` |
+
+```shell
+mise run linters                 # all four, status 1 when any fails (each one still runs)
+mise run linters:yamllint        # one: actionlint, shellcheck, yamllint, markdownlint
+```
+
+The tasks run `scripts/linters.sh`, which picks the files the way MegaLinter does (tracked files
+plus new ones git does not ignore). mise installs the linters at the versions pinned in
+`.mise/config.toml`, the versions in the MegaLinter image of the pinned release
+(`ghcr.io/oxsecurity/megalinter-documentation:<tag>`). For v10.2.0: actionlint 1.7.12,
+shellcheck 0.11.0, yamllint 1.38.0, markdownlint-cli 0.49.1. shellcheck stays at 0.11.0 although
+0.12.0 is out: it moves to 0.12.0 with the first MegaLinter release that ships it. yamllint comes
+through mise's `pypi` backend and markdownlint-cli through `npm`: they need uv (or pipx) and node
+from your global mise config or `PATH`.
+
+Two checks keep these pins in step with CI:
+
+- `tests/source/08-ci-linters.sh` (offline): `.mise/config.toml` names the tag of the action's
+  comment.
+- The first step of the job `lint`, `scripts/check-megalinter-pins.sh` (needs GitHub and docker,
+  so it is not in `tests/`; the test runs it with stubs): the pinned commit is the commit of its
+  tag, the action at that commit runs the image `.mise/config.toml` names, and that image has the
+  four versions `.mise/config.toml` pins. Run it locally with `mise run linters:pins`.
+
+When the action moves to another release (Dependabot), both fail until `.mise/config.toml` names
+the new tag and its versions; the image prints them:
+
+```shell
+docker run --rm --entrypoint sh ghcr.io/oxsecurity/megalinter-documentation:v10.2.0 -c \
+  'actionlint -version; shellcheck --version; yamllint --version; markdownlint --version'
+```
+
+Rules turned off, and why, are commented in the config files; yamllint's comment and truthy rules
+are raised from warnings to errors so they fail. The ones yamllint cannot check (a flow list on
+one line with scalars only, no comment at the end of a field's line) stay review rules. An inline
+directive is for one line or one file, with its reason next to it (see [AGENTS.md](AGENTS.md)).
 
 ## Next
 
