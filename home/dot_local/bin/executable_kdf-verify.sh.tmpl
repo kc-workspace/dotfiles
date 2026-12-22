@@ -21,13 +21,12 @@
 ##
 ## Exit status: 0 every check passed, 1 a check failed, 2 usage, a missing helper file, or no
 ## sandbox marker.
-{{- /*
-  Always managed (no flag); while the host guard exists that means only where the marker exists
-  (.chezmoiignore). The flag part is generated from cdata/featureFlags/helpers/list: a flag's
-  checks live in its verify file (helpers/content, optional), with cases in
-  tests/source/06-apply-verify.sh. A disabled flag is not checked: disabling a flag leaves an
-  applied file in place.
-*/}}
+##
+## Always installed (no flag), only where the sandbox marker exists while the host guard does.
+## The flag part was generated from the flag list at apply time: a flag's checks come from its
+## verify file (.featureFlags/<flag>/verify.tmpl in the source; cases in
+## tests/source/06-apply-verify.sh). A disabled flag is not checked: disabling a flag leaves an
+## applied file in place.
 
 set -uo pipefail
 

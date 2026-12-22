@@ -101,6 +101,18 @@ check_fails "typo name in _overrides (--override-data)" 'feature flag "shell/zhs
   "$validate" --override-data "$(flag_override shell/zhs '{"value":true}')"
 check "valid again without the bad entries" "ok" "$(render "$validate")"
 
+log ""
+log "-- comments: installed files use ## lines, {{/* */}} only in .chezmoitemplates/"
+## template_comments <dir> - files under <dir> (outside .chezmoitemplates/ and the .chezmoi*
+## special files, which chezmoi does not install) that have a {{/* */}} comment
+template_comments() {
+  (cd "$1" && grep -rlE '\{\{-? */\*' . --exclude='.chezmoi*' --exclude-dir=.chezmoitemplates | LC_ALL=C sort | tr '\n' ' ')
+}
+check "no template comment in a managed target or flag content" "" "$(template_comments "$REPO/home")"
+write src/.featureFlags/shell/zsh/probe.tmpl <<<'{{- /* probe */ -}}'
+write src/dot_probe.tmpl <<<'x {{/* probe */}}'
+check "the check finds one (probes)" "./.featureFlags/shell/zsh/probe.tmpl ./dot_probe.tmpl " "$(template_comments "$EXP_SRC")"
+rm "$EXP_SRC/.featureFlags/shell/zsh/probe.tmpl" "$EXP_SRC/dot_probe.tmpl"
 if [ -e "$MARKER" ]; then
   log ""
   log "-- a normal chezmoi command fails on a typo name ($MARKER exists)"

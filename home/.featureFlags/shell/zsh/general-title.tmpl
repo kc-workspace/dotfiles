@@ -5,10 +5,11 @@
 {{- if not (has $mode $modes) -}}
   {{- fail (printf "feature flag \"shell/zsh\": setting \"title.mode\" must be one of: %s; got %q" (join ", " $modes) $mode) -}}
 {{- end -}}
-{{- /* mode none: the terminal or a zsh framework sets the title, the section is not rendered */ -}}
 {{- if eq $mode "path" -}}
 {{- includeTemplate "zshrc/helpers/h2" "Zsh title" }}
 
+## title.mode path (shell/zsh); with mode none this section is left out and the terminal or a zsh
+## framework sets the title
 ## "<label>:<directory>" (shell/zsh settings.title.pathPrefixes)
 __ztitle_mapping=(
 {{- range $prefixes }}

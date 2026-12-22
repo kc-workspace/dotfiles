@@ -192,6 +192,10 @@ of every layer (active or not: name defined, value / settings rules); `.chezmoii
 once, so `apply`, `diff`, `status` and `managed` all fail on a misspelled flag name
 (`execute-template` alone does not read `.chezmoiignore`). `settings/helpers/get` resolves `settings.<key>` through the same layers.
 
+Comments in a file chezmoi installs (managed templates, flag content, verify files) are `##` lines
+and are installed with it; `{{/* */}}` comments only in `home/.chezmoitemplates/`, where a `##` would
+end up in a helper's output (checked by `05-data-resolves.sh`).
+
 ### Add a flag
 
 1. Define it in `home/.chezmoidata/_definitions/featureFlags/<namespace>.yaml` (`default.value`,
