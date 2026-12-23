@@ -144,7 +144,14 @@ _definitions:
       requires: []              ## flags that must be enabled when this one is
       spec:                     ## optional, only here: the values a layer may choose
         settings:
-          keymap: [auto, emacs, vi]
+          keymap:               ## a map: each allowed value with its data (the bindkey option)
+            auto: {}
+            emacs:
+              bindkey: -e
+            vi:
+              bindkey: -v
+          title:
+            mode: [none, path]  ## a list: the allowed values, nothing attached
       default:
         value: false            ## boolean | integer | string
         settings:               ## <key>: boolean | integer | string | list of them | map
@@ -289,7 +296,7 @@ field, at the field's indent (see [AGENTS.md](AGENTS.md#conventions)).
 
 1. Define it in `home/.chezmoidata/_definitions/featureFlags/<namespace>.yaml` (`default.value`,
    every setting key with its default; a `spec` for a value or a setting that is a choice of
-   named values, such as `keymap: [auto, emacs, vi]`). Define a flag only when something reads
+   named values, such as `title.mode: [none, path]`). Define a flag only when something reads
    it. Namespace: a
    topic for a generic flag (`vcs/git`), the group's name for a person's or an organization's
    flag (`kamontat/git`, `smartertravel/aws`).

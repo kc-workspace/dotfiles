@@ -51,6 +51,13 @@ check_contains "integer setting: history.size" "$rendered" 'export HISTSIZE=1000
 check_contains "integer setting: history.size (SAVEHIST)" "$rendered" 'export SAVEHIST=1000'
 check_contains "boolean setting: history.shared" "$rendered" 'setopt HIST_IGNORE_ALL_DUPS SHARE_HISTORY'
 check "string setting: keymap auto sets no keymap" "0" "$(grep -cE '^bindkey -[ev]$' <<<"$rendered")"
+keymap_spec='{{ includeTemplate "cdata/featureFlags/helpers/spec" (dict "context" . "flag" "shell/zsh" "key" "settings.keymap") }}'
+check "keymap spec: auto has no data" "{}" "$(render "$keymap_spec")"
+check "keymap spec: emacs selects bindkey -e" '{"bindkey":"-e"}' "$(render "$keymap_spec" --override-data "$(setting '{"keymap":"emacs"}')")"
+check "keymap spec: vi selects bindkey -v" '{"bindkey":"-v"}' "$(render "$keymap_spec" --override-data "$(setting '{"keymap":"vi"}')")"
+check_contains "string setting: keymap emacs sets bindkey -e" "$(zshrc --override-data "$(setting '{"keymap":"emacs"}')")" 'bindkey -e'
+check "title.mode spec is a list: no data" "[]" \
+  "$(render '[{{ includeTemplate "cdata/featureFlags/helpers/spec" (dict "context" . "flag" "shell/zsh" "key" "settings.title.mode") }}]')"
 check_contains "string setting: title.mode path sets the title" "$rendered" 'precmd_functions+=(__ztitle)'
 check_contains "list setting: title.pathPrefixes" "$rendered" '  "[TMP]:/tmp"'
 check "list setting: paths is empty, nothing added" "0" "$(grep -c 'settings.paths' <<<"$rendered")"

@@ -6,7 +6,13 @@ _definitions:
       ## allowed values of the settings below (see docs/REDESIGN.md, Flag spec)
       spec:
         settings:
-          keymap: [auto, emacs, vi]
+          ## <keymap>: the option of `bindkey` that selects it (auto: none, zsh decides)
+          keymap:
+            auto: {}
+            emacs:
+              bindkey: -e
+            vi:
+              bindkey: -v
           title:
             mode: [none, path]
       default:

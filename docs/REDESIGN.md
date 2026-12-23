@@ -238,7 +238,9 @@ Not built: `conflicts`; encrypted content (`.age`) and 1Password references
 Built in `home/.chezmoitemplates/cdata/featureFlags/` (`internal/validateSpec`,
 `validateSpecSettings`, `validateSpecLeaf`, `specAllows`, the checks in `validate` and
 `validateSettings`, and `helpers/spec`), tested by `tests/source/02-feature-flags.sh`; first user:
-`shell/zsh` (`keymap`, `title.mode`).
+`shell/zsh`: `keymap` is a map (each keymap with its `bindkey` option, read by
+`general-bind.tmpl` through `helpers/spec`), `title.mode` a list; the spec is the only check of
+both.
 
 `spec` lists the values a layer may choose, for the value and for each setting. Like
 `description` and `requires`, it lives only in `_definitions`: layers set `value` and `settings`
@@ -251,9 +253,15 @@ _definitions:
     shell/zsh:
       spec:
         settings:
-          ## a list: the allowed values, nothing attached
-          keymap: [auto, emacs, vi]
+          ## a map: the allowed values, each with fixed data (here the option of `bindkey`)
+          keymap:
+            auto: {}
+            emacs:
+              bindkey: -e
+            vi:
+              bindkey: -v
           title:
+            ## a list: the allowed values, nothing attached
             mode: [none, path]
     tools/aws:
       spec:

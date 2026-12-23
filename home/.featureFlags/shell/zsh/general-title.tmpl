@@ -3,10 +3,7 @@
 {{- $prefixes := includeTemplate "cdata/featureFlags/helpers/setting" (merge (dict "key" "title.pathPrefixes" "type" "list") $flag) | fromJson -}}
 {{- $kamontat := dict "context" . "flag" "kamontat/directory" -}}
 {{- $smartertravel := dict "context" . "flag" "smartertravel/directory" -}}
-{{- $modes := list "none" "path" -}}
-{{- if not (has $mode $modes) -}}
-  {{- fail (printf "feature flag \"shell/zsh\": setting \"title.mode\" must be one of: %s; got %q" (join ", " $modes) $mode) -}}
-{{- end -}}
+{{- /* the spec of title.mode (_definitions) allows none and path */ -}}
 {{- /* mode none: the terminal or a zsh framework sets the title, the section is not rendered */ -}}
 {{- if eq $mode "path" -}}
 {{- includeTemplate "zshrc/helpers/h2" "Zsh title" }}
