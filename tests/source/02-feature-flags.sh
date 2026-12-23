@@ -125,6 +125,30 @@ _definitions:
     test/spec-off-key:
       spec: {value: {"": x, a: y}}
       default: {value: false}
+    test/spec-off-key-false:
+      spec:
+        value:
+          false: a
+          x: b
+      default: {value: false}
+    test/spec-off-key-zero:
+      spec:
+        value:
+          0: a
+          x: b
+      default: {value: false}
+    test/spec-int-map:
+      spec:
+        settings:
+          n:
+            1: one
+      default: {value: false, settings: {n: 1}}
+    test/spec-empty-list:
+      spec: {value: []}
+      default: {value: false}
+    test/spec-empty-map:
+      spec: {settings: {mode: {}}}
+      default: {value: false, settings: {mode: a}}
 _base:
   featureFlags:
     test/layers: {value: base, settings: {from: base}}
@@ -356,6 +380,16 @@ spec_def "spec: an off value is never listed" '(_definitions.featureFlags.test/s
   test/spec-off-listed
 spec_def 'spec: an off value is never a key' '(_definitions.featureFlags.test/spec-off-key.spec.value) has the key "": the off values' \
   test/spec-off-key
+spec_def 'spec: false as a map key (YAML makes it "false")' '(_definitions.featureFlags.test/spec-off-key-false.spec.value) has the key "false": the off values false, 0 and "" are always allowed and never listed' \
+  test/spec-off-key-false
+spec_def 'spec: 0 as a map key (YAML makes it "0")' '(_definitions.featureFlags.test/spec-off-key-zero.spec.value) has the key "0": the off values false, 0 and "" are always allowed and never listed' \
+  test/spec-off-key-zero
+spec_def "spec: a map spec needs a string setting" 'feature flag "test/spec-int-map" (_definitions.featureFlags.test/spec-int-map.spec.settings): setting "n" is integer (default 1): a map spec needs a string setting, its keys are strings (use a list spec otherwise)' \
+  test/spec-int-map
+spec_def "spec: an empty list leaf" 'feature flag "test/spec-empty-list" (_definitions.featureFlags.test/spec-empty-list.spec.value) is empty: list at least one allowed value' \
+  test/spec-empty-list
+spec_def "spec: an empty map leaf" 'feature flag "test/spec-empty-map" (_definitions.featureFlags.test/spec-empty-map.spec.settings.mode) is empty: list at least one allowed value' \
+  test/spec-empty-map
 check "get returns the spec" '{"settings":{"channel":{"beta":{"suffix":"-beta"},"stable":{}}},"value":{"apk":{"deps":["py3","groff"],"name":"aws-cli","opt":true},"brew":"awscli","mise":{}}}' \
   "$(render "{{ ($(call get test/spec-map) | fromJson).spec | toJson }}")"
 check "spec helper: scalar data of the choice" '"awscli"' "$(render "{{ $(spec_helper test/spec-map value) }}")"

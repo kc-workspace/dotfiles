@@ -5,6 +5,8 @@
     leaf  a list of scalars (the allowed values), or a map from allowed value to its fixed data:
           a scalar, or a map of scalars and lists of scalars ({} for no data, no deeper map)
     off   true for spec.value: the off values (false, 0, "") are always allowed, so not listed
+          (nor as a map key: YAML turns `false:` and `0:` into the keys "false" and "0")
+  An empty leaf ([] or {}) fails.
 
   {{ includeTemplate "cdata/featureFlags/internal/validateSpecLeaf" (dict "flag" "tools/aws" "path" $path "leaf" $leaf "off" true) }}
 */ -}}
@@ -14,6 +16,9 @@
 {{- $off := .off -}}
 {{- $scalars := list "boolean" "integer" "string" -}}
 {{- $offNote := "the off values false, 0 and \"\" are always allowed and never listed" -}}
+{{- if and (or (kindIs "slice" $leaf) (kindIs "map" $leaf)) (not $leaf) -}}
+  {{- fail (printf "%s is empty: list at least one allowed value" $where) -}}
+{{- end -}}
 {{- if kindIs "slice" $leaf -}}
   {{- range $index, $item := $leaf -}}
     {{- $type := includeTemplate "cdata/featureFlags/internal/typeOf" $item -}}
@@ -26,8 +31,8 @@
   {{- end -}}
 {{- else if kindIs "map" $leaf -}}
   {{- range $choice, $data := $leaf -}}
-    {{- if and $off (eq $choice "") -}}
-      {{- fail (printf "%s has the key \"\": %s" $where $offNote) -}}
+    {{- if and $off (has $choice (list "" "false" "0")) -}}
+      {{- fail (printf "%s has the key %q: %s" $where $choice $offNote) -}}
     {{- end -}}
     {{- $type := includeTemplate "cdata/featureFlags/internal/typeOf" $data -}}
     {{- if eq $type "map" -}}

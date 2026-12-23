@@ -6,7 +6,7 @@
     shape   the same map in default.settings: it names the settings and says which ones are maps
     prefix  dotted setting name of the map ("" for spec.settings, "history." below it)
   A map setting takes a map of specs for its keys; a scalar setting takes a leaf (validateSpecLeaf);
-  a list setting takes none.
+  a list setting takes none. A map leaf (its keys are strings) needs a string setting.
 
   {{ includeTemplate "cdata/featureFlags/internal/validateSpecSettings" (dict "flag" "shell/zsh" "path" $path "spec" $spec "shape" $shape "prefix" "") }}
 */ -}}
@@ -34,6 +34,10 @@
   {{- else if kindIs "slice" $expected -}}
     {{- fail (printf "%s: setting %q is a list: a spec is for a scalar setting (or the keys of a map setting)" $where $name) -}}
   {{- else -}}
+    {{- $type := includeTemplate "cdata/featureFlags/internal/typeOf" $expected -}}
+    {{- if and (kindIs "map" $leaf) (ne $type "string") -}}
+      {{- fail (printf "%s: setting %q is %s (default %s): a map spec needs a string setting, its keys are strings (use a list spec otherwise)" $where $name $type ($expected | toJson)) -}}
+    {{- end -}}
     {{- includeTemplate "cdata/featureFlags/internal/validateSpecLeaf" (dict "flag" $flag "path" (printf "%s.%s" $path $key) "leaf" $leaf "off" false) -}}
   {{- end -}}
 {{- end -}}
