@@ -10,11 +10,16 @@ nvim_state="$HOME/.local/share/kdf/{{ $file }}"
 
 kdf_note "install method: $nvim_method"
 {{ if eq $method "mise" -}}
+## mise: PATH first, then where an installer puts it (like the apply script dependencies-mise)
+nvim_mise="$(command -v mise || true)"
+for nvim_candidate in {{ includeTemplate "cdata/dependencies/helpers/locations" (dict "command" "mise") }}; do
+  [ -n "$nvim_mise" ] || [ ! -x "$nvim_candidate" ] || nvim_mise="$nvim_candidate"
+done
 ## nvim_run <args...> - nvim through mise (its install directory is on PATH only once mise is active)
 nvim_run() {
-  mise exec -- nvim "$@"
+  [ -n "$nvim_mise" ] && "$nvim_mise" exec -- nvim "$@"
 }
-kdf_check "nvim (mise which nvim)" "yes" "$(mise which nvim >/dev/null 2>&1 && echo yes || echo no)"
+kdf_check "nvim (mise which nvim)" "yes" "$([ -n "$nvim_mise" ] && "$nvim_mise" which nvim >/dev/null 2>&1 && echo yes || echo no)"
 {{- else -}}
 ## nvim_run <args...> - nvim from PATH
 nvim_run() {

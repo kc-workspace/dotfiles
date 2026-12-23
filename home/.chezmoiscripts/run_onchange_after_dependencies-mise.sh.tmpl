@@ -21,9 +21,13 @@ set -euo pipefail
 ## dependencies hash: {{ includeTemplate "cdata/dependencies/helpers/mise" (dict "context" .) | sha256sum }}
 tools=({{ range $i, $e := $list }}{{ if $i }} {{ end }}{{ printf "%s@latest" $e.name | squote }}{{ end }})
 
+## PATH first, then where an installer puts it (brew on a fresh Mac: not on PATH yet)
 mise="$(command -v mise || true)"
+for candidate in {{ includeTemplate "cdata/dependencies/helpers/locations" (dict "command" "mise") }}; do
+  [ -n "$mise" ] || [ ! -x "$candidate" ] || mise="$candidate"
+done
 if [ -z "$mise" ]; then
-  echo "dependencies-mise: mise is not on PATH (feature flag tools/mise installs it)" >&2
+  echo "dependencies-mise: mise is not installed (feature flag tools/mise installs it)" >&2
   exit 1
 fi
 for tool in "${tools[@]}"; do

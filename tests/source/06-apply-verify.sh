@@ -424,7 +424,7 @@ output="$(verify)"
 mdesc="$(render '{{ (includeTemplate "cdata/featureFlags/helpers/get" (dict "context" . "flag" "tools/mise") | fromJson).description }}')"
 ndesc="$(render '{{ (includeTemplate "cdata/featureFlags/helpers/get" (dict "context" . "flag" "tools/neovim") | fromJson).description }}')"
 check "flags: tools/mise with its checks under it" \
-  "-- tools/mise: $mdesc|  install method: $system|  PASS  mise is on PATH|  PASS  mise --version|  PASS  ~/.local/share/kdf/$dep_file lists tools/mise|" \
+  "-- tools/mise: $mdesc|  install method: $system|  PASS  mise is installed (PATH or a known location)|  PASS  mise --version|  PASS  ~/.local/share/kdf/$dep_file lists tools/mise|" \
   "$(sed -n '/^-- tools\/mise: /,/lists tools\/mise$/p' <<<"$output" | tr '\n' '|')"
 check "flags: tools/neovim with its checks under it" \
   "-- tools/neovim: $ndesc|  install method: $system|  PASS  nvim is on PATH|  PASS  nvim --version|  PASS  ~/.local/share/kdf/$dep_file lists tools/neovim|" \
@@ -447,7 +447,10 @@ done
 reset_home
 check_fails_on "nvim not on PATH" "nvim is on PATH;nvim --version;" PATH="$nopath"
 rm -f "$nopath/mise"
-check_fails_on "mise and nvim not on PATH" "mise is on PATH;mise --version;nvim is on PATH;nvim --version;" PATH="$nopath"
+check_fails_on "mise and nvim not on PATH" "mise is installed (PATH or a known location);mise --version;nvim is on PATH;nvim --version;" PATH="$nopath"
+## a known location off PATH (~/.local/bin of the mise.run script; brew prefixes the same way)
+mkdir -p "$vhome/.local/bin" && ln -s "$(command -v mise)" "$vhome/.local/bin/mise"
+check_fails_on "mise only in ~/.local/bin, not on PATH: found, only the nvim checks fail" "nvim is on PATH;nvim --version;" PATH="$nopath"
 render_bin "$EXP_DIR/notools" --override-data '{"_overrides":{"featureFlags":{"tools/mise":{"value":false},"tools/neovim":{"value":false}}}}'
 script="$EXP_DIR/notools/kdf-verify.sh"
 reset_home && rm "$vhome/.local/share/kdf/$dep_file"
@@ -456,7 +459,8 @@ check "both disabled, nothing installed: verified" "status 0: 21 passed, 0 faile
   "status $(status_of "$output"): $(summary_of "$output")"
 check "both disabled: listed, not checked" "yes yes" \
   "$(has_line "$output" "  tools/mise") $(has_line "$output" "  tools/neovim")"
-render_bin "$EXP_DIR/nvimmise" --override-data "$(flag_override tools/neovim '{"value":"mise"}')"
+## the mise method of tools/neovim is excluded on alpine (10): render it for debian
+render_bin "$EXP_DIR/nvimmise" --override-data '{"_overrides":{"settings":{"platform":"linux/debian"},"featureFlags":{"tools/neovim":{"value":"mise"}}}}'
 script="$EXP_DIR/nvimmise/kdf-verify.sh"
 check "tools/neovim with method mise: bash -n" "status=0" "$(bash -n "$script" 2>&1 && echo status=0)"
 check "tools/neovim with method mise: nvim through mise, the mise state file" "nvim_method='mise'|kdf_check \"nvim (mise which nvim)\"|" \

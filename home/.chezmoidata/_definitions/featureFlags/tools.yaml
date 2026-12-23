@@ -3,7 +3,8 @@ _definitions:
     ## --- tools --------------------------------------------------------------
     ## The value is the install method: true picks the first installer of the platform
     ## (_definitions.platforms.<platform>.installers) that spec.value lists, a string names one.
-    ## spec.value maps each supported method to the package name for it (or to a map with `name`).
+    ## spec.value maps each supported method to the package name for it (or to a map with `name`;
+    ## excludePlatforms with excludeReason: platforms where that method does not work).
     tools/mise:
       description: mise, the tool version manager (the mise installer of the tools/* flags)
       spec:
@@ -24,6 +25,11 @@ _definitions:
           brew: neovim
           apt: neovim
           apk: neovim
-          mise: neovim
+          mise:
+            name: neovim
+            ## mise installs the neovim release archives, glibc builds that do not run on musl
+            excludePlatforms: [linux/alpine]
+            excludeReason: mise installs the glibc build of neovim, and there is no musl build
+              for alpine
       default:
         value: false

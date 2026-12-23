@@ -8,8 +8,14 @@
 mise_method={{ $method | squote }}
 mise_state="$HOME/.local/share/kdf/{{ $file }}"
 
+## PATH first, then where an installer puts it (like the apply script dependencies-mise)
+mise_bin="$(command -v mise || true)"
+for mise_candidate in {{ includeTemplate "cdata/dependencies/helpers/locations" (dict "command" "mise") }}; do
+  [ -n "$mise_bin" ] || [ ! -x "$mise_candidate" ] || mise_bin="$mise_candidate"
+done
+
 kdf_note "install method: $mise_method"
-kdf_check "mise is on PATH" "yes" "$(command -v mise >/dev/null 2>&1 && echo yes || echo no)"
-kdf_check "mise --version" "status=0" "$(mise --version >/dev/null 2>&1 && echo status=0 || echo "status=$?")"
+kdf_check "mise is installed (PATH or a known location)" "yes" "$([ -n "$mise_bin" ] && echo yes || echo no)"
+kdf_check "mise --version" "status=0" "$([ -n "$mise_bin" ] && "$mise_bin" --version >/dev/null 2>&1 && echo status=0 || echo "status=$?")"
 kdf_check "~/.local/share/kdf/{{ $file }} lists tools/mise" "yes" \
   "$(grep -qE '# flag: tools/mise( |$)' "$mise_state" 2>/dev/null && echo yes || echo no)"

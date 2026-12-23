@@ -2,10 +2,15 @@
   Install method of a tools/*, apps/* or packages/* flag on the current platform. Returns JSON:
   pipe to fromJson. A string: the method (an installer of the platform that the flag's spec.value
   lists); "" while the flag is disabled. `true` resolves to the first installer of the platform
-  (_definitions.platforms.<platform>.installers) that spec.value lists. Fails the render when:
+  (_definitions.platforms.<platform>.installers) that spec.value lists and does not exclude on the
+  platform: the data of a method may be a map with `excludePlatforms` (a list of platforms where
+  the method does not work) and `excludeReason` (why; required with it). Fails the render when:
     - the flag is not in one of those namespaces
     - the method is not an installer of the platform, or `true` finds none the flag supports
       (that the method is in spec.value is checked for every layer by featureFlags/internal/validate)
+    - the method is excluded on the platform (the message names the platform and the reason)
+    - the method has no install script yet (an installer of the platform without
+      home/.chezmoiscripts/run_onchange_after_dependencies-<installer>.sh.tmpl, such as zinit)
     - the method is mise and tools/mise is disabled (like `requires`)
 
   {{ $method := includeTemplate "cdata/dependencies/helpers/method" (dict "context" . "flag" "tools/neovim") | fromJson }}
@@ -20,9 +25,29 @@
   {{- $platform := includeTemplate "cdata/settings/helpers/platform" (dict "context" .context) -}}
   {{- $installers := includeTemplate "cdata/dependencies/internal/installers" (dict "context" .context) | fromJson -}}
   {{- $supported := keys $flag.spec.value | sortAlpha -}}
+  {{- /* method -> why it does not work on this platform (excludePlatforms / excludeReason) */ -}}
+  {{- $excluded := dict -}}
+  {{- range $name, $data := $flag.spec.value -}}
+    {{- if and (kindIs "map" $data) (hasKey $data "excludePlatforms") -}}
+      {{- $where := printf "feature flag %q (_definitions.featureFlags.%s.spec.value.%s)" $flag.name $flag.name $name -}}
+      {{- $platforms := get $data "excludePlatforms" -}}
+      {{- $reason := get $data "excludeReason" -}}
+      {{- if not (kindIs "slice" $platforms) -}}
+        {{- fail (printf "%s: excludePlatforms must be a list of platforms, got %s" $where ($platforms | toJson)) -}}
+      {{- end -}}
+      {{- if or (not (kindIs "string" $reason)) (not $reason) -}}
+        {{- fail (printf "%s: excludePlatforms needs excludeReason, a string that says why" $where) -}}
+      {{- end -}}
+      {{- if has $platform $platforms -}}
+        {{- $_ := set $excluded $name $reason -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+  {{- /* installers with an install script (home/.chezmoiscripts/run_onchange_after_dependencies-<installer>.sh.tmpl) */ -}}
+  {{- $scripts := list "apk" "apt" "brew" "mise" -}}
   {{- if and (kindIs "bool" $flag.value) $flag.value -}}
     {{- range $installers -}}
-      {{- if and (not $method) (has . $supported) -}}{{- $method = . -}}{{- end -}}
+      {{- if and (not $method) (has . $supported) (not (hasKey $excluded .)) -}}{{- $method = . -}}{{- end -}}
     {{- end -}}
     {{- if not $method -}}
       {{- fail (printf "feature flag %q: value true picks the first installer of platform %q (%s) that the flag supports (%s), and there is none; turn the flag off on this platform" $flag.name $platform (join ", " $installers) (join ", " $supported)) -}}
@@ -32,6 +57,12 @@
     {{- if not (has $method $installers) -}}
       {{- fail (printf "feature flag %q: install method %q is not an installer of platform %q (%s); use true or one of those that the flag supports (%s)" $flag.name $method $platform (join ", " $installers) (join ", " $supported)) -}}
     {{- end -}}
+    {{- if hasKey $excluded $method -}}
+      {{- fail (printf "feature flag %q: install method %q does not work on platform %q: %s; use true or another method" $flag.name $method $platform (get $excluded $method)) -}}
+    {{- end -}}
+  {{- end -}}
+  {{- if not (has $method $scripts) -}}
+    {{- fail (printf "feature flag %q: install method %q has no install script yet (home/.chezmoiscripts/run_onchange_after_dependencies-%s.sh.tmpl), so it would install nothing; pick another method" $flag.name $method $method) -}}
   {{- end -}}
   {{- if and (eq $method "mise") (ne $flag.name "tools/mise") -}}
     {{- if not (includeTemplate "cdata/featureFlags/helpers/isEnabled" (dict "context" .context "flag" "tools/mise") | fromJson) -}}
