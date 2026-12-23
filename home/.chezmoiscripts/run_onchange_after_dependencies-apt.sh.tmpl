@@ -1,0 +1,56 @@
+{{- /*
+  Installs the packages of the enabled tools/* flags whose install method is apt
+  (cdata/dependencies/helpers/list). Enables each extrepo repository a package needs first
+  (installs extrepo when missing). Only what is missing (dpkg-query): never upgrades or removes, and
+  no apt-get update when nothing is missing. Renders empty while no flag uses apt, and chezmoi does
+  not run an empty script.
+  chezmoi diff shows a changed script as a new file, so the data it is rendered from is the
+  managed file ~/.local/share/kdf/dependencies-apt.txt (same helpers); the script keeps only its
+  hash and the commands (AGENTS.md, Scripts). run_onchange_: runs again when the list changes.
+  after_: the state file is written first. Order: the system installer scripts
+  (dependencies-apk, -apt, -brew) sort before dependencies-mise, so mise exists when it runs.
+*/ -}}
+{{- $list := includeTemplate "cdata/dependencies/helpers/list" (dict "context" . "installer" "apt") | fromJson -}}
+{{- if $list -}}
+{{- $repos := list -}}
+{{- range $list }}{{ if .extrepo }}{{ $repos = append $repos .extrepo }}{{ end }}{{ end -}}
+#!/usr/bin/env bash
+
+## Packages of the tools/* feature flags that install with apt, listed in
+## ~/.local/share/kdf/dependencies-apt.txt. Managed by chezmoi, do not edit.
+
+set -euo pipefail
+
+## dependencies hash: {{ includeTemplate "cdata/dependencies/helpers/apt" (dict "context" .) | sha256sum }}
+packages=({{ range $i, $e := $list }}{{ if $i }} {{ end }}{{ $e.name | squote }}{{ end }})
+## extrepo repositories the packages come from
+repos=({{ range $i, $e := $repos | uniq }}{{ if $i }} {{ end }}{{ $e | squote }}{{ end }})
+
+sudo=""
+[ "$(id -u)" -eq 0 ] || sudo="sudo"
+## apt_get <args...> - apt-get as root, without questions
+apt_get() {
+  $sudo env DEBIAN_FRONTEND=noninteractive apt-get "$@"
+}
+## installed <package> - status 0 when dpkg has it installed
+installed() {
+  dpkg-query -W -f='${Status}' "$1" 2>/dev/null | grep -q 'install ok installed'
+}
+
+missing=()
+for package in "${packages[@]}"; do
+  installed "$package" || missing+=("$package")
+done
+if [ "${#missing[@]}" -eq 0 ]; then
+  exit 0
+fi
+apt_get update
+if [ "${#repos[@]}" -gt 0 ]; then
+  installed extrepo || apt_get install -y --no-install-recommends extrepo
+  for repo in "${repos[@]}"; do
+    $sudo extrepo enable "$repo"
+  done
+  apt_get update
+fi
+apt_get install -y --no-install-recommends "${missing[@]}"
+{{ end -}}

@@ -1,0 +1,13 @@
+{{- /*
+  The data lines of ~/.local/share/kdf/dependencies-apk.txt: one package per entry of
+  cdata/dependencies/helpers/list for apk, "<package>  # flag: <flag>", each ending with a newline. Nothing while no
+  enabled flag installs with apk. The state file shows these lines;
+  run_onchange_after_dependencies-apk.sh.tmpl keeps their sha256sum, so the script runs again
+  exactly when they change. Returns plain text (no fromJson).
+
+  ## dependencies hash: {{ includeTemplate "cdata/dependencies/helpers/apk" (dict "context" .) | sha256sum }}
+*/ -}}
+
+{{- range includeTemplate "cdata/dependencies/helpers/list" (dict "context" .context "installer" "apk") | fromJson -}}
+{{ .name }}  # flag: {{ .flag }}
+{{ end -}}

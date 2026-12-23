@@ -22,4 +22,25 @@
 {{- if not (includeTemplate "cdata/featureFlags/helpers/isEnabled" (dict "context" . "flag" "vcs/git") | fromJson) }}
 .gitconfig
 {{- end }}
+{{- /*
+  install scripts and their state files: none for an installer that no enabled flag uses (an empty
+  script is not run, but `managed` still lists it). cdata/dependencies/helpers/list also checks
+  each install method here, so apply / diff / status fail on a method the platform does not have.
+*/ -}}
+{{- if not (includeTemplate "cdata/dependencies/helpers/list" (dict "context" . "installer" "apk") | fromJson) }}
+.local/share/kdf/dependencies-apk.txt
+.chezmoiscripts/dependencies-apk.sh
+{{- end }}
+{{- if not (includeTemplate "cdata/dependencies/helpers/list" (dict "context" . "installer" "apt") | fromJson) }}
+.local/share/kdf/dependencies-apt.txt
+.chezmoiscripts/dependencies-apt.sh
+{{- end }}
+{{- if not (includeTemplate "cdata/dependencies/helpers/list" (dict "context" . "installer" "brew") | fromJson) }}
+.local/share/kdf/dependencies-brew.Brewfile
+.chezmoiscripts/dependencies-brew.sh
+{{- end }}
+{{- if not (includeTemplate "cdata/dependencies/helpers/list" (dict "context" . "installer" "mise") | fromJson) }}
+.local/share/kdf/dependencies-mise.toml
+.chezmoiscripts/dependencies-mise.sh
+{{- end }}
 {{- end }}

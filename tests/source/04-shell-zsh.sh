@@ -180,10 +180,12 @@ if [ ! -e "$MARKER" ]; then
 fi
 
 log "-- apply path ($MARKER exists)"
+## ignore [chezmoi args...] - the patterns of .chezmoiignore, less the install scripts and state
+## files of the installers no flag uses (11)
 ignore() {
-  cz execute-template "$@" <"$EXP_SRC/.chezmoiignore" | grep -v '^[[:space:]]*$' | tr '\n' ' '
+  cz execute-template "$@" <"$EXP_SRC/.chezmoiignore" | grep -v -e '^[[:space:]]*$' -e '/dependencies-' | tr '\n' ' '
 }
-run init --promptDefaults >/dev/null
+init_detected >/dev/null
 check "flag off: .chezmoiignore ignores .zshrc" ".zshrc " "$(ignore --override-data "$off")"
 check "flag off: not managed" "" "$(run managed --override-data "$off" | grep -x '.zshrc')"
 run apply --force --override-data "$off" >/dev/null

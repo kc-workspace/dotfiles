@@ -1,0 +1,18 @@
+{{- /*
+  The data lines of ~/.local/share/kdf/dependencies-mise.toml (mise config format): `[tools]`, then
+  per entry of cdata/dependencies/helpers/list for mise a `## flag: <flag>` comment line and
+  `"<tool>" = "latest"` (TOML: the comment above the field, AGENTS.md), each ending with a
+  newline. Nothing while no enabled flag installs with mise.
+  run_onchange_after_dependencies-mise.sh.tmpl keeps their sha256sum, so the script runs again
+  exactly when they change. Returns plain text (no fromJson).
+
+  ## dependencies hash: {{ includeTemplate "cdata/dependencies/helpers/mise" (dict "context" .) | sha256sum }}
+*/ -}}
+
+{{- with includeTemplate "cdata/dependencies/helpers/list" (dict "context" .context "installer" "mise") | fromJson -}}
+[tools]
+{{ range . -}}
+## flag: {{ .flag }}
+{{ .name | quote }} = "latest"
+{{ end -}}
+{{- end -}}

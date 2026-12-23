@@ -1,0 +1,29 @@
+_definitions:
+  featureFlags:
+    ## --- tools --------------------------------------------------------------
+    ## The value is the install method: true picks the first installer of the platform
+    ## (_definitions.platforms.<platform>.installers) that spec.value lists, a string names one.
+    ## spec.value maps each supported method to the package name for it (or to a map with `name`).
+    tools/mise:
+      description: mise, the tool version manager (the mise installer of the tools/* flags)
+      spec:
+        value:
+          brew: mise
+          apk: mise
+          ## not in the Debian / Ubuntu archive: the mise apt repository, enabled with extrepo
+          ## (https://mise.jdx.dev/installing-mise.html, Debian 11+, Ubuntu 22.04+)
+          apt:
+            name: mise
+            extrepo: mise
+      default:
+        value: false
+    tools/neovim:
+      description: Neovim, the nvim command
+      spec:
+        value:
+          brew: neovim
+          apt: neovim
+          apk: neovim
+          mise: neovim
+      default:
+        value: false

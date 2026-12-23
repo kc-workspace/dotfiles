@@ -8,6 +8,7 @@
 ## a home need the marker, so they run in the sandbox and in CI after the job created it.
 
 # shellcheck disable=SC2088 # "~/..." is a check name or a setting value, not a path
+# shellcheck disable=SC2016 # template and shell text in single quotes is meant literally
 # shellcheck source=SCRIPTDIR/lib.sh
 source "$(dirname "$0")/lib.sh"
 title "06 apply verification (~/.local/bin/kdf-verify.sh)"
@@ -138,8 +139,9 @@ check_refused "helper file missing" "$EXP_DIR/alone/.kdf-utils/report.sh is miss
 script="$applied"
 
 ## reset_home - the temp home as the apply left it: saved config, ~/.zshrc, ~/.gitconfig, the state
-## file ~/.local/share/kdf/directories.txt and each folder it lists (the apply script creates them
-## under the HOME of cz, $EXP_DIR/home; the detected docker or actions profile gets both)
+## files ~/.local/share/kdf/dependencies-* and directories.txt, and each folder directories.txt
+## lists (the apply script creates them under the HOME of cz, $EXP_DIR/home; the detected docker
+## or actions profile gets both)
 reset_home() {
   local folder
   rm -rf "$vhome"
@@ -151,6 +153,7 @@ reset_home() {
   cp "$EXP_CFG" "$vhome/.config/chezmoi/chezmoi.yaml"
   cp "$EXP_DIR/dst/.zshrc" "$vhome/.zshrc"
   cp "$EXP_DIR/dst/.gitconfig" "$vhome/.gitconfig"
+  cp "$EXP_DIR/dst/.local/share/kdf/"dependencies-* "$vhome/.local/share/kdf/"
 }
 vconfig="$vhome/.config/chezmoi/chezmoi.yaml"
 ## edit <file> <sed expression> - change a file of the temp home in place (portable sed)
@@ -163,8 +166,8 @@ log "-- the applied home"
 reset_home
 output="$(verify)"
 check "verified" "status 0: " "status $(status_of "$output"): $(failed_checks "$output")"
-check "summary: 4 answers + 2 kamontat/directory + 2 smartertravel/directory + 7 vcs/git + 6 shell/zsh checks, 3 expect variables skipped" \
-  "21 passed, 0 failed, 3 skipped" "$(summary_of "$output")"
+check "summary: 4 answers + 2 kamontat/directory + 2 smartertravel/directory + 7 vcs/git + 6 shell/zsh + 3 tools/mise + 3 tools/neovim checks, 3 expect variables skipped" \
+  "27 passed, 0 failed, 3 skipped" "$(summary_of "$output")"
 check "last line" "apply verified" "$(last_line "$output")"
 flags="$(render '{{ len (includeTemplate "cdata/featureFlags/helpers/list" (dict "context" . "enabled" true) | fromJson) }} enabled, {{ len (includeTemplate "cdata/featureFlags/helpers/list" (dict "context" . "enabled" false) | fromJson) }} disabled')"
 check "sections, in order" "== Information|== Expected data|== Feature flags ($flags)|== Summary|" \
@@ -188,7 +191,7 @@ check "flags: vcs/git with its checks under it" "-- vcs/git: $git_description|  
   "$(sed -n '/^-- vcs\/git: /,/^  PASS  exists$/p' <<<"$output" | tr '\n' '|')"
 mkdir -p "$EXP_DIR/xdg/chezmoi"
 mv "$vconfig" "$EXP_DIR/xdg/chezmoi/chezmoi.yaml"
-check_passes "config under XDG_CONFIG_HOME" "21 passed, 0 failed, 3 skipped" XDG_CONFIG_HOME="$EXP_DIR/xdg"
+check_passes "config under XDG_CONFIG_HOME" "27 passed, 0 failed, 3 skipped" XDG_CONFIG_HOME="$EXP_DIR/xdg"
 
 log ""
 log "-- through a symlink in another directory"
@@ -214,11 +217,11 @@ p="KDF_VERIFY_EXPECT_PLATFORM" n="KDF_VERIFY_EXPECT_PROFILE_NAME" v="KDF_VERIFY_
 output="$(verify)"
 check "unset: each skipped" "yes yes yes" "$(has_line "$output" "  SKIP  expected platform ($p not set)") $(has_line \
   "$output" "  SKIP  expected profile name ($n not set)") $(has_line "$output" "  SKIP  expected profile variant ($v not set)")"
-check_passes "empty: skipped" "21 passed, 0 failed, 3 skipped" "$p=" "$n=" "$v="
-check_passes "platform alone: matches" "22 passed, 0 failed, 2 skipped" "$p=$platform"
-check_passes "profile name alone: matches" "22 passed, 0 failed, 2 skipped" "$n=$name"
-check_passes "profile variant alone: matches" "22 passed, 0 failed, 2 skipped" "$v=$variant"
-check_passes "all three: match" "24 passed, 0 failed, 0 skipped" "$p=$platform" "$n=$name" "$v=$variant"
+check_passes "empty: skipped" "27 passed, 0 failed, 3 skipped" "$p=" "$n=" "$v="
+check_passes "platform alone: matches" "28 passed, 0 failed, 2 skipped" "$p=$platform"
+check_passes "profile name alone: matches" "28 passed, 0 failed, 2 skipped" "$n=$name"
+check_passes "profile variant alone: matches" "28 passed, 0 failed, 2 skipped" "$v=$variant"
+check_passes "all three: match" "30 passed, 0 failed, 0 skipped" "$p=$platform" "$n=$name" "$v=$variant"
 check_fails_on "platform alone: other" "expected platform ($p);" "$p=other"
 check_fails_on "profile name alone: other" "expected profile name ($n);" "$n=other"
 other_variant="full"
@@ -229,7 +232,7 @@ check_fails_on "all three, variant other: only the variant" "expected profile va
 output="$(verify "$v=$other_variant")"
 check "mismatch: expected and actual" "yes yes" "$(has_line "$output" "        expected: $other_variant") $(has_line \
   "$output" "        actual:   $variant")"
-check "mismatch: summary and last line" "21 passed, 1 failed, 2 skipped|apply verification FAILED" \
+check "mismatch: summary and last line" "27 passed, 1 failed, 2 skipped|apply verification FAILED" \
   "$(summary_of "$output")|$(last_line "$output")"
 
 log ""
@@ -277,7 +280,7 @@ managed="managed file: missing lines (header, sections, final compinit);"
 reset_home && rm "$vhome/.zshrc"
 check_fails_on "missing" "exists;"
 output="$(verify)"
-check "missing: summary" "15 passed, 1 failed, 4 skipped" "$(summary_of "$output")"
+check "missing: summary" "21 passed, 1 failed, 4 skipped" "$(summary_of "$output")"
 reset_home && : >"$vhome/.zshrc"
 check_fails_on "empty" "exists;"
 reset_home && echo 'if then' >>"$vhome/.zshrc"
@@ -305,7 +308,7 @@ gparse="git config --list;"
 reset_home && rm "$vhome/.gitconfig"
 check_fails_on "missing" "exists;"
 output="$(verify)"
-check "missing: summary" "14 passed, 1 failed, 4 skipped" "$(summary_of "$output")"
+check "missing: summary" "20 passed, 1 failed, 4 skipped" "$(summary_of "$output")"
 reset_home && : >"$vhome/.gitconfig"
 check_fails_on "empty" "exists;"
 reset_home && echo '[core' >>"$vhome/.gitconfig"
@@ -337,7 +340,7 @@ render_bin "$EXP_DIR/nogit" --override-data "$(flag_override vcs/git '{"value":f
 script="$EXP_DIR/nogit/kdf-verify.sh"
 reset_home && rm "$vhome/.gitconfig"
 output="$(verify)"
-check ".gitconfig missing: verified" "status 0: 14 passed, 0 failed, 3 skipped" \
+check ".gitconfig missing: verified" "status 0: 20 passed, 0 failed, 3 skipped" \
   "status $(status_of "$output"): $(summary_of "$output")"
 check "listed as disabled" "-- disabled, not checked|  vcs/git|" \
   "$(sed -n '/^-- disabled, not checked$/,/^$/p' <<<"$output" | sed '/^$/d' | tr '\n' '|')"
@@ -349,9 +352,9 @@ render_bin "$EXP_DIR/nozsh" --override-data "$(flag_override shell/zsh '{"value"
 script="$EXP_DIR/nozsh/kdf-verify.sh"
 reset_home && rm "$vhome/.zshrc"
 output="$(verify)"
-check ".zshrc missing: verified" "status 0: 15 passed, 0 failed, 3 skipped" \
+check ".zshrc missing: verified" "status 0: 21 passed, 0 failed, 3 skipped" \
   "status $(status_of "$output"): $(summary_of "$output")"
-check "flags section" "== Feature flags (4 enabled, 1 disabled)|-- disabled, not checked|  shell/zsh|" \
+check "flags section" "== Feature flags (6 enabled, 1 disabled)|-- disabled, not checked|  shell/zsh|" \
   "$(sed -n -e '/^== Feature flags/p' -e '/^-- disabled, not checked$/,/^$/p' <<<"$output" | sed '/^$/d' | tr '\n' '|')"
 reset_home && echo 'if then' >>"$vhome/.zshrc"
 check "broken .zshrc: verified" "status 0" "status $(status_of "$(verify)")"
@@ -374,7 +377,7 @@ check "flags: config/directories has no checks" "yes" \
 reset_home && rm -r "$vhome/Projects/Personal"
 check_fails_on "~/Projects/Personal removed" "~/Projects/Personal is a directory;"
 output="$(verify)"
-check "removed: summary" "20 passed, 1 failed, 3 skipped" "$(summary_of "$output")"
+check "removed: summary" "26 passed, 1 failed, 3 skipped" "$(summary_of "$output")"
 reset_home && rm "$vhome/.local/share/kdf/directories.txt"
 check_fails_on "state file missing" \
   "~/.local/share/kdf/directories.txt lists Projects/Personal;~/.local/share/kdf/directories.txt lists Projects/Smartertravel;"
@@ -388,7 +391,7 @@ render_bin "$EXP_DIR/nodir" --override-data "$(flag_override kamontat/directory 
 script="$EXP_DIR/nodir/kdf-verify.sh"
 reset_home && rm -r "$vhome/Projects/Personal"
 output="$(verify)"
-check "kamontat/directory disabled, no folder: verified" "status 0: 19 passed, 0 failed, 3 skipped" \
+check "kamontat/directory disabled, no folder: verified" "status 0: 25 passed, 0 failed, 3 skipped" \
   "status $(status_of "$output"): $(summary_of "$output")"
 check "kamontat/directory disabled: listed, not checked" "-- disabled, not checked|  kamontat/directory|" \
   "$(sed -n '/^-- disabled, not checked$/,/^$/p' <<<"$output" | sed '/^$/d' | tr '\n' '|')"
@@ -401,13 +404,65 @@ mkdir -p "$vhome/Projects/Smartertravel"
 check_fails_on "smartertravel/directory: folder there, not in the state file" \
   "~/.local/share/kdf/directories.txt lists Projects/Smartertravel;"
 echo 'Projects/Smartertravel  # flag: smartertravel/directory' >>"$vhome/.local/share/kdf/directories.txt"
-check_passes "smartertravel/directory: folder and line there" "21 passed, 0 failed, 3 skipped"
+check_passes "smartertravel/directory: folder and line there" "27 passed, 0 failed, 3 skipped"
 render_bin "$EXP_DIR/rootdir" --override-data "$(flag_override config/directories '{"settings":{"root":"src/kc.v2_x-y"}}')"
 script="$EXP_DIR/rootdir/kdf-verify.sh"
 check "rendered with another root: bash -n" "status=0" "$(bash -n "$script" 2>&1 && echo status=0)"
 reset_home && mkdir -p "$vhome/src/kc.v2_x-y/Personal" "$vhome/src/kc.v2_x-y/Smartertravel"
 edit "$vhome/.local/share/kdf/directories.txt" 's|^Projects/|src/kc.v2_x-y/|'
-check_passes "another root: the folder there" "21 passed, 0 failed, 3 skipped"
+check_passes "another root: the folder there" "27 passed, 0 failed, 3 skipped"
+script="$applied"
+
+log ""
+log "-- tools (tools/mise, tools/neovim)"
+script="$applied"
+system="$(render '{{ index (includeTemplate "cdata/dependencies/internal/installers" (dict "context" .) | fromJson) 0 }}')"
+dep_file="dependencies-$system.txt"
+[ "$system" = "brew" ] && dep_file="dependencies-$system.Brewfile"
+reset_home
+output="$(verify)"
+mdesc="$(render '{{ (includeTemplate "cdata/featureFlags/helpers/get" (dict "context" . "flag" "tools/mise") | fromJson).description }}')"
+ndesc="$(render '{{ (includeTemplate "cdata/featureFlags/helpers/get" (dict "context" . "flag" "tools/neovim") | fromJson).description }}')"
+check "flags: tools/mise with its checks under it" \
+  "-- tools/mise: $mdesc|  install method: $system|  PASS  mise is on PATH|  PASS  mise --version|  PASS  ~/.local/share/kdf/$dep_file lists tools/mise|" \
+  "$(sed -n '/^-- tools\/mise: /,/lists tools\/mise$/p' <<<"$output" | tr '\n' '|')"
+check "flags: tools/neovim with its checks under it" \
+  "-- tools/neovim: $ndesc|  install method: $system|  PASS  nvim is on PATH|  PASS  nvim --version|  PASS  ~/.local/share/kdf/$dep_file lists tools/neovim|" \
+  "$(sed -n '/^-- tools\/neovim: /,/lists tools\/neovim$/p' <<<"$output" | tr '\n' '|')"
+reset_home && rm "$vhome/.local/share/kdf/$dep_file"
+check_fails_on "state file missing" \
+  "~/.local/share/kdf/$dep_file lists tools/mise;~/.local/share/kdf/$dep_file lists tools/neovim;"
+reset_home && edit "$vhome/.local/share/kdf/$dep_file" '/# flag: tools\/neovim$/d'
+check_fails_on "state file without the neovim line" "~/.local/share/kdf/$dep_file lists tools/neovim;"
+## a PATH with every command of the usual directories but nvim
+nopath="$EXP_DIR/nonvim"
+mkdir -p "$nopath"
+for dir in /usr/local/sbin /usr/local/bin /usr/sbin /usr/bin /sbin /bin; do
+  for command in "$dir"/*; do
+    [ -e "$command" ] || continue
+    name="${command##*/}"
+    [ "$name" = nvim ] || [ -e "$nopath/$name" ] || ln -s "$command" "$nopath/$name"
+  done
+done
+reset_home
+check_fails_on "nvim not on PATH" "nvim is on PATH;nvim --version;" PATH="$nopath"
+rm -f "$nopath/mise"
+check_fails_on "mise and nvim not on PATH" "mise is on PATH;mise --version;nvim is on PATH;nvim --version;" PATH="$nopath"
+render_bin "$EXP_DIR/notools" --override-data '{"_overrides":{"featureFlags":{"tools/mise":{"value":false},"tools/neovim":{"value":false}}}}'
+script="$EXP_DIR/notools/kdf-verify.sh"
+reset_home && rm "$vhome/.local/share/kdf/$dep_file"
+output="$(verify PATH="$nopath")"
+check "both disabled, nothing installed: verified" "status 0: 21 passed, 0 failed, 3 skipped" \
+  "status $(status_of "$output"): $(summary_of "$output")"
+check "both disabled: listed, not checked" "yes yes" \
+  "$(has_line "$output" "  tools/mise") $(has_line "$output" "  tools/neovim")"
+render_bin "$EXP_DIR/nvimmise" --override-data "$(flag_override tools/neovim '{"value":"mise"}')"
+script="$EXP_DIR/nvimmise/kdf-verify.sh"
+check "tools/neovim with method mise: bash -n" "status=0" "$(bash -n "$script" 2>&1 && echo status=0)"
+check "tools/neovim with method mise: nvim through mise, the mise state file" "nvim_method='mise'|kdf_check \"nvim (mise which nvim)\"|" \
+  "$(grep -o -e "^nvim_method=.*" -e '^kdf_check "nvim (mise which nvim)"' "$script" | tr '\n' '|')"
+check "tools/neovim with method mise: reads dependencies-mise.toml" "yes" \
+  "$(grep -qF 'nvim_state="$HOME/.local/share/kdf/dependencies-mise.toml"' "$script" && echo yes || echo no)"
 script="$applied"
 
 log ""
@@ -417,7 +472,7 @@ render_bin "$EXP_DIR/noverify"
 script="$EXP_DIR/noverify/kdf-verify.sh"
 reset_home && rm "$vhome/.zshrc"
 output="$(verify)"
-check "listed with a note, nothing checked" "status 0: 15 passed, 0 failed, 3 skipped" \
+check "listed with a note, nothing checked" "status 0: 21 passed, 0 failed, 3 skipped" \
   "status $(status_of "$output"): $(summary_of "$output")"
 check "the note" "yes" "$(has_line "$output" "  no checks (no verify file in .featureFlags/shell/zsh/)")"
 check "under the flag" "yes" "$(has_line "$output" "-- shell/zsh: $description")"

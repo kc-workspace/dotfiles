@@ -13,6 +13,8 @@ writes what the enabled flags manage:
 | `config/directories` | nothing alone (on by default): the root folder of the `<group>/directory` flags | `root` (relative to `$HOME`, `Projects`) |
 | `kamontat/directory` | `~/<root>/<name>` (`~/Projects/Personal`; every layer except docker `none`), created on apply, never removed, listed in `~/.local/share/kdf/directories.txt`; zsh title prefix `[PS]` | `name`, `shortName` |
 | `smartertravel/directory` | `~/<root>/<name>` (`~/Projects/Smartertravel`; the mac, and lite or higher elsewhere: not linux `machine/minimal`, docker `minimal` or `none`), created on apply, never removed, listed in `~/.local/share/kdf/directories.txt`; zsh title prefix `[ST]` | `name`, `shortName` |
+| `tools/mise` | the `mise` command, installed with brew (darwin), apt (debian, ubuntu: from the mise apt repository, enabled with `extrepo`) or apk (alpine); every variant but docker `none` | value: install method (`true`, `brew`, `apt`, `apk`) |
+| `tools/neovim` | the `nvim` command, installed with brew, apt, apk or mise; every variant but docker `none` | value: install method (`true`, `brew`, `apt`, `apk`, `mise`) |
 
 A folder deleted by hand is not created again by a plain `chezmoi apply`: the script is
 `run_onchange_`, so it runs only when its text (the folder list) changes. `kdf-verify.sh` reports
@@ -58,18 +60,22 @@ home/
   dot_local/bin/dot_kdf-utils/      # ~/.local/bin/.kdf-utils/*.sh: shared helpers of the kdf-* commands (sourced)
   dot_local/share/kdf/              # ~/.local/share/kdf/: one state file per script (what it is rendered from)
     directories.txt.tmpl            # the folders of the enabled <group>/directory flags (record, real diff)
+    dependencies-<installer>.<ext>.tmpl  # what the tools/* flags install with that installer (brew .Brewfile, apt / apk .txt, mise .toml)
   .chezmoiscripts/                  # run_* scripts, no target of their own: a hash of their state file + commands
     run_onchange_after_directories.sh.tmpl  # mkdir -p of each folder in directories.txt (never removes)
+    run_onchange_after_dependencies-<installer>.sh.tmpl  # installs what its state file lists (never upgrades or removes)
   .featureFlags/<namespace>/<name>/  # content files of a flag; the flag name is the directory
   .chezmoidata/
     _definitions/profiles.yaml      # names, variants, default variant
-    _definitions/featureFlags/*.yaml  # one file per namespace (shell, vcs, config, kamontat, smartertravel); only flags in use
+    _definitions/platforms.yaml     # installers per platform, in the order value true tries them
+    _definitions/featureFlags/*.yaml  # one file per namespace (shell, vcs, config, kamontat, smartertravel, tools); only flags in use
     _base.yaml                      # _base
     dynamic/<platform>.yaml         # _dynamic.<platform>.<name> and <name>/<variant>
   .chezmoitemplates/
     cdata/featureFlags/helpers/     # get, list, isEnabled, value, setting, content, validateAll
     cdata/settings/helpers/         # platform, profileName, variant, get
     cdata/directories/helpers/      # path (one flag), list (enabled flags, fixed order), render (state file lines)
+    cdata/dependencies/helpers/     # method (one flag), list (one installer), installers, brew / apt / apk / mise (state file lines)
     cdata/*/internal/               # read the raw data layers (with validateAll, the only ones)
     zshrc/helpers/                  # h1, h2, h3 headings of ~/.zshrc
 ```
@@ -218,6 +224,69 @@ most 100 columns) and for the empty map `{}`; never for a map with content (chec
 One run with another value:
 `chezmoi apply --override-data '{"_overrides":{"featureFlags":{"shell/zsh":{"settings":{"keymap":"vi"}}}}}'`.
 
+### Installs (`tools/*`)
+
+A `tools/*` flag (later also `apps/*`, `packages/*`) installs one thing, and its value says how:
+the **install method**. `true` picks the first installer of the platform that the flag supports,
+a string names one; `false` or `""` is off. The supported methods are the flag's `spec.value`, a
+map from method to the package name for it (a string, or a map with `name`; for apt also
+`extrepo`, an [extrepo](https://salsa.debian.org/extrepo-team/extrepo) repository to enable
+first):
+
+```yaml
+## home/.chezmoidata/_definitions/platforms.yaml: the installers of each platform, in the order true tries them
+_definitions:
+  platforms:
+    darwin:
+      installers: [brew, mise, zinit]
+    linux/alpine:
+      installers: [apk, mise, zinit]   ## linux/debian, linux/ubuntu: [apt, mise, zinit]
+
+## home/.chezmoidata/_definitions/featureFlags/tools.yaml
+    tools/neovim:
+      spec:
+        value:
+          brew: neovim
+          apt: neovim
+          apk: neovim
+          mise: neovim
+      default:
+        value: false
+
+## _base.yaml: brew on darwin, apt on debian / ubuntu, apk on alpine; a layer may name one (value: mise)
+    tools/neovim:
+      value: true
+```
+
+- The render fails when the method is not in `spec.value` (every layer, `validateAll`), when it
+  is not an installer of the platform or `true` finds none (`cdata/dependencies/helpers/method`,
+  called from `.chezmoiignore`, so `apply`, `diff`, `status` and `managed` fail too), and when the
+  method is `mise` while `tools/mise` is disabled (checked like `requires`).
+- `true` is allowed only for these namespaces; any other flag with a `spec.value` fails on it.
+  A `tools/*` flag without a map `spec.value` fails.
+- One script and one state file per installer (`directories` pattern, see
+  [Visible script state](docs/REDESIGN.md#visible-script-state)): the state file
+  `~/.local/share/kdf/dependencies-<installer>.<ext>` lists the packages, one line per flag with
+  the flag noted (`neovim  # flag: tools/neovim`, `brew "neovim" # flag: tools/neovim`, in
+  mise's TOML a `## flag: tools/neovim` line above the tool); the script
+  `run_onchange_after_dependencies-<installer>.sh` keeps the `sha256sum` of those lines and the
+  commands. An installer no enabled flag uses has neither (`.chezmoiignore` ignores both); a file
+  applied earlier stays where it is.
+- The scripts install only what is missing and never upgrade or remove: apk (`apk info -e`, then
+  `apk add`), apt (`dpkg-query`, then `apt-get update`, `extrepo enable` for a repository a
+  package needs, `apt-get install`), brew (`brew bundle install --no-upgrade` on the Brewfile;
+  Homebrew itself is installed before chezmoi runs), mise (`mise use --global <tool>@latest`,
+  which writes `~/.config/mise/config.toml`). They run as `sudo` unless already root.
+- Order: chezmoi runs scripts in the order of their names, and all of them are `after_` (the state
+  files exist first). `dependencies-apk`, `-apt` and `-brew` sort before `dependencies-mise`, which
+  sorts before a later `dependencies-zinit`, so the system installer always runs first and mise
+  exists when its script runs. A new installer must keep this (`tests/source/11-installs.sh`
+  checks that each platform's installers are in sort order, system installer first).
+- `tools/mise` on debian / ubuntu: mise is not in the Debian or Ubuntu archive; its documented apt
+  install (<https://mise.jdx.dev/installing-mise.html>, Debian 11+, Ubuntu 22.04+) enables the
+  mise repository with `extrepo`, which stays with the system package manager (updates with the
+  system, nothing in `~/.local/bin`).
+
 ### Helpers
 
 Templates and `.chezmoiignore` read flags and settings only through these (usage is at the top of
@@ -243,7 +312,21 @@ flag helpers and `settings/helpers/get` return JSON: pipe to `fromJson`.
 {{ $dir := includeTemplate "cdata/directories/helpers/path" (dict "context" . "flag" "kamontat/directory") | fromJson }}  {{/* .path .shortName */}}
 {{ range includeTemplate "cdata/directories/helpers/list" (dict "context" .) | fromJson }}{{ .flag }} {{ .path }}{{ end }}
 {{ includeTemplate "cdata/directories/helpers/render" (dict "context" .) }}  {{/* plain text */}}
+
+{{ $method := includeTemplate "cdata/dependencies/helpers/method" (dict "context" . "flag" "tools/neovim") | fromJson }}  {{/* "apk", "" when off */}}
+{{ range includeTemplate "cdata/dependencies/helpers/list" (dict "context" . "installer" "apk") | fromJson }}{{ .flag }} {{ .name }} {{ .extrepo }}{{ end }}
+{{ range includeTemplate "cdata/dependencies/helpers/installers" (dict "context" . "used" true) | fromJson }}{{ . }}{{ end }}
+{{ includeTemplate "cdata/dependencies/helpers/apk" (dict "context" .) }}  {{/* plain text; also apt, brew, mise */}}
 ```
+
+`dependencies/helpers/method` returns the install method of one `tools/*`, `apps/*` or
+`packages/*` flag on the current platform (`true` resolved, `""` while off) and fails as listed in
+[Installs](#installs-tools). `dependencies/helpers/list` returns `[{"flag", "name", "extrepo"}, ...]`
+for one installer: the enabled install flags whose method it is, in a fixed order (one explicit
+block per flag), with the package from `spec.value` (a name of letters, digits and `+ . _ @ / -`;
+anything else fails). `dependencies/helpers/installers` returns the platform's installers in order
+(`"used" true`: only those `list` is not empty for). `dependencies/helpers/<installer>` renders
+the data lines of that installer's state file; the state file and the script both use it.
 
 `featureFlags/helpers/spec` takes `"key" "value"` or `"key" "settings.<setting>"`
 (`settings.title.mode`) and returns the fixed data of the current choice from a map spec (a
@@ -317,6 +400,14 @@ field, at the field's indent (see [AGENTS.md](AGENTS.md#conventions)).
    and prefix its own variables and functions with the flag name (`zsh_rc`, `zsh_run`) so they
    do not collide with the script's or another flag's.
 
+A new `tools/*` flag defines `spec.value` (each method it supports and its package for it), is
+enabled with `value: true` (or a method) in a layer, adds its own `if` block to
+`home/.chezmoitemplates/cdata/dependencies/helpers/list` (state files and scripts follow), and
+has a verify file that checks the command is there (see `tools/neovim`: on `PATH`, or through
+`mise which` for the mise method) and that the state file lists it. A new installer adds its
+helper `cdata/dependencies/helpers/<installer>`, its state file and script, its `.chezmoiignore`
+lines, and keeps the script order.
+
 A new `<group>/directory` flag (`requires: [config/directories]`, settings `name` and
 `shortName`) adds its own `if` block to `home/.chezmoitemplates/cdata/directories/helpers/list`
 (the state file and the script follow) and to the zsh title
@@ -340,11 +431,12 @@ bash tests/source/run-all.sh    # the real home/: host guard, helpers, flags, da
 | `03-settings.sh` | settings helpers: platform, profile name, variant, generic getter |
 | `04-shell-zsh.sh` | `~/.zshrc` per setting, `zsh -n`, `zsh -ic exit`; the title prefixes of the `<group>/directory` folders per layer combination, before `title.pathPrefixes`, read back by zsh (only `$HOME` expanded, the folder in single quotes); the apply path only in the sandbox |
 | `05-data-resolves.sh` | every flag entry of every layer is valid (`validateAll`, with negative cases); every defined flag resolves for every `_dynamic` layer combination |
-| `06-apply-verify.sh` | `~/.local/bin/kdf-verify.sh`: not managed and refusing to run without the marker; in the sandbox, managed and executable, equal to a fresh render, refuses arguments, checks each `KDF_VERIFY_EXPECT_*` (alone, all three, mismatch, empty), the information, flags and summary parts, no colors without a terminal, the helper files (managed, missing), passes on the home a real apply leaves, fails on the right check for each other saved answer and each broken config or `~/.zshrc` or `~/.gitconfig`, and skips each while its flag is disabled; the `<group>/directory` folder checks (passes, folder removed or a file, flag disabled, `smartertravel/directory` enabled, another root; the state file missing, without the line, with another folder) |
+| `06-apply-verify.sh` | `~/.local/bin/kdf-verify.sh`: not managed and refusing to run without the marker; in the sandbox, managed and executable, equal to a fresh render, refuses arguments, checks each `KDF_VERIFY_EXPECT_*` (alone, all three, mismatch, empty), the information, flags and summary parts, no colors without a terminal, the helper files (managed, missing), passes on the home a real apply leaves, fails on the right check for each other saved answer and each broken config or `~/.zshrc` or `~/.gitconfig`, and skips each while its flag is disabled; the `<group>/directory` folder checks (passes, folder removed or a file, flag disabled, `smartertravel/directory` enabled, another root; the state file missing, without the line, with another folder); the `tools/mise` and `tools/neovim` checks (pass, the state file missing or without the line, `nvim` or `mise` not on `PATH`, both flags disabled, the mise method of `tools/neovim`) |
 | `07-vcs-git.sh` | `~/.gitconfig`: every key git reads (exactly the managed sections, none of the left-out ones), off by default, both settings, rejected settings (`editor` with a control character, `defaultBranch` against the `git check-ref-format --branch` rules); the apply path only in the sandbox (not written and an existing file left alone while disabled) |
 | `08-ci-linters.sh` | CI and linters: pull request bases `main` / `feat/v2-redesign`, push branches, jobs `lite`, `full`, `lint`, no `--purge-binary`, `chezmoi verify --exclude scripts` between the apply and kdf-verify.sh in both jobs, the `KDF_VERIFY_EXPECT_*` values per job, no `continue-on-error`, MegaLinter pinned with exactly the four linters, exactly the settings of `.mega-linter.yml` and none from the workflow (`env` or `with:` in any spelling of the key, `$GITHUB_ENV` in the lint job), no way to turn errors off, the pin check before it, `.mise/config.toml` pins of the same release and tasks that run all four or one, the linter configs in `.github/linters/` (default `LINTER_RULES_PATH`, none at the root), the `.yamllint.yml` rules (and on sample files when yamllint is on `PATH`), the linters tasks with stub linters (files picked, the task files included, one failure fails the run, the others still run), the task `linters:pins` with stub git, curl and docker, the mise layout (no root `mise.toml`, exactly the task files in `.mise/tasks/`, all `*.sh`, executable, with a description, the libraries in `.mise/lib/` sourced by their tasks, no `scripts/` or `sandbox/`, `mise tasks` lists all of them when mise is on `PATH`) |
 | `09-directories.sh` | `config/directories`, `kamontat/directory`, `smartertravel/directory`: enabled per layer combination, `cdata/directories/helpers/path` (the `root` and `name` allowlist: a rejected case for each character group, empty, `.` and `..` segments; `shortName`), `requires`, the state file `~/.local/share/kdf/directories.txt` per layer combination (header only for docker `none`, fixed order, overrides), the script (one `mkdir -p` per state line, empty when none, its hash changes exactly when the list does, run with bash on a temp HOME: creates, never removes); the apply path only in the sandbox (folders created and equal to the state file, `diff` shows a removed state line, an empty script runs nothing, disabling a flag leaves its folder and files, the recovery command for a folder deleted by hand) |
 | `10-docker.sh` | `docker/`: exactly the two Dockerfiles with their ignore files, stages `base` and `sandbox`, the shared section the same in both, the marker only in `sandbox`, chezmoi from `.chezmoiversion`, no profile env in the image; the Dockerfile and container name `sandbox:start` picks per distro and profile |
+| `11-installs.sh` | `tools/mise`, `tools/neovim` and the installers: the platforms' installer lists (in sort order, system installer first, and the script names sort the same way), enabled per layer combination (all but docker `none`), the method per platform, `true` follows the platform order and skips an installer the flag does not support, failures (a method not in `spec.value`, also in an inactive layer; not an installer of the platform; `true` with none; mise without `tools/mise`; an integer; a platform without installers), `true` only for `tools/*`, `apps/*`, `packages/*` (and a map `spec.value` required), the package data rules, the state file of each installer per platform (none for an unused one), the scripts (`bash -n`, the packages, the hash of the state lines, empty when unused); the apply path only in the sandbox (only the system installer's file and script managed, the state file equals a fresh render, `mise` and `nvim` on `PATH`, `diff` shows a removed line, nothing managed with both off, a mise method adds the mise file and script, a method the platform lacks fails `managed`) |
 
 On the host the marker is missing, so the apply path is skipped. In the sandbox the same scripts
 are at `~/.local/share/chezmoi/tests/`:
@@ -382,6 +474,9 @@ docker exec kdf-sandbox-alpine-docker bash .local/share/chezmoi/tests/source/run
    - `vcs/git`: `~/.gitconfig` has the vcs/git block, no template text, git reads it, and
      `core.editor` / `init.defaultBranch` equal the settings filled in at apply time, the fixed
      keys are set.
+   - `tools/mise`, `tools/neovim`: the install method (note), the command is on `PATH` (for
+     `tools/neovim` with the mise method: `mise which nvim`), `--version` runs, and the state file
+     of that installer lists the flag.
    - `kamontat/directory`, `smartertravel/directory`: `~/<root>/<name>` is a directory and
      `~/.local/share/kdf/directories.txt` has its line (chezmoi already manages the file; the
      check ties the record to the folder). `config/directories` has no checks.
@@ -507,7 +602,8 @@ directive is for one line or one file, with its reason next to it (see [AGENTS.m
 ## Next
 
 - Add managed files one flag at a time (see [Add a flag](#add-a-flag)).
-- Not built: flag `conflicts`, `content`, `packages`, secrets (see `docs/REDESIGN.md`).
+- Not built: flag `conflicts`, `content`, the `apps/*` and `packages/*` flags and the zinit
+  installer (each waits for its first flag), secrets (see `docs/REDESIGN.md`).
 
 ## Contributing
 

@@ -1,0 +1,32 @@
+{{- /*
+  Installs the packages of the enabled tools/* flags whose install method is apk
+  (cdata/dependencies/helpers/list). Only what is missing (apk info -e): never upgrades or removes.
+  Renders empty while no flag uses apk, and chezmoi does not run an empty script.
+  chezmoi diff shows a changed script as a new file, so the data it is rendered from is the
+  managed file ~/.local/share/kdf/dependencies-apk.txt (same helpers); the script keeps only its
+  hash and the commands (AGENTS.md, Scripts). run_onchange_: runs again when the list changes.
+  after_: the state file is written first. Order: the system installer scripts
+  (dependencies-apk, -apt, -brew) sort before dependencies-mise, so mise exists when it runs.
+*/ -}}
+{{- $list := includeTemplate "cdata/dependencies/helpers/list" (dict "context" . "installer" "apk") | fromJson -}}
+{{- if $list -}}
+#!/usr/bin/env bash
+
+## Packages of the tools/* feature flags that install with apk, listed in
+## ~/.local/share/kdf/dependencies-apk.txt. Managed by chezmoi, do not edit.
+
+set -euo pipefail
+
+## dependencies hash: {{ includeTemplate "cdata/dependencies/helpers/apk" (dict "context" .) | sha256sum }}
+packages=({{ range $i, $e := $list }}{{ if $i }} {{ end }}{{ $e.name | squote }}{{ end }})
+
+sudo=""
+[ "$(id -u)" -eq 0 ] || sudo="sudo"
+missing=()
+for package in "${packages[@]}"; do
+  apk info -e "$package" >/dev/null 2>&1 || missing+=("$package")
+done
+if [ "${#missing[@]}" -gt 0 ]; then
+  $sudo apk add --no-cache "${missing[@]}"
+fi
+{{ end -}}

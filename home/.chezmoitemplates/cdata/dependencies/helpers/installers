@@ -1,0 +1,20 @@
+{{- /*
+  The installers of the current platform, in the order `true` tries them
+  (_definitions.platforms.<platform>.installers). With "used" true: only those that at least one
+  enabled flag installs with (cdata/dependencies/helpers/list), same order. Returns JSON: pipe to
+  fromJson.
+
+  {{ range includeTemplate "cdata/dependencies/helpers/installers" (dict "context" . "used" true) | fromJson }}{{ . }}{{ end }}
+*/ -}}
+
+{{- $installers := includeTemplate "cdata/dependencies/internal/installers" . | fromJson -}}
+{{- if get . "used" -}}
+  {{- $used := list -}}
+  {{- range $installers -}}
+    {{- if includeTemplate "cdata/dependencies/helpers/list" (dict "context" $.context "installer" .) | fromJson -}}
+      {{- $used = append $used . -}}
+    {{- end -}}
+  {{- end -}}
+  {{- $installers = $used -}}
+{{- end -}}
+{{- $installers | toJson -}}

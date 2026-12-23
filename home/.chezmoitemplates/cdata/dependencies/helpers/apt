@@ -1,0 +1,14 @@
+{{- /*
+  The data lines of ~/.local/share/kdf/dependencies-apt.txt: one package per entry of
+  cdata/dependencies/helpers/list for apt, "<package>  # flag: <flag>" (with " (extrepo: <repo>)"
+  when the package comes from an extrepo repository), each ending with a newline. Nothing while no
+  enabled flag installs with apt. The state file shows these lines;
+  run_onchange_after_dependencies-apt.sh.tmpl keeps their sha256sum, so the script runs again
+  exactly when they change. Returns plain text (no fromJson).
+
+  ## dependencies hash: {{ includeTemplate "cdata/dependencies/helpers/apt" (dict "context" .) | sha256sum }}
+*/ -}}
+
+{{- range includeTemplate "cdata/dependencies/helpers/list" (dict "context" .context "installer" "apt") | fromJson -}}
+{{ .name }}  # flag: {{ .flag }}{{ with .extrepo }} (extrepo: {{ . }}){{ end }}
+{{ end -}}

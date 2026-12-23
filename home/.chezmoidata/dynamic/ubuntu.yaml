@@ -19,6 +19,11 @@ _dynamic:
           value: false
         smartertravel/directory:
           value: false
+        ## no package installs
+        tools/mise:
+          value: false
+        tools/neovim:
+          value: false
     docker/minimal:
       featureFlags:
         ## minimal: the personal projects folder only

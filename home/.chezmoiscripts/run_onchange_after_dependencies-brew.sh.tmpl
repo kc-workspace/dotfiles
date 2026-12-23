@@ -1,0 +1,34 @@
+{{- /*
+  Installs the formulas of the enabled tools/* flags whose install method is brew
+  (cdata/dependencies/helpers/list), with `brew bundle` on the state file
+  ~/.local/share/kdf/dependencies-brew.Brewfile (--no-upgrade: only what is missing; never
+  removes). Homebrew itself is a prerequisite, installed before chezmoi runs. Renders empty while
+  no flag uses brew, and chezmoi does not run an empty script.
+  chezmoi diff shows a changed script as a new file, so the data it is rendered from is the
+  managed Brewfile (same helpers); the script keeps only its hash and the commands (AGENTS.md,
+  Scripts). run_onchange_: runs again when the list changes. after_: the Brewfile is written
+  first. Order: the system installer scripts (dependencies-apk, -apt, -brew) sort before
+  dependencies-mise, so mise exists when it runs.
+*/ -}}
+{{- $list := includeTemplate "cdata/dependencies/helpers/list" (dict "context" . "installer" "brew") | fromJson -}}
+{{- if $list -}}
+#!/usr/bin/env bash
+
+## Formulas of the tools/* feature flags that install with brew, listed in
+## ~/.local/share/kdf/dependencies-brew.Brewfile. Managed by chezmoi, do not edit.
+
+set -euo pipefail
+
+## dependencies hash: {{ includeTemplate "cdata/dependencies/helpers/brew" (dict "context" .) | sha256sum }}
+brewfile={{ joinPath .chezmoi.destDir ".local/share/kdf/dependencies-brew.Brewfile" | squote }}
+
+brew="$(command -v brew || true)"
+for candidate in /opt/homebrew/bin/brew /usr/local/bin/brew /home/linuxbrew/.linuxbrew/bin/brew; do
+  [ -n "$brew" ] || [ ! -x "$candidate" ] || brew="$candidate"
+done
+if [ -z "$brew" ]; then
+  echo "dependencies-brew: Homebrew is not installed; install it first (https://brew.sh)" >&2
+  exit 1
+fi
+"$brew" bundle install --no-upgrade --file="$brewfile"
+{{ end -}}

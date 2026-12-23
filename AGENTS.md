@@ -78,6 +78,12 @@ flag is enabled) and their cases to `tests/source/06-apply-verify.sh`.
 - The namespace is a topic for a generic flag (`shell/zsh`, `vcs/git`), and the group's name for a
   flag specific to a person or an organization (`<group-name>/<name>`: `kamontat/git`,
   `kamontat/ssh`, `smartertravel/aws`).
+- A `tools/*`, `apps/*` or `packages/*` flag is an install flag: its value is the install method
+  (`true` picks the first installer of the platform it supports, a string names one) and its
+  `spec.value` is a map from each supported method to the package for it. It adds its own `if`
+  block to `cdata/dependencies/helpers/list` and a verify file that checks the installed command.
+  Install scripts stay `run_onchange_after_dependencies-<installer>.sh`, and each platform's
+  installers stay in sort order (system installer first), so the scripts run in that order.
 - Content of a flag (file parts, snippets) lives in `home/.featureFlags/<namespace>/<name>/` and
   is read with `cdata/featureFlags/helpers/content`. `home/.chezmoitemplates/` holds logic only.
   The flag directory is flat: `<file>.<ext>` only, grouped by a name prefix (`general-alias.tmpl`,

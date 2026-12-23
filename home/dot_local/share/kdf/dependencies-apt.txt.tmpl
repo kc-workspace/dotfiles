@@ -1,0 +1,12 @@
+## ~/.local/share/kdf/dependencies-apt.txt: what the enabled tools/* feature flags install with
+## apt, one package per line: "<package>  # flag: <flag>", plus " (extrepo: <repo>)" when the
+## package comes from that extrepo repository. Managed by chezmoi, do not edit.
+## A record of what the apply script (run_onchange_after_dependencies-apt) installs; it only
+## installs what is missing, never upgrades or removes. Not written while no enabled flag uses apt.
+{{- /*
+  State file of home/.chezmoiscripts/run_onchange_after_dependencies-apt.sh.tmpl (one per script,
+  AGENTS.md "Scripts"): chezmoi diff shows a change here as +/- lines. .chezmoiignore ignores it
+  while cdata/dependencies/helpers/apt renders nothing (no file for an unused installer).
+*/}}
+
+{{ includeTemplate "cdata/dependencies/helpers/apt" (dict "context" .) | trimSuffix "\n" }}

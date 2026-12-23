@@ -1,0 +1,17 @@
+{{- /*
+  internal: the installers of the current platform, in order
+  (_definitions.platforms.<platform>.installers). Fails when the platform has no list.
+  Returns JSON: pipe to fromJson.
+
+  {{ $installers := includeTemplate "cdata/dependencies/internal/installers" (dict "context" .) | fromJson }}
+*/ -}}
+
+{{- if or (not (kindIs "map" .)) (not (kindIs "map" (get . "context"))) -}}
+  {{- fail "cdata helpers need the root data: pass (dict \"context\" . ...)" -}}
+{{- end -}}
+{{- $platform := includeTemplate "cdata/settings/helpers/platform" . -}}
+{{- $installers := dig "_definitions" "platforms" $platform "installers" "" .context -}}
+{{- if or (not (kindIs "slice" $installers)) (not $installers) -}}
+  {{- fail (printf "platform %q has no installers: add _definitions.platforms.%s.installers (home/.chezmoidata/_definitions/platforms.yaml)" $platform $platform) -}}
+{{- end -}}
+{{- $installers | toJson -}}

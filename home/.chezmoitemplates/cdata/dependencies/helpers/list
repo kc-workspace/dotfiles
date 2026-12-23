@@ -1,0 +1,57 @@
+{{- /*
+  What one installer installs: the enabled tools/*, apps/* and packages/* flags whose install
+  method (cdata/dependencies/helpers/method) is that installer, in a fixed order (tools/mise, then
+  tools/neovim): one explicit block per flag, never a loop over the flag list; a new install flag
+  adds its own block here. Each entry is the flag and its package, from the flag's spec.value data
+  for the method: a string is the package name; a map has `name` and, for apt only, `extrepo`
+  (the extrepo repository to enable first). Fails the render on other data, and on a package name
+  outside letters, digits and `+ . _ @ / -`.
+  Returns JSON [{"flag": "tools/neovim", "name": "neovim", "extrepo": ""}, ...]: pipe to fromJson.
+  An empty list when no enabled flag uses the installer (then no state file and no script).
+
+  {{ range includeTemplate "cdata/dependencies/helpers/list" (dict "context" . "installer" "apk") | fromJson }}{{ .name }}{{ end }}
+*/ -}}
+
+{{- $context := .context -}}
+{{- $installer := .installer -}}
+{{- if or (not (kindIs "string" $installer)) (not $installer) -}}
+  {{- fail "cdata/dependencies/helpers/list needs (dict \"context\" . \"installer\" \"<installer>\")" -}}
+{{- end -}}
+{{- $flags := list -}}
+{{- $mise := dict "context" $context "flag" "tools/mise" -}}
+{{- if eq (includeTemplate "cdata/dependencies/helpers/method" $mise | fromJson) $installer -}}
+  {{- $flags = append $flags "tools/mise" -}}
+{{- end -}}
+{{- $neovim := dict "context" $context "flag" "tools/neovim" -}}
+{{- if eq (includeTemplate "cdata/dependencies/helpers/method" $neovim | fromJson) $installer -}}
+  {{- $flags = append $flags "tools/neovim" -}}
+{{- end -}}
+
+{{- $list := list -}}
+{{- range $flags -}}
+  {{- $where := printf "feature flag %q (_definitions.featureFlags.%s.spec.value.%s)" . . $installer -}}
+  {{- /* the data of the method, not of the value: a value true has none (helpers/spec) */ -}}
+  {{- $spec := (includeTemplate "cdata/featureFlags/helpers/get" (dict "context" $context "flag" .) | fromJson).spec -}}
+  {{- $data := get $spec.value $installer -}}
+  {{- $name := "" -}}
+  {{- $extrepo := "" -}}
+  {{- if kindIs "string" $data -}}
+    {{- $name = $data -}}
+  {{- else if kindIs "map" $data -}}
+    {{- range $key, $_ := $data -}}
+      {{- if not (or (eq $key "name") (and (eq $key "extrepo") (eq $installer "apt"))) -}}
+        {{- fail (printf "%s: unknown key %q (allowed: name%s)" $where $key (ternary ", extrepo" "" (eq $installer "apt"))) -}}
+      {{- end -}}
+    {{- end -}}
+    {{- $name = get $data "name" -}}
+    {{- $extrepo = get $data "extrepo" | default "" -}}
+  {{- end -}}
+  {{- if or (not (kindIs "string" $name)) (not (regexMatch "^[A-Za-z0-9][A-Za-z0-9+._@/-]*$" $name)) -}}
+    {{- fail (printf "%s: the package must be a name of letters, digits and `+ . _ @ / -` (a string, or a map with `name`), got %s" $where ($data | toJson)) -}}
+  {{- end -}}
+  {{- if or (not (kindIs "string" $extrepo)) (and $extrepo (not (regexMatch "^[a-z0-9][a-z0-9._-]*$" $extrepo))) -}}
+    {{- fail (printf "%s: extrepo must be an extrepo repository name (lowercase letters, digits, `. _ -`), got %s" $where ($extrepo | toJson)) -}}
+  {{- end -}}
+  {{- $list = append $list (dict "flag" . "name" $name "extrepo" $extrepo) -}}
+{{- end -}}
+{{- $list | toJson -}}

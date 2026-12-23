@@ -1,0 +1,13 @@
+{{- /*
+  The data lines of ~/.local/share/kdf/dependencies-brew.Brewfile (a Brewfile for `brew bundle`):
+  one `brew "<formula>" # flag: <flag>` per entry of cdata/dependencies/helpers/list for brew, each
+  ending with a newline. Nothing while no enabled flag installs with brew.
+  run_onchange_after_dependencies-brew.sh.tmpl keeps their sha256sum, so the script runs again
+  exactly when they change. Returns plain text (no fromJson).
+
+  ## dependencies hash: {{ includeTemplate "cdata/dependencies/helpers/brew" (dict "context" .) | sha256sum }}
+*/ -}}
+
+{{- range includeTemplate "cdata/dependencies/helpers/list" (dict "context" .context "installer" "brew") | fromJson -}}
+brew {{ .name | quote }} # flag: {{ .flag }}
+{{ end -}}

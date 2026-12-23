@@ -107,7 +107,7 @@ check "valid again without the bad entries" "ok" "$(render "$validate")"
 if [ -e "$MARKER" ]; then
   log ""
   log "-- a normal chezmoi command fails on a typo name ($MARKER exists)"
-  run init --promptDefaults >/dev/null
+  init_detected >/dev/null
   check "managed works with valid data" ".zshrc" "$(run managed | grep -x '.zshrc')"
   write src/.chezmoidata/zz-test.yaml <<'YAML'
 _dynamic:
