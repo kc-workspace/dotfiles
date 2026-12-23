@@ -206,6 +206,8 @@ ex_fails "an unknown platform after a known one" 'excludePlatforms has "linux/ar
   '{"name":"x","excludePlatforms":["linux/alpine","linux/arch"],"excludeReason":"why"}'
 ex_fails "excludePlatforms not a list" 'excludePlatforms must be a list of platform names, got "linux/alpine"' \
   '{"name":"x","excludePlatforms":"linux/alpine","excludeReason":"why"}'
+ex_fails "excludePlatforms empty" 'excludePlatforms must list at least one platform (an empty list is malformed; drop both keys instead)' \
+  '{"name":"x","excludePlatforms":[],"excludeReason":"why"}'
 ex_fails "excludePlatforms with a number" 'excludePlatforms must be a list of platform names (strings), got 1' \
   '{"name":"x","excludePlatforms":[1],"excludeReason":"why"}'
 ex_fails "excludePlatforms with a boolean" 'excludePlatforms must be a list of platform names (strings), got true' \

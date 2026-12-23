@@ -1,8 +1,8 @@
 {{- /*
   internal: check the reserved data keys of the methods of an install flag (tools/*, apps/*,
   packages/*): in _definitions.featureFlags.<flag>.spec.value.<method>, a map may carry
-  `excludePlatforms` (a list of platform names, each a key of _definitions.platforms: where the
-  method does not work) and `excludeReason` (a string that says why); each needs the other.
+  `excludePlatforms` (a non-empty list of platform names, each a key of _definitions.platforms:
+  where the method does not work) and `excludeReason` (a string that says why); each needs the other.
   Renders nothing for any other flag; fails the render naming the flag and the method.
   Called next to validateSpec by resolve and validateAll, so it runs for every defined flag,
   enabled or not; cdata/dependencies/helpers/method reads the keys.
@@ -31,6 +31,9 @@
         {{- $reason := get $data "excludeReason" -}}
         {{- if not (kindIs "slice" $list) -}}
           {{- fail (printf "%s: excludePlatforms must be a list of platform names, got %s" $where ($list | toJson)) -}}
+        {{- end -}}
+        {{- if not $list -}}
+          {{- fail (printf "%s: excludePlatforms must list at least one platform (an empty list is malformed; drop both keys instead)" $where) -}}
         {{- end -}}
         {{- range $list -}}
           {{- if not (kindIs "string" .) -}}

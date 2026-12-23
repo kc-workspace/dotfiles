@@ -122,9 +122,9 @@ check "title.pathPrefixes after the folders" '[PS]:/h/Projects/Personal|[X]:/x|'
 dir_mapping() {
   mapping --override-data "$(flag_override config/directories "{\"settings\":{\"root\":$(printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g; s/^/"/; s/$/"/')}}")"
 }
-## root and name accept only letters, digits, . _ - and / (08 rejects every other character,
-## backticks and quotes included); the folder is still written in single quotes after "$HOME",
-## so only $HOME is expanded
+## root and name accept only letters, digits, . _ - and / (09-directories.sh rejects every other
+## character, backticks and quotes included); the folder is still written in single quotes after
+## "$HOME", so only $HOME is expanded
 check_contains "entry: only \$HOME expanded, the folder in single quotes" "$(zshrc)" \
   '  "[PS]:$HOME"'"'/Projects/Personal'"
 check "root with every accepted punctuation: literal" \

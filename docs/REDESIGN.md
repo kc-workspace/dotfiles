@@ -444,8 +444,9 @@ never upgrade or remove.
               for alpine
 ```
 
-- `excludePlatforms` is a list of platform names, each a key of `_definitions.platforms`
-  (`linux/alpine`, not `alpine`); `excludeReason` is a non-empty string. Each needs the other.
+- `excludePlatforms` is a non-empty list of platform names, each a key of `_definitions.platforms`
+  (`linux/alpine`, not `alpine`; an empty list is malformed, like an empty spec leaf: drop both
+  keys instead); `excludeReason` is a non-empty string. Each needs the other.
   Checked for every install flag, enabled or not, by `validateAll` (and whenever the flag is
   resolved); the error names the flag, the method and the known platforms.
 - On an excluded platform, `true` skips the method and naming it fails with the reason

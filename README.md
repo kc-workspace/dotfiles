@@ -429,7 +429,8 @@ lines, and keeps the script order.
 
 When a method does not work on a platform, its data in `spec.value` is a map with `name`,
 `excludePlatforms` (platform names, keys of `_definitions.platforms`: `linux/alpine`, not
-`alpine`) and `excludeReason` (why, a non-empty string); each needs the other. `validateAll`
+`alpine`; an empty list fails) and `excludeReason` (why, a non-empty string); each needs the
+other. `validateAll`
 checks them for every install flag, enabled or not. On such a platform `true` skips the method and
 naming it fails with the reason:
 
