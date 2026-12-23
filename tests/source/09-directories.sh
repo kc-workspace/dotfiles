@@ -238,7 +238,7 @@ fi
 log "-- apply path ($MARKER exists)"
 ## the script runs with the HOME of cz ($EXP_DIR/home), not the destination
 ahome="$EXP_DIR/home"
-run init --promptDefaults >/dev/null
+init_detected >/dev/null
 ## init detects the profile (docker or actions, both folders by default); the cases set the flags
 off='{"_overrides":{"featureFlags":{"config/directories":{"value":false},"kamontat/directory":{"value":false},"smartertravel/directory":{"value":false}}}}'
 st_off="$(flag_override smartertravel/directory '{"value":false}')"

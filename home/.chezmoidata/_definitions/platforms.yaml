@@ -1,0 +1,13 @@
+_definitions:
+  platforms:
+    ## installers: the install methods of the platform, in the order `true` tries them for a
+    ## tools/*, apps/* or packages/* flag (the first one the flag's spec.value lists). The system
+    ## installer comes first; mise and zinit are installed by it (tools/mise).
+    darwin:
+      installers: [brew, mise, zinit]
+    linux/ubuntu:
+      installers: [apt, mise, zinit]
+    linux/debian:
+      installers: [apt, mise, zinit]
+    linux/alpine:
+      installers: [apk, mise, zinit]

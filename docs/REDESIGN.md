@@ -293,8 +293,14 @@ _definitions:
   allows strings only: in `spec.settings` it needs a string setting (use a list spec otherwise).
 - An empty leaf (`[]` or `{}`) fails. An off value listed in `spec.value` (`false`, `0`, `""`)
   fails, also as a map key (YAML `false:` and `0:` become the keys `"false"` and `"0"`).
-- Not built: `true` as an allowed value (the installer pick of
-  [Tools, apps and packages](#tools-apps-and-packages)).
+- `true` is allowed for a `tools/*`, `apps/*` or `packages/*` flag (the installer pick of
+  [Tools, apps and packages](#tools-apps-and-packages)), which needs a map `spec.value`; any other
+  flag with a `spec.value` fails on `true` (built in `internal/validate`).
+- In the data of a method of a `tools/*`, `apps/*` or `packages/*` flag (a map), `name`,
+  `extrepo` (apt), `excludePlatforms` and `excludeReason` are reserved keys read by
+  `cdata/dependencies/`; `excludePlatforms` and `excludeReason` are checked for every such flag,
+  enabled or not (`internal/validateInstallSpec`, from `resolve` and `validateAll`). In the spec
+  of any other flag they are plain data.
 
 ### Global settings
 
@@ -331,8 +337,13 @@ variant decides them (see [Secrets](#secrets)).
 
 ### Tools, apps and packages
 
-**Not built.** Replaces the v1 lists per package manager (`dependencies.<manager>.flags.<flag>`)
-and problem 6: one flag per thing to install, and the flag says how.
+**Built for `tools/*`** (`tools/mise`, `tools/neovim`; tested by `tests/source/11-installs.sh`):
+`_definitions.platforms.<platform>.installers` (`home/.chezmoidata/_definitions/platforms.yaml`),
+the method pick and its checks (`cdata/dependencies/helpers/method`), one state file and one script
+per installer for brew, apt, apk and mise (`cdata/dependencies/helpers/<installer>`). Not built:
+`apps/*`, `packages/*` and the zinit installer, each with its first flag. Replaces the v1 lists
+per package manager (`dependencies.<manager>.flags.<flag>`) and problem 6: one flag per thing to
+install, and the flag says how.
 
 Namespaces:
 
@@ -412,6 +423,44 @@ that installer. An installer with no flag renders no script and no file.
 installers run in a fixed order: the system installer (`brew`, `apt`, `apk`) first, then `mise`,
 then `zinit`. A flag whose method is `mise` requires `tools/mise` (checked like `requires`).
 
+Built as: every install script is `run_onchange_after_dependencies-<installer>.sh`, and chezmoi
+runs scripts in the order of their names, so `dependencies-apk`, `-apt` and `-brew` run before
+`dependencies-mise` (and a later `dependencies-zinit`). Each platform lists its installers in that
+same sort order (system installer first), checked by `tests/source/11-installs.sh`; a new installer
+whose name breaks the order needs a different name. The scripts install only what is missing and
+never upgrade or remove.
+
+**A method that does not work on a platform** is excluded there in its data:
+
+```yaml
+    tools/neovim:
+      spec:
+        value:
+          mise:
+            name: neovim
+            ## platform names: keys of _definitions.platforms
+            excludePlatforms: [linux/alpine]
+            excludeReason: mise installs the glibc build of neovim, and there is no musl build
+              for alpine
+```
+
+- `excludePlatforms` is a non-empty list of platform names, each a key of `_definitions.platforms`
+  (`linux/alpine`, not `alpine`; an empty list is malformed, like an empty spec leaf: drop both
+  keys instead); `excludeReason` is a non-empty string. Each needs the other.
+  Checked for every install flag, enabled or not, by `validateAll` (and whenever the flag is
+  resolved); the error names the flag, the method and the known platforms.
+- On an excluded platform, `true` skips the method and naming it fails with the reason
+  (`cdata/dependencies/helpers/method`).
+
+`tools/mise` is installed with brew (darwin), apk (alpine, community repository) and apt on
+debian / ubuntu. mise is not in the Debian or Ubuntu archive: the documented apt install
+(<https://mise.jdx.dev/installing-mise.html>, Debian 11+, Ubuntu 22.04+) enables the mise
+repository with `extrepo` (Debian's tool for third-party repositories, in Debian and Ubuntu).
+`spec.value.apt` carries it as data (`{name: mise, extrepo: mise}`) and the apt script runs
+`extrepo enable` before installing, so mise stays with the system package manager like every
+other apt package. The other documented path, the `mise.run` script into `~/.local/bin`, is not
+an installer of the platform and would need its own update path; the Ubuntu-only PPA needs 26.04+.
+
 ### Secrets
 
 **Not built.** Decision: the profile variant decides whether encrypted content (`.age`) is
@@ -445,8 +494,12 @@ content needs:
   dependencies-apt.txt          # run_onchange_after_dependencies-apt.sh.tmpl: one package per line, sorted
   dependencies-apk.txt
   dependencies-mise.toml
-  dependencies-zinit.txt
+  dependencies-zinit.txt         # not built: no zinit flag yet
 ```
+
+Built: brew, apt, apk and mise (`apt` and `apk` keep the fixed order of the flags, like
+`directories.txt`, not a sorted list; mise's file has `[tools]` and a `## flag:` line above each
+tool, as TOML takes no comment after a field in this source).
 
 Example diff after enabling `tools/neovim`:
 
@@ -474,9 +527,11 @@ Rules (also in AGENTS.md, "Scripts"):
   A script may render its commands from the same template instead of reading the file back when
   that keeps quoting exact (`directories` renders one `mkdir -p` per entry).
 - **Ordering.** `run_onchange_before_` scripts run **before** target files are written, so the state
-  file does not exist yet on first apply. Either move dependency scripts to `run_onchange_after_`
-  (packages install after config files; check nothing in `before_` needs them), or keep `before_`
-  and feed the script from the same template inline (heredoc), using the file only as a record.
+  file does not exist yet on first apply. Decided: the dependency scripts are
+  `run_onchange_after_` (packages install after the config files). Nothing written by the apply
+  needs a tool at write time (templates are rendered by chezmoi, not by the tools), the brew
+  script reads its Brewfile, and a config file in place before its tool is harmless. Order among
+  them: see [Tools, apps and packages](#tools-apps-and-packages).
 - **Comments show why.** Each line notes its source (`_base`, profile, or `flag: <name>`), which also
   answers "why is this installed here?" (the alpine brew bug would have been visible as
   `brew "neovim" # flag: tools/neovim` in a file that should not exist on alpine).
@@ -499,11 +554,12 @@ home/
     _base.yaml             # _base values
     dynamic/<platform>.yaml  # every <name> and <name>/<variant> of a platform
   .chezmoiscripts/         # run_* scripts, no target: hash of the state file + commands
-  dot_local/share/kdf/     # one state file per script (directories.txt.tmpl)
+  dot_local/share/kdf/     # one state file per script (directories.txt.tmpl, dependencies-<installer>.<ext>.tmpl)
   .chezmoitemplates/       # logic only
     cdata/featureFlags/{helpers,internal}/
     cdata/settings/{helpers,internal}/
     cdata/directories/helpers/  # path (one flag), list, render (state file lines)
+    cdata/dependencies/{helpers,internal}/  # method, list, installers, <installer> (state file lines)
   .featureFlags/
     <namespace>/<name>/    # content of the flag <namespace>/<name>
 ```
@@ -568,6 +624,9 @@ Variants are cumulative (`none ⊂ minimal ⊂ lite ⊂ full`):
 
 Notes:
 
+- Built so far: `nvim::cli:install` is `tools/neovim`; with it `tools/mise` (v1 installed mise on
+  every profile, without a flag). Both are on in `_base` and off on docker `none` (no installs),
+  so on from `minimal` up.
 - Variants depend on the name: `docker/full` has no 1Password app, so the `*::onepassword:config`
   flags only belong in `machine/full`.
 - Platform requirements (e.g. `mise::node:unofficial-builds` on alpine, `wd::vscode*:path` on darwin)
@@ -648,12 +707,14 @@ Done:
   MegaLinter.
 - Visible script state (`directories.txt`), flags `shell/zsh`, `vcs/git`, `config/directories`,
   `kamontat/directory`, `smartertravel/directory`.
+- Installs, part 1 and 2: flag `spec`, `_definitions.platforms.<platform>.installers`, the
+  `tools/*` namespace, one script and state file per installer (brew, apt, apk, mise), flags
+  `tools/mise` and `tools/neovim`.
 
 Next, in order:
 
-1. **Installs**: flag `spec`, `_definitions.platforms.<platform>.installers`, the `tools/*`, `apps/*`,
-   `packages/*` namespaces, one script and state file per installer
-   ([Tools, apps and packages](#tools-apps-and-packages)). First flags: `tools/mise`, `tools/neovim`.
+1. **Installs, the rest**: the `apps/*` and `packages/*` namespaces and the zinit installer, each
+   with its first flag ([Tools, apps and packages](#tools-apps-and-packages)).
 2. **Secrets**: age and 1Password per variant, fail instead of empty ([Secrets](#secrets)).
 3. **Group flags** on top: `kamontat/git`, `kamontat/ssh`, `smartertravel/git`,
    `smartertravel/aws`, ...
@@ -669,5 +730,7 @@ Next, in order:
 - Unclassified flags: `ai::copilot:enable`; does `kube::personal:config` hold secrets; does
   `git::sign:config` need 1Password?
 - Should `docker` and `actions` profiles share a base (both non-interactive)?
-- Install scripts: `run_onchange_after_` (state file exists first; check nothing needs a tool before
-  the files are written), or `before_` with the list rendered inline?
+- Decided: install scripts are `run_onchange_after_` (the state file exists first, and nothing
+  the apply writes needs a tool at write time; see [Visible script state](#visible-script-state)).
+  Revisit when a flag needs a tool while its file is written (a `before_` script with the list
+  rendered inline).

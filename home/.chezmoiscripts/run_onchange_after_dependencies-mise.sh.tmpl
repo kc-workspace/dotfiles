@@ -1,0 +1,36 @@
+{{- /*
+  Installs the tools of the enabled tools/* flags whose install method is mise
+  (cdata/dependencies/helpers/list): `mise use --global <tool>@latest` for each, which adds it to
+  ~/.config/mise/config.toml and installs it; never removes one. A flag with method mise requires
+  tools/mise (cdata/dependencies/helpers/method), installed by the system installer script, which
+  sorts before this one (dependencies-apk, -apt, -brew < dependencies-mise). Renders empty while no
+  flag uses mise, and chezmoi does not run an empty script.
+  chezmoi diff shows a changed script as a new file, so the data it is rendered from is the
+  managed file ~/.local/share/kdf/dependencies-mise.toml (same helpers); the script keeps only its
+  hash and the commands (AGENTS.md, Scripts). run_onchange_: runs again when the list changes.
+*/ -}}
+{{- $list := includeTemplate "cdata/dependencies/helpers/list" (dict "context" . "installer" "mise") | fromJson -}}
+{{- if $list -}}
+#!/usr/bin/env bash
+
+## Tools of the tools/* feature flags that install with mise, listed in
+## ~/.local/share/kdf/dependencies-mise.toml. Managed by chezmoi, do not edit.
+
+set -euo pipefail
+
+## dependencies hash: {{ includeTemplate "cdata/dependencies/helpers/mise" (dict "context" .) | sha256sum }}
+tools=({{ range $i, $e := $list }}{{ if $i }} {{ end }}{{ printf "%s@latest" $e.name | squote }}{{ end }})
+
+## PATH first, then where an installer puts it (brew on a fresh Mac: not on PATH yet)
+mise="$(command -v mise || true)"
+for candidate in {{ includeTemplate "cdata/dependencies/helpers/locations" (dict "command" "mise") }}; do
+  [ -n "$mise" ] || [ ! -x "$candidate" ] || mise="$candidate"
+done
+if [ -z "$mise" ]; then
+  echo "dependencies-mise: mise is not installed (feature flag tools/mise installs it)" >&2
+  exit 1
+fi
+for tool in "${tools[@]}"; do
+  "$mise" use --global --yes "$tool"
+done
+{{ end -}}

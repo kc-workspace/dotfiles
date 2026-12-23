@@ -32,6 +32,14 @@ data:
 YAML
 }
 
+## init_detected - `chezmoi init --promptDefaults` without the config use_config wrote, so the
+## platform, profile and variant are detected (promptStringOnce keeps saved answers): an apply then
+## runs the install scripts of the real platform (11)
+init_detected() {
+  rm -f "$EXP_CFG"
+  run init --promptDefaults
+}
+
 ## overrides <json> - JSON for --override-data that puts <json> under _overrides
 overrides() {
   printf '{"_overrides":%s}' "$1"

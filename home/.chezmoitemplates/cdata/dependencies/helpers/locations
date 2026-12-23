@@ -1,0 +1,22 @@
+{{- /*
+  Where an installer puts a command that may not be on PATH yet in the same apply (Homebrew
+  prefixes, ~/.local/bin of the mise.run script), as shell words for a `for` loop: each path in
+  single quotes, a path under the home as "$HOME"/'...'. Only "command" "mise" for now; fails on
+  any other. Look on PATH first (command -v), then here. Returns plain text (no fromJson).
+
+  for candidate in {{ includeTemplate "cdata/dependencies/helpers/locations" (dict "command" "mise") }}; do ...
+*/ -}}
+
+{{- $paths := dict "mise" (list "/opt/homebrew/bin/mise" "/usr/local/bin/mise" "/home/linuxbrew/.linuxbrew/bin/mise" "~/.local/bin/mise") -}}
+{{- if not (hasKey $paths (toString .command)) -}}
+  {{- fail (printf "cdata/dependencies/helpers/locations: no known locations for command %q (known: %s)" (toString .command) (keys $paths | sortAlpha | join ", ")) -}}
+{{- end -}}
+{{- $words := list -}}
+{{- range get $paths .command -}}
+  {{- if hasPrefix "~/" . -}}
+    {{- $words = append $words (printf "\"$HOME\"/%s" (trimPrefix "~/" . | squote)) -}}
+  {{- else -}}
+    {{- $words = append $words (squote .) -}}
+  {{- end -}}
+{{- end -}}
+{{- join " " $words -}}

@@ -205,7 +205,7 @@ ignore() {
   cz execute-template "$@" <"$EXP_SRC/.chezmoiignore" | grep -v '^[[:space:]]*$' | tr '\n' ' '
 }
 target="$EXP_DIR/dst/.gitconfig"
-run init --promptDefaults >/dev/null
+init_detected >/dev/null
 check "flag off: .chezmoiignore ignores .gitconfig" "yes" \
   "$([[ " $(ignore --override-data "$off")" == *" .gitconfig "* ]] && echo yes || echo no)"
 check "flag off: not managed" "" "$(run managed --override-data "$off" | grep -x '.gitconfig')"

@@ -10,3 +10,10 @@ _base:
       value: true
     smartertravel/directory:
       value: true
+    ## installs (tools/*): true picks the first installer of the platform the flag supports
+    ## (brew on darwin, apt on debian / ubuntu, apk on alpine); docker none turns them off in
+    ## dynamic/<platform>.yaml (none installs nothing)
+    tools/mise:
+      value: true
+    tools/neovim:
+      value: true

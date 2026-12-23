@@ -5,6 +5,9 @@
     shape     settings of the definition (default.settings), see validateSettings
     spec      spec of the definition ({} when none; checked by validateSpec): the value must be off
               (false, 0, "") or allowed by spec.value; settings are checked against spec.settings
+  A tools/*, apps/* or packages/* flag needs spec.value as a map (method -> package), and `true` is
+  allowed for it too: it picks the installer (cdata/dependencies/helpers/method, which also
+  checks the platform). Any other flag with spec.value fails on `true`.
 
   {{ includeTemplate "cdata/featureFlags/internal/validate" (dict "flag" "shell/zsh" "layer" "_base.featureFlags.shell/zsh" "entry" $entry "shape" $shape "spec" $spec) }}
 */ -}}
@@ -14,6 +17,11 @@
 {{- $spec := .spec | default dict -}}
 {{- $scalars := list "boolean" "integer" "string" -}}
 {{- $where := printf "feature flag %q (%s)" $flag .layer -}}
+{{- /* an install flag: its value is the install method, its spec.value maps each method to its package */ -}}
+{{- $install := regexMatch "^(tools|apps|packages)/" $flag -}}
+{{- if and $install (not (kindIs "map" (get $spec "value"))) -}}
+  {{- fail (printf "feature flag %q (_definitions.featureFlags.%s.spec.value): a tools/*, apps/* or packages/* flag needs spec.value, a map from each install method to its package" $flag $flag) -}}
+{{- end -}}
 {{- if not (kindIs "map" $entry) -}}
   {{- fail (printf "%s must be a map { value, settings }, got %s" $where (includeTemplate "cdata/featureFlags/internal/typeOf" $entry)) -}}
 {{- end -}}
@@ -30,10 +38,18 @@
     {{- fail (printf "%s: value must be a boolean, an integer or a string, got %s: %s" $where $type (get $entry "value" | toJson)) -}}
   {{- end -}}
   {{- $value := get $entry "value" -}}
-  {{- if and (hasKey $spec "value") (not (has ($value | toJson) (list "false" "0" "\"\""))) -}}
+  {{- /* tools/*, apps/*, packages/*: true picks the installer (cdata/dependencies/helpers/method) */ -}}
+  {{- $installPick := and $install (kindIs "bool" $value) $value -}}
+  {{- if and (hasKey $spec "value") (not $installPick) (not (has ($value | toJson) (list "false" "0" "\"\""))) -}}
     {{- $check := includeTemplate "cdata/featureFlags/internal/specAllows" (dict "leaf" (get $spec "value") "value" $value) | fromJson -}}
     {{- if not $check.allowed -}}
-      {{- fail (printf "%s: value must be off (false, 0 or \"\") or one of %s (_definitions.featureFlags.%s.spec.value), got %s" $where $check.values $flag ($value | toJson)) -}}
+      {{- $or := "" -}}
+      {{- if $install -}}{{- $or = ", true (the first installer of the platform that the flag supports)" -}}{{- end -}}
+      {{- $note := "" -}}
+      {{- if and (not $install) (kindIs "bool" $value) -}}
+        {{- $note = "; true picks an installer only for tools/*, apps/* and packages/* flags" -}}
+      {{- end -}}
+      {{- fail (printf "%s: value must be off (false, 0 or \"\")%s or one of %s (_definitions.featureFlags.%s.spec.value), got %s%s" $where $or $check.values $flag ($value | toJson) $note) -}}
     {{- end -}}
   {{- end -}}
 {{- end -}}

@@ -122,9 +122,9 @@ check "title.pathPrefixes after the folders" '[PS]:/h/Projects/Personal|[X]:/x|'
 dir_mapping() {
   mapping --override-data "$(flag_override config/directories "{\"settings\":{\"root\":$(printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g; s/^/"/; s/$/"/')}}")"
 }
-## root and name accept only letters, digits, . _ - and / (08 rejects every other character,
-## backticks and quotes included); the folder is still written in single quotes after "$HOME",
-## so only $HOME is expanded
+## root and name accept only letters, digits, . _ - and / (09-directories.sh rejects every other
+## character, backticks and quotes included); the folder is still written in single quotes after
+## "$HOME", so only $HOME is expanded
 check_contains "entry: only \$HOME expanded, the folder in single quotes" "$(zshrc)" \
   '  "[PS]:$HOME"'"'/Projects/Personal'"
 check "root with every accepted punctuation: literal" \
@@ -180,10 +180,12 @@ if [ ! -e "$MARKER" ]; then
 fi
 
 log "-- apply path ($MARKER exists)"
+## ignore [chezmoi args...] - the patterns of .chezmoiignore, less the install scripts and state
+## files of the installers no flag uses (11)
 ignore() {
-  cz execute-template "$@" <"$EXP_SRC/.chezmoiignore" | grep -v '^[[:space:]]*$' | tr '\n' ' '
+  cz execute-template "$@" <"$EXP_SRC/.chezmoiignore" | grep -v -e '^[[:space:]]*$' -e '/dependencies-' | tr '\n' ' '
 }
-run init --promptDefaults >/dev/null
+init_detected >/dev/null
 check "flag off: .chezmoiignore ignores .zshrc" ".zshrc " "$(ignore --override-data "$off")"
 check "flag off: not managed" "" "$(run managed --override-data "$off" | grep -x '.zshrc')"
 run apply --force --override-data "$off" >/dev/null
