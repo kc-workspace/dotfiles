@@ -8,7 +8,8 @@
 > (`home/.featureFlags/`), global settings helpers, and the flags `shell/zsh`, `vcs/git` and the
 > project folders (`config/directories`, `kamontat/directory`, `smartertravel/directory`).
 > Flags are added one at a time; a flag is defined only when something reads it. Sections marked
-> **not built** are still a proposal. Flag names in the v1 sections and in proposals that are not
+> **not built** are still a proposal. Next: [Tools, apps and packages](#tools-apps-and-packages)
+> (installs), then [Secrets](#secrets). Flag names in the v1 sections and in proposals that are not
 > built keep their v1 form (`nvim::cli:install`); they get a `<namespace>/<name>` name when built.
 
 ## Goal
@@ -225,8 +226,51 @@ flag adds its own part from its own directory. `home/dot_gitconfig.tmpl` has one
 (`vcs/git` today), each rendered only while its flag is enabled, so a later flag of another
 namespace (a group flag such as `kamontat/git`, a user identity) works alone or next to `vcs/git`.
 
-Not built: `conflicts`; `packages` (flag → packages per manager, see below); encrypted content
-(`.age`) and 1Password references.
+Not built: `conflicts`; encrypted content (`.age`) and 1Password references
+([Secrets](#secrets)).
+
+#### Flag spec
+
+**Not built.** `spec` lists the values a layer may choose, for the value and for each setting.
+Like `description` and `requires`, it lives only in `_definitions`: layers set `value` and
+`settings` (rule 6), never `spec`. A flag or setting without a spec accepts any value of the
+allowed forms, as today.
+
+```yaml
+_definitions:
+  featureFlags:
+    shell/zsh:
+      spec:
+        settings:
+          ## a list: the allowed values, nothing attached
+          keymap: [auto, emacs, vi]
+          title:
+            mode: [none, path]
+    tools/aws:
+      spec:
+        ## a map: the allowed values, each with fixed data (here the package name per method)
+        value:
+          brew: awscli
+          apk: aws-cli
+          mise: aws-cli
+```
+
+- `spec.value` is a list or a map of the allowed values. `false`, `0` and `""` (off) are always
+  allowed and never listed.
+- `spec.settings` mirrors the shape of `default.settings` (nested maps, not dotted keys); each
+  leaf is a list or a map of the allowed values of that setting. A key that is not a setting fails.
+- A **list** when the choice is all there is; a **map** when each choice carries fixed data.
+  - List items are scalars: the allowed values themselves.
+  - A map key is an allowed value; its map value is a scalar (`brew: awscli`) or a map of fixed
+    data (`brew: {name: awscli, tap: aws/tap}` in block form). That inner map holds scalars or
+    lists of scalars, no deeper map; `{}` when a choice has no data.
+- Rendering fails, naming the flag, the layer and the allowed values, when a layer sets a value or
+  a setting outside its spec. The default must be in the spec too.
+- Without a spec, a scalar setting keeps the type of its default: a layer cannot set a string where
+  the default is an integer.
+- Templates read the data of the chosen value with `cdata/featureFlags/helpers/spec`
+  (`"key" "value"` or `"key" "settings.<dotted key>"`): the map value of the current choice, or
+  nothing for a list.
 
 ### Global settings
 
@@ -243,15 +287,9 @@ Same layers and the same merge as flags. Built in `home/.chezmoitemplates/cdata/
 `platform`, `profile.name` and `profile.variant` select the `_dynamic` layers, so they are read
 from `_overrides.settings` (saved by `chezmoi init`) and cannot be set by `_base` or `_dynamic`.
 
-Candidates to move **out** of `settings` and **into** flags so lite/full becomes plain flag data:
-
-| v1 setting | v2 flag |
-|---|---|
-| `settings.age` | `secret::age:enable` |
-| `settings.onepassword` | `secret::onepassword:enable` |
-
-What stays in `settings`: `profile.name`, `profile.variant`, `platform`, and per-manager behavior
-(`autoupdate`, `autoinstall`, `binpath`, `enabled`).
+What stays in `settings`: `profile.name`, `profile.variant`, `platform`, and per-installer
+behavior (`autoupdate`, `binpath`). The v1 `age` / `onepassword` settings do not become flags; the
+variant decides them (see [Secrets](#secrets)).
 
 ### Merge rules (one table for every layer)
 
@@ -267,30 +305,99 @@ What stays in `settings`: `profile.name`, `profile.variant`, `platform`, and per
   layer drops a list item by not repeating it.
 - Not built: concatenating lists across layers, and `$remove` / `$append`.
 
-### Package managers per platform
+### Tools, apps and packages
 
-Add a platform → managers table to `_definitions`, so a flag's `packages.brew` is ignored where
-brew does not exist (no more `enabled: false` workarounds):
+**Not built.** Replaces the v1 lists per package manager (`dependencies.<manager>.flags.<flag>`)
+and problem 6: one flag per thing to install, and the flag says how.
+
+Namespaces:
+
+| Namespace | What | Example |
+|---|---|---|
+| `tools/*` | command-line tools and shell plugins (like a brew formula) | `tools/aws`, `tools/neovim`, `tools/zsh-autosuggestions` |
+| `apps/*` | desktop apps (like a brew cask); off on `docker` and `actions` | `apps/orbstack` |
+| `packages/*` | fonts and background services | `packages/nerd-font`, `packages/colima` |
+
+A flag of these namespaces installs **and** holds the generic config of what it installs
+(`tools/aws` may write `~/.aws/config` defaults). Config that should not be part of the default
+flag, such as a company's settings, is a separate flag in the group's namespace that requires it:
+`smartertravel/aws` requires `tools/aws`.
+
+**Value is the install method** (a string choice; `""` or `false` is off):
+
+```yaml
+_base:
+  featureFlags:
+    tools/aws:
+      ## the first installer of the platform that tools/aws supports (brew on darwin, apk on alpine)
+      value: true
+      settings:
+        ## extra settings stay in settings
+        version: latest
+    tools/kubectl:
+      ## always mise, on every platform
+      value: mise
+```
+
+- One method per flag, never a list. `true` picks the first installer of
+  `_definitions.platforms.<platform>.installers` that the flag supports, so `_base` can enable a
+  tool once for every platform; a string names the method.
+- Rendering fails when the method is not supported by the flag, or not available on the platform.
+
+**The supported methods are the flag's `spec.value`** ([Flag spec](#flag-spec)), a map from
+method to the package name for that method. For these namespaces `true` is allowed too, as the
+installer pick above:
+
+```yaml
+_definitions:
+  featureFlags:
+    tools/aws:
+      description: AWS CLI, with the generic ~/.aws/config
+      spec:
+        ## <method>: <package name for that method>
+        value:
+          brew: awscli
+          apk: aws-cli
+          mise: aws-cli
+      default:
+        value: false
+        settings:
+          version: latest
+```
+
+**Installers per platform**, in the order `true` tries them:
 
 ```yaml
 _definitions:
   platforms:
-    darwin:        { managers: [brew, mas, mise] }
-    linux/ubuntu:  { managers: [apt, brew, mise] }
-    linux/debian:  { managers: [apt, brew, mise] }
-    linux/alpine:  { managers: [apk, mise] }
+    darwin:
+      installers: [brew, mise, zinit]
+    linux/ubuntu:
+      installers: [apt, mise, zinit]
+    linux/debian:
+      installers: [apt, mise, zinit]
+    linux/alpine:
+      installers: [apk, mise, zinit]
 ```
+
+**One script per installer**, each with its own state file
+([Visible script state](#visible-script-state)): the script lists every enabled flag whose method is
+that installer. An installer with no flag renders no script and no file.
+
+**Bootstrap order.** `mise` and `zinit` are tools too (`tools/mise` installed by brew or apk), so
+installers run in a fixed order: the system installer (`brew`, `apt`, `apk`) first, then `mise`,
+then `zinit`. A flag whose method is `mise` requires `tools/mise` (checked like `requires`).
 
 ### Secrets
 
-**Not built.** Decision so far: the profile variant decides whether encrypted content is decrypted
-and 1Password is read, rather than separate `secret::*` flags. The notes below are the earlier
-proposal.
+**Not built.** Decision: the profile variant decides whether encrypted content (`.age`) is
+decrypted and 1Password is read; there are no `secret/*` flags. `full` reads secrets (1Password
+only on `machine/full`, where the app runs); `none`, `minimal` and `lite` do not.
 
-When a flag needs secret content and `secret::age:enable` / `secret::onepassword:enable` is off:
-
-- `requires: [secret::onepassword:enable]` on the flag makes it **fail** instead of rendering empty.
-- Or mark content `optional: true` to keep today's silent behavior explicitly.
+Still open (problem 4): a flag that needs a secret on a variant without secrets should **fail**
+instead of rendering empty, or mark that content `optional` to keep the silent behavior on purpose.
+Flags waiting for this: git signing and the 1Password git config, the ssh hosts and the 1Password
+ssh agent, the kube and aws configs that hold credentials.
 
 ### Visible script state
 
@@ -310,20 +417,21 @@ content needs:
 ```text
 ~/.local/share/kdf/
   directories.txt               # run_onchange_after_directories.sh.tmpl (built)
-  dependencies-brew.Brewfile    # run_onchange_after_dependencies-brew.sh.tmpl: taps, packages, casks
+  dependencies-brew.Brewfile    # run_onchange_after_dependencies-brew.sh.tmpl: tools/* formulas, apps/* casks
   dependencies-apt.txt          # run_onchange_after_dependencies-apt.sh.tmpl: one package per line, sorted
   dependencies-apk.txt
-  dependencies-mas.txt
+  dependencies-mise.toml
+  dependencies-zinit.txt
 ```
 
-Example diff after enabling `nvim::cli:install`:
+Example diff after enabling `tools/neovim`:
 
 ```diff
 --- a/.local/share/kdf/dependencies-brew.Brewfile
 +++ b/.local/share/kdf/dependencies-brew.Brewfile
  brew "gh"
  brew "git"
-+brew "neovim" # flag: nvim::cli:install
++brew "neovim" # flag: tools/neovim
 ```
 
 Rules (also in AGENTS.md, "Scripts"):
@@ -347,11 +455,12 @@ Rules (also in AGENTS.md, "Scripts"):
   and feed the script from the same template inline (heredoc), using the file only as a record.
 - **Comments show why.** Each line notes its source (`_base`, profile, or `flag: <name>`), which also
   answers "why is this installed here?" (the alpine brew bug would have been visible as
-  `brew "neovim" # flag: nvim::cli:install` in a file that should not exist on alpine).
+  `brew "neovim" # flag: tools/neovim` in a file that should not exist on alpine).
 - **Optional cleanup.** Because the full desired list is a file, removal becomes possible
   (`brew bundle cleanup --file=...`), but keep it opt-in per manager.
-- **Skip managers that do not exist** on the platform: no file is rendered (see the platform →
-  managers table), so `chezmoi managed` also documents which managers a machine uses.
+- **Skip installers that are not used** on the platform: no file is rendered (see
+  [Tools, apps and packages](#tools-apps-and-packages)), so `chezmoi managed` also documents which
+  installers a machine uses.
 
 ### Directory layout
 
@@ -439,8 +548,9 @@ Notes:
   flags only belong in `machine/full`.
 - Platform requirements (e.g. `mise::node:unofficial-builds` on alpine, `wd::vscode*:path` on darwin)
   go in `_dynamic.<platform>.<name>`, not in a variant, so a variant means the same on every platform.
-- For variants to control installs, packages not tied to a flag (the apt / brew / mise lists in
-  `docker.*.yaml` today) must move under flags. Only real prerequisites (zsh, git, gpg) stay in `_base`.
+- For variants to control installs, every package is a `tools/*`, `apps/*` or `packages/*` flag
+  (v1 had loose apt / brew / mise lists in `docker.*.yaml`). The bootstrap prerequisites the apply
+  itself needs (zsh, git) are installed before chezmoi runs, not by a flag.
 - `--override-data-file` stays for one-off changes only. It is not saved (test 03).
 
 ### Commands per scenario
@@ -486,7 +596,7 @@ layers:
 
 | Level | What | How |
 |---|---|---|
-| Schema | Every flag in data is defined; `requires` / `conflicts` are consistent; every `packages.<manager>` exists on some platform | template that renders `_definitions` checks, run in CI |
+| Schema | Every flag in data is defined; `requires` / `conflicts` are consistent; every method in `spec.value` of a `tools/*`, `apps/*` or `packages/*` flag is an installer of some platform | template that renders `_definitions` checks, run in CI |
 | Schema | Every variant listed in `_definitions.profiles` exists as `_dynamic.<platform>.<name>/<variant>` on each platform that has `<name>` | template check, run in CI |
 | Render | Every supported `<platform>.<name>/<variant>` renders all templates and scripts without error | `chezmoi execute-template` / `chezmoi apply --dry-run` with `--override-data-file` per combination, in CI |
 | Flags | Each flag rendered **on** and **off** at least once (pairwise with platforms) | generated override files in CI |
@@ -503,31 +613,37 @@ again after the job created it (the apply path). Not built: the generated on / o
 
 ## Migration plan
 
-The source was restarted empty and is rebuilt one flag at a time, so steps 1, 2 and 6 are done
-and the rest happens per flag.
+The source was restarted empty and is rebuilt one flag at a time; there is no v1 code path to
+remove and no v1 `chezmoi.yaml` to convert (a v1 machine runs `chezmoi init` again).
 
-1. Add `_definitions` and the one merge rule (see
-   [Merge rules](#merge-rules-one-table-for-every-layer)). **Done.**
-2. Convert `settings.featureFlags` list → `featureFlags` map. **Done** (no v1 list is read).
-3. Move flag → package mappings into `_definitions.featureFlags.<flag>.packages`.
-4. Add `cdata/dependencies/render` and the `~/.local/share/kdf/dependencies-<manager>.*` state
-   files (one per script; location decided: `~/.local/share/kdf/`, see
-   [Visible script state](#visible-script-state)); switch dependency scripts to the hash + thin
-   install command.
-5. Move `age` / `onepassword` to `secret/*` flags; add `profile.variant` and per-variant data;
-   update README and CI (`--promptString "variant=full"` on main). `profile.variant` and CI are
-   **done** (`.github/workflows/main.yaml`: `lite` on a pull request, `full` on a push); the
-   `actions/*` layers are still empty, so both variants apply the same files today.
-6. Rename directories (`.content/flags` → `.featureFlags`, templates → `cdata/`). **Done.**
-7. Add CI render matrix; then remove v1 code paths.
-8. Migrate cached `chezmoi.yaml` (`_overrides.settings.featureFlags` list) — users must re-run
-   `chezmoi init` or the template converts the old list.
+Done:
+
+- `_definitions`, the one merge rule, flags as a map, `cdata/` and `.featureFlags/` layout.
+- Profiles and variants (`profile.variant` prompt, every `_dynamic` layer).
+- CI: `lite` on a pull request, `full` on a push, real apply, `chezmoi verify`, `kdf-verify.sh`,
+  MegaLinter.
+- Visible script state (`directories.txt`), flags `shell/zsh`, `vcs/git`, `config/directories`,
+  `kamontat/directory`, `smartertravel/directory`.
+
+Next, in order:
+
+1. **Installs**: flag `spec`, `_definitions.platforms.<platform>.installers`, the `tools/*`, `apps/*`,
+   `packages/*` namespaces, one script and state file per installer
+   ([Tools, apps and packages](#tools-apps-and-packages)). First flags: `tools/mise`, `tools/neovim`.
+2. **Secrets**: age and 1Password per variant, fail instead of empty ([Secrets](#secrets)).
+3. **Group flags** on top: `kamontat/git`, `kamontat/ssh`, `smartertravel/git`,
+   `smartertravel/aws`, ...
+4. **The rest of v1** (`docs/data-v1.yaml`): nvim plugins, zinit plugins, ai tools, kube, aws-vpn,
+   wd paths.
+5. **CI render matrix**: each flag on and off at least once; docker bake for ubuntu, debian, alpine.
 
 ## Open questions
 
-- Work flags (`*::stm:*`): part of `machine/full`, a separate variant, or chosen per machine with the
-  flag prompt? They are both secret and work-only, a second axis next to variant.
+- Work flags (v1 `*::stm:*`) are `smartertravel/*` flags. Where are they enabled: in
+  `machine/full`, or per machine through `_overrides`? They need secrets and only belong on a work
+  machine.
 - Unclassified flags: `ai::copilot:enable`; does `kube::personal:config` hold secrets; does
   `git::sign:config` need 1Password?
 - Should `docker` and `actions` profiles share a base (both non-interactive)?
-- Dependency scripts: move to `run_onchange_after_`, or keep `before_` with inline rendering?
+- Install scripts: `run_onchange_after_` (state file exists first; check nothing needs a tool before
+  the files are written), or `before_` with the list rendered inline?
