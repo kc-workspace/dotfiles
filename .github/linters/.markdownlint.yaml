@@ -1,7 +1,7 @@
 ## markdownlint: the style of the existing docs. Read by MegaLinter (MARKDOWN_MARKDOWNLINT, through
 ## MARKDOWN_MARKDOWNLINT_CONFIG_FILE in .mega-linter.yml) and by `mise run linters:markdownlint`
 ## (same markdownlint-cli version, pinned in .mise/config.toml). Files left out:
-## .markdownlintignore.
+## .markdownlintignore at the repository root.
 ## Rules: https://github.com/DavidAnson/markdownlint#rules--aliases
 
 default: true

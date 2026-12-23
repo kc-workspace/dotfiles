@@ -1,10 +1,13 @@
 ## MegaLinter (https://megalinter.io), run by the job `lint` of .github/workflows/main.yaml with
 ## the flavor documentation. Opt-in: only the linters listed in ENABLE_LINTERS run. Each reads its
-## own config file at the repository root, the same file `mise run linters` uses locally:
+## own config file in .github/linters (MegaLinter's default LINTER_RULES_PATH), the same file
+## `mise run linters` uses locally:
 ##   ACTION_ACTIONLINT      no config file (actionlint defaults; runs shellcheck on `run:` too)
 ##   BASH_SHELLCHECK        no config file (shellcheck defaults, `--external-sources`)
-##   YAML_YAMLLINT          .yamllint.yml
-##   MARKDOWN_MARKDOWNLINT  .markdownlint.yaml, files left out in .markdownlintignore
+##   YAML_YAMLLINT          .github/linters/.yamllint.yml
+##   MARKDOWN_MARKDOWNLINT  .github/linters/.markdownlint.yaml; files left out: .markdownlintignore
+##                          at the repository root (markdownlint-cli reads it from there itself)
+## MegaLinter looks at the repository root before .github/linters: no linter config at the root.
 ## Go templates (*.tmpl) are not linted: no enabled linter reads that extension.
 ## Configuration: https://megalinter.io/latest/config-file/
 
@@ -14,8 +17,7 @@ ENABLE_LINTERS:
   - YAML_YAMLLINT
   - MARKDOWN_MARKDOWNLINT
 
-## Config files at the repository root, not in .github/linters.
-LINTER_RULES_PATH: .
+## The default name is .markdownlint.json; the config is YAML, like the other files.
 MARKDOWN_MARKDOWNLINT_CONFIG_FILE: .markdownlint.yaml
 
 ## Every tracked file on every run; locally (docker) also skip what git ignores.

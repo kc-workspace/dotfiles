@@ -1,8 +1,0 @@
-#!/usr/bin/env bash
-#MISE description="actionlint on .github/workflows (also shellcheck on every run:)"
-
-## mise run linters:actionlint
-
-set -euo pipefail
-root="$(cd "$(dirname "$0")/../../.." && pwd)"
-exec "$root/scripts/linters.sh" actionlint "$@"

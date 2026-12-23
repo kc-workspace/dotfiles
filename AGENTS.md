@@ -12,9 +12,9 @@ the layout, the data model and the helpers; [docs/REDESIGN.md](docs/REDESIGN.md)
 - Keep the host guard intact: without `/etc/kdf-sandbox`, `home/.chezmoi.yaml.tmpl` must fail and
   `home/.chezmoiignore` must render `**` and nothing else. New ignore patterns and helper calls go
   in the marker-present branch.
-- Only `sandbox/Dockerfile` and the marker step of `.github/workflows/main.yaml` create the marker,
-  both on a system that is thrown away. Never create it on a real machine, and never from a
-  template, a script or a task of this source.
+- Only the `sandbox` target of `docker/*.Dockerfile` and the marker step of
+  `.github/workflows/main.yaml` create the marker, both on a system that is thrown away. Never
+  create it on a real machine, and never from a template, a script or a task of this source.
 - Write probes as bash script files. Do not define short chezmoi-like function names in an
   interactive shell: they can collide with the owner's aliases.
 
@@ -39,12 +39,13 @@ both) runs both suites, a real `chezmoi init --apply` on the runner (no `--purge
 checked by kdf-verify.sh) and `~/.local/bin/kdf-verify.sh`
 (installed by that apply). Keep its job names `lite` and `full`: they are the required status
 checks. The job `lint` runs MegaLinter with only the four linters of `.mega-linter.yml`; their
-configs are `.yamllint.yml` and `.markdownlint.yaml` (actionlint, shellcheck: defaults), and
+configs are in `.github/linters/` (`.yamllint.yml`, `.markdownlint.yaml`; actionlint, shellcheck:
+defaults; `.markdownlintignore` stays at the root, where markdownlint-cli reads it), and
 `.mise/config.toml` pins the versions of the MegaLinter release the action uses: change both
 together (the job's first step, `mise run linters:pins`, fails until they agree).
 MegaLinter is configured only in `.mega-linter.yml`: no MegaLinter setting in the workflow (no
 `env:` at workflow level or on the lint job or its steps, in any spelling of the key, no `with:` on
-the action, and nothing in the lint job or `scripts/check-megalinter-pins.sh` writing
+the action, and nothing in the lint job or `.mise/tasks/linters/pins.sh` writing
 `$GITHUB_ENV`; `lite` and `full` may use it); `tests/source/08-ci-linters.sh` fails on any.
 Fix what a linter reports. Turn a rule off for the whole repository in its config file, with the
 reason above it. An inline directive (`# shellcheck disable=...`, `# yamllint disable-line ...`)
@@ -119,8 +120,13 @@ flag is enabled) and their cases to `tests/source/06-apply-verify.sh`.
 
 - Versions are calver. `.chezmoiversion` and `.mise/config.toml` pin chezmoi; keep them equal.
 - mise: tools in `.mise/config.toml` (no root `mise.toml`), tasks as file tasks in `.mise/tasks/`
-  (`<group>/<name>` is the task `<group>:<name>`, `<group>/_default` is `<group>`). A task file is
-  a thin wrapper that runs a script of `scripts/` or `sandbox/`.
+  (`<group>/<name>.sh` is the task `<group>:<name>`, `<group>/_default.sh` is `<group>`). A task
+  file holds its own code and ends in `.sh` (shellcheck and MegaLinter pick files by extension);
+  code that tasks share is a library in `.mise/lib/<group>.sh`, sourced. No `scripts/` directory.
+- Docker: one Dockerfile per OS family in `docker/` (`debian.Dockerfile` for ubuntu and debian,
+  `alpine.Dockerfile`), each with its ignore file next to it (`<name>.Dockerfile.dockerignore`)
+  and the repository root as build context. Only the OS block differs; everything from
+  `## ---- shared ----` on is the same in both (`tests/source/10-docker.sh`).
 - Comments, by purpose:
   - `{{/* */}}`: internal, chezmoi-specific notes (rendering, helpers, the host guard, how the
     source works). Not installed.

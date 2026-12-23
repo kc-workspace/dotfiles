@@ -1,0 +1,3 @@
+## Build context is the repository root; keep local state out of the image.
+.git
+.claude

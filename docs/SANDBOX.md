@@ -9,9 +9,13 @@ How your edits get in: the repo is mounted **read-only** at `/opt/kdf`, and the 
 into `~/.local/share/chezmoi` every second (`rsync --delete`, `.git` and `.claude` excluded). Edit
 on the host; the container sees it within a second. Nothing is ever written to the host repo.
 
-The image (`sandbox/Dockerfile`) has the OS, user `kamontat` with passwordless sudo, chezmoi at
-the version in `.chezmoiversion`, and the marker file `/etc/kdf-sandbox`. Nothing is applied at
-build time. The image is never pushed.
+The image is the target `sandbox` of `docker/debian.Dockerfile` (ubuntu, debian) or
+`docker/alpine.Dockerfile` (alpine), built with the repository root as context. It has the OS, user
+`kamontat` with passwordless sudo, chezmoi at the version in `.chezmoiversion`, and the marker file
+`/etc/kdf-sandbox`. Nothing is applied at build time. The image is never pushed.
+
+`sandbox:start` and `sandbox:stop` are the mise tasks `.mise/tasks/sandbox/start.sh` and
+`stop.sh`; what they share (target parsing, which Dockerfile) is in `.mise/lib/sandbox.sh`.
 
 > This is the **only** place on your machine where this source applies. Without the marker file
 > `chezmoi init` fails and every target is ignored (host guard, see the

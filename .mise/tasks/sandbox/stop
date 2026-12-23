@@ -1,9 +1,0 @@
-#!/usr/bin/env bash
-#MISE description="Stop and remove the sandbox (all sandboxes when no target is given)"
-#USAGE arg "[args]..." help="[ubuntu|debian|alpine] [docker|machine|actions]" var=#true double_dash="automatic"
-
-## mise run sandbox:stop [ubuntu|debian|alpine] [docker|machine|actions]
-
-set -euo pipefail
-root="$(cd "$(dirname "$0")/../../.." && pwd)"
-exec "$root/sandbox/sandbox.sh" stop "$@"

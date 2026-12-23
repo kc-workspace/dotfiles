@@ -6,7 +6,7 @@
 # shellcheck source=SCRIPTDIR/../chezmoi/lib.sh
 source "$(dirname "${BASH_SOURCE[0]}")/../chezmoi/lib.sh"
 
-## host guard marker: only the sandbox image (sandbox/Dockerfile) and the runner of a CI job
+## host guard marker: only the sandbox image (docker/*.Dockerfile) and the runner of a CI job
 ## (.github/workflows/main.yaml) have it
 # shellcheck disable=SC2034 # used by the test scripts
 MARKER="/etc/kdf-sandbox"

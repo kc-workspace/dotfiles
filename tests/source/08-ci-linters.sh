@@ -3,9 +3,10 @@
 ## CI and linters: what .github/workflows/main.yaml must keep (triggers, the apply without
 ## --purge-binary and the `chezmoi verify` after it in both jobs, the MegaLinter job), that
 ## .mega-linter.yml enables exactly the four linters, that .mise/config.toml pins the versions of
-## the same MegaLinter release, that the mise tasks (.mise/tasks/) wrap the scripts, and how
-## scripts/linters.sh (`mise run linters`) picks files and reports a failure. The linters are
-## replaced by stubs: no linter needs to be installed.
+## the same MegaLinter release, the mise layout (tasks as *.sh files in .mise/tasks/, shared code
+## in .mise/lib/, no scripts/), and how the linters tasks (`mise run linters`, .mise/lib/linters.sh)
+## pick files and report a failure. The linters are replaced by stubs: no linter needs to be
+## installed.
 
 # shellcheck disable=SC2016 # workflow text in single quotes is meant literally
 # shellcheck source=SCRIPTDIR/lib.sh
@@ -81,7 +82,7 @@ check "no condition on the event" "" "$(job lint | grep -E '^    if:')"
 check "steps: the pin check, then MegaLinter" \
   "Set up repository Check MegaLinter pins Lint" \
   "$(job lint | sed -n 's/^      - \(name: \)\{0,1\}//p' | sed 's/^\*checkout$/Set up repository/' | one_line)"
-check "the pin check runs scripts/check-megalinter-pins.sh" "run: scripts/check-megalinter-pins.sh" \
+check "the pin check runs the task file directly (no mise on the runner)" "run: .mise/tasks/linters/pins.sh" \
   "$(job lint | sed -n '/name: Check MegaLinter pins/,/run:/p' | grep 'run:' | sed 's/^ *//')"
 check "no step of the lint job has a condition" "" "$(job lint | grep -E '^        if:')"
 ## MegaLinter is configured only in .mega-linter.yml: it also reads its settings from the
@@ -138,7 +139,7 @@ check "no with: in the lint job (MegaLinter has no inputs)" "" \
 ## $GITHUB_ENV carries over to the later steps of the same job only: the lint job and the pin
 ## script it runs must not touch it; lite and full may
 check "nothing in the lint job or the pin script writes \$GITHUB_ENV (it would set env for MegaLinter)" "" \
-  "$(job lint | grep -n 'GITHUB_ENV'; grep -n 'GITHUB_ENV' "$REPO/scripts/check-megalinter-pins.sh")"
+  "$(job lint | grep -n 'GITHUB_ENV'; grep -n 'GITHUB_ENV' "$tasks_dir/linters/pins.sh")"
 check ".mega-linter.yml enables exactly the four linters" \
   "- ACTION_ACTIONLINT - BASH_SHELLCHECK - YAML_YAMLLINT - MARKDOWN_MARKDOWNLINT" \
   "$(block ENABLE_LINTERS "$megalinter" | grep '^  - ' | xargs)"
@@ -147,7 +148,7 @@ check ".mega-linter.yml disables no linter (opt-in only)" "" \
 ## every setting, exactly: an added FILTER_REGEX_EXCLUDE, a linter ARGUMENTS or CONFIG_FILE, or
 ## VALIDATE_ALL_CODEBASE: false could quietly lint fewer files or nothing
 check ".mega-linter.yml: exactly these settings (a new one needs this test)" \
-  "ENABLE_LINTERS: - ACTION_ACTIONLINT - BASH_SHELLCHECK - YAML_YAMLLINT - MARKDOWN_MARKDOWNLINT LINTER_RULES_PATH: . MARKDOWN_MARKDOWNLINT_CONFIG_FILE: .markdownlint.yaml VALIDATE_ALL_CODEBASE: true IGNORE_GITIGNORED_FILES: true FORMATTERS_DISABLE_ERRORS: false APPLY_FIXES: none GITHUB_COMMENT_REPORTER: false GITHUB_STATUS_REPORTER: false EMAIL_REPORTER: false FILEIO_REPORTER: false CONFIG_REPORTER: false FLAVOR_SUGGESTIONS: false PRINT_ALPACA: false SHOW_ELAPSED_TIME: true" \
+  "ENABLE_LINTERS: - ACTION_ACTIONLINT - BASH_SHELLCHECK - YAML_YAMLLINT - MARKDOWN_MARKDOWNLINT MARKDOWN_MARKDOWNLINT_CONFIG_FILE: .markdownlint.yaml VALIDATE_ALL_CODEBASE: true IGNORE_GITIGNORED_FILES: true FORMATTERS_DISABLE_ERRORS: false APPLY_FIXES: none GITHUB_COMMENT_REPORTER: false GITHUB_STATUS_REPORTER: false EMAIL_REPORTER: false FILEIO_REPORTER: false CONFIG_REPORTER: false FLAVOR_SUGGESTIONS: false PRINT_ALPACA: false SHOW_ELAPSED_TIME: true" \
   "$(grep -v -e '^ *##' -e '^ *$' "$megalinter" | sed 's/^ *//' | one_line)"
 ## a linter error must fail the job: no DISABLE_ERRORS (global or per linter), and formatter
 ## errors (markdownlint) count as errors
@@ -156,7 +157,12 @@ check ".mega-linter.yml: the only *DISABLE_ERRORS* setting is FORMATTERS_DISABLE
 check ".mega-linter.yml points markdownlint at .markdownlint.yaml" \
   "MARKDOWN_MARKDOWNLINT_CONFIG_FILE: .markdownlint.yaml" \
   "$(grep '^MARKDOWN_MARKDOWNLINT_CONFIG_FILE:' "$megalinter")"
-for file in .yamllint.yml .markdownlint.yaml .markdownlintignore; do
+check ".mega-linter.yml keeps the default LINTER_RULES_PATH (.github/linters)" "" \
+  "$(grep -v '^ *##' "$megalinter" | grep -n 'RULES_PATH')"
+## MegaLinter reads a config at the repository root before the one in .github/linters
+check "no linter config at the repository root (it would win over .github/linters)" "" \
+  "$(cd "$REPO" && ls -d .yamllint* .markdownlint.* .markdownlintrc .shellcheckrc 2>/dev/null)"
+for file in .github/linters/.yamllint.yml .github/linters/.markdownlint.yaml .markdownlintignore; do
   check "config file $file exists" "yes" "$([ -s "$REPO/$file" ] && echo yes || echo no)"
 done
 
@@ -180,20 +186,32 @@ check "no other mise config at the root (.mise.toml, mise.local.toml)" "" \
   "$(cd "$REPO" && ls -d .mise.toml mise.local.toml .mise.local.toml 2>/dev/null)"
 check ".mise/config.toml defines no task (tasks are files in .mise/tasks/)" "" \
   "$(grep -n '^\[tasks' "$mise_config")"
-## task_exec <task file> - the exec line of a file task (its only command)
-task_exec() { sed -n 's/^exec //p' "$tasks_dir/$1"; }
+tasks=(sandbox/start.sh sandbox/stop.sh linters/_default.sh linters/pins.sh linters/actionlint.sh
+  linters/shellcheck.sh linters/yamllint.sh linters/markdownlint.sh)
+check "exactly these task files" "$(printf '%s\n' "${tasks[@]}" | LC_ALL=C sort | one_line)" \
+  "$(cd "$tasks_dir" && find . -type f | sed 's|^\./||' | LC_ALL=C sort | one_line)"
 check "task files are executable" "yes" "$(
-  for f in sandbox/start sandbox/stop linters/_default linters/pins linters/actionlint \
-    linters/shellcheck linters/yamllint linters/markdownlint; do
-    [ -x "$tasks_dir/$f" ] || echo "no: $f"
-  done | grep . || echo yes
+  for f in "${tasks[@]}"; do [ -x "$tasks_dir/$f" ] || echo "no: $f"; done | grep . || echo yes
 )"
-check "task sandbox:start runs sandbox.sh start with every argument" \
-  '"$root/sandbox/sandbox.sh" start "$@"' "$(task_exec sandbox/start)"
-check "task sandbox:stop runs sandbox.sh stop with every argument" \
-  '"$root/sandbox/sandbox.sh" stop "$@"' "$(task_exec sandbox/stop)"
-check "task linters:pins runs the pin check" '"$root/scripts/check-megalinter-pins.sh" "$@"' \
-  "$(task_exec linters/pins)"
+check "task files have a mise description" "yes" "$(
+  for f in "${tasks[@]}"; do grep -q '^#MISE description=' "$tasks_dir/$f" || echo "no: $f"; done | grep . || echo yes
+)"
+check "libraries in .mise/lib: linters.sh, sandbox.sh, sourced (not executable)" \
+  "linters.sh sandbox.sh" \
+  "$(cd "$REPO/.mise/lib" && for f in *; do [ -x "$f" ] || printf '%s\n' "$f"; done | one_line)"
+## sources <task file> - the library a task sources
+sources() { sed -n 's|^source "$(dirname "$0")/../../lib/\(.*\)"$|\1|p' "$tasks_dir/$1"; }
+check "linters tasks source .mise/lib/linters.sh" "linters.sh linters.sh linters.sh linters.sh linters.sh" \
+  "$(for t in _default actionlint shellcheck yamllint markdownlint; do sources "linters/$t.sh"; done | one_line)"
+check "sandbox tasks source .mise/lib/sandbox.sh" "sandbox.sh sandbox.sh" \
+  "$( (sources sandbox/start.sh; sources sandbox/stop.sh) | one_line)"
+check "task linters runs linters_main with every argument" 'linters_main "$@"' \
+  "$(grep '^linters_main' "$tasks_dir/linters/_default.sh")"
+for t in actionlint shellcheck yamllint markdownlint; do
+  check "task linters:$t runs only $t" "linters_main $t" "$(grep '^linters_main' "$tasks_dir/linters/$t.sh")"
+done
+check "no scripts/ or sandbox/ directory (tasks hold the code)" "" \
+  "$(cd "$REPO" && ls -d scripts sandbox 2>/dev/null)"
 ## the list mise prints, when mise is installed (not on the CI runner or in the sandbox images)
 if command -v mise >/dev/null 2>&1 && (cd "$REPO" && mise --version) >/dev/null 2>&1; then
   listed="$(cd "$REPO" && MISE_TRUSTED_CONFIG_PATHS="$REPO" mise tasks ls --no-header 2>/dev/null |
@@ -206,7 +224,7 @@ else
 fi
 
 log ""
-log "-- .yamllint.yml encodes the YAML rules of AGENTS.md"
+log "-- .github/linters/.yamllint.yml encodes the YAML rules of AGENTS.md"
 ## flatten <file> - one line per scalar of a simple block YAML file: <path>=<value>, list items as
 ## <path>[]=<value>; comments and blank lines skipped
 flatten() {
@@ -225,13 +243,13 @@ flatten() {
 }
 check "yamllint config: exactly these rules (a changed rule needs this test and AGENTS.md)" \
   "extends=default rules.braces.forbid=non-empty rules.brackets.forbid=false rules.line-length.max=100 rules.comments-indentation.level=error rules.comments.level=error rules.document-start=disable rules.truthy.level=error rules.truthy.allowed-values[]=\"true\" rules.truthy.allowed-values[]=\"false\" rules.truthy.check-keys=false" \
-  "$(flatten "$REPO/.yamllint.yml" | one_line)"
+  "$(flatten "$REPO/.github/linters/.yamllint.yml" | one_line)"
 ## from the repository, so a mise shim finds the version .mise/config.toml pins
 if (cd "$REPO" && yamllint --version) >/dev/null 2>&1; then
   ## yamllint_ok <yaml> - "ok" when yamllint accepts the text with the repository config
   yamllint_ok() {
     printf '%s\n' "$1" >"$EXP_DIR/case.yaml"
-    (cd "$REPO" && yamllint --config-file .yamllint.yml "$EXP_DIR/case.yaml") >/dev/null 2>&1 &&
+    (cd "$REPO" && yamllint --config-file .github/linters/.yamllint.yml "$EXP_DIR/case.yaml") >/dev/null 2>&1 &&
       echo ok || echo rejected
   }
   ## 100 columns: "key: " and 95 characters
@@ -253,12 +271,12 @@ else
 fi
 
 log ""
-log "-- scripts/linters.sh with stub linters"
-## a copy of the repository files the script reads, as a git repository with a few files
+log "-- linters tasks (.mise/lib/linters.sh) with stub linters"
+## a copy of the repository files the tasks read, as a git repository with a few files
 repo="$EXP_DIR/repo"
-mkdir -p "$repo/scripts" "$repo/.github/workflows" "$repo/docs" "$repo/bin" "$repo/home"
-cp "$REPO/scripts/linters.sh" "$repo/scripts/"
-mkdir -p "$repo/.mise/tasks"
+mkdir -p "$repo/.mise/tasks" "$repo/.mise/lib" "$repo/.github/workflows" "$repo/docs" "$repo/bin" \
+  "$repo/home"
+cp "$REPO/.mise/lib/linters.sh" "$repo/.mise/lib/"
 cp -R "$tasks_dir/linters" "$repo/.mise/tasks/"
 printf 'on: push\n' >"$repo/.github/workflows/ci.yaml"
 printf 'a: 1\n' >"$repo/docs/data.yml"
@@ -285,13 +303,14 @@ exit "\${STUB_FAIL_$tool:-0}"
 EOF
   chmod +x "$stubs/$tool"
 done
-## lint [env...] -- [args...] - run the copied script with the stubs first on PATH; prints the status
+## lint [env...] -- [args...] - run the copied task linters with the stubs first on PATH; prints the
+## status
 lint() {
   local envs=() rc=0
   while [ "$1" != "--" ]; do envs+=("$1") && shift; done
   shift
   rm -f "$EXP_DIR"/args.*
-  env ${envs[@]+"${envs[@]}"} PATH="$stubs:$PATH" bash "$repo/scripts/linters.sh" "$@" \
+  env ${envs[@]+"${envs[@]}"} PATH="$stubs:$PATH" bash "$repo/.mise/tasks/linters/_default.sh" "$@" \
     >/dev/null 2>"$EXP_DIR/stderr" || rc=$?
   printf '%s' "$rc"
 }
@@ -301,12 +320,12 @@ check "all pass: status 0" "0" "$(lint --)"
 check "all: each of the four ran" "actionlint markdownlint shellcheck yamllint" \
   "$(for f in "$EXP_DIR"/args.*; do printf '%s\n' "${f##*/args.}"; done | one_line)"
 check "actionlint: the workflow files" ".github/workflows/ci.yaml" "$(args actionlint)"
-check "shellcheck: *.sh, new files too; not a bash file without extension, *.tmpl or ignored" \
-  "--external-sources lib.sh new.sh scripts/linters.sh" "$(args shellcheck | tr ' ' '\n' | LC_ALL=C sort | one_line)"
-check "yamllint: *.yml and *.yaml with .yamllint.yml, not *.tmpl" \
-  "--config-file .yamllint.yml .github/workflows/ci.yaml docs/data.yml" "$(args yamllint)"
-check "markdownlint: *.md with .markdownlint.yaml" \
-  "--config .markdownlint.yaml README.md" "$(args markdownlint)"
+check "shellcheck: *.sh (the task files too), new files; not a bash file without extension, *.tmpl or ignored" \
+  "--external-sources .mise/lib/linters.sh .mise/tasks/linters/_default.sh .mise/tasks/linters/actionlint.sh .mise/tasks/linters/markdownlint.sh .mise/tasks/linters/pins.sh .mise/tasks/linters/shellcheck.sh .mise/tasks/linters/yamllint.sh lib.sh new.sh" "$(args shellcheck | tr ' ' '\n' | LC_ALL=C sort | one_line)"
+check "yamllint: *.yml and *.yaml with .github/linters/.yamllint.yml, not *.tmpl" \
+  "--config-file .github/linters/.yamllint.yml .github/workflows/ci.yaml docs/data.yml" "$(args yamllint)"
+check "markdownlint: *.md with .github/linters/.markdownlint.yaml" \
+  "--config .github/linters/.markdownlint.yaml README.md" "$(args markdownlint)"
 check "one linter fails: status 1" "1" "$(lint STUB_FAIL_yamllint=1 --)"
 check "one linter fails: the others still run" "yes" \
   "$([ -f "$EXP_DIR/args.markdownlint" ] && [ -f "$EXP_DIR/args.actionlint" ] && echo yes || echo no)"
@@ -315,12 +334,12 @@ check "one linter by name: only that one runs" "0 (not run)" \
   "$(lint -- shellcheck) $(args yamllint)"
 check "unknown linter: status 2, nothing runs" "2 (not run)" "$(lint -- eslint) $(args actionlint)"
 
-## the file tasks around it (what `mise run linters` and `mise run linters:<name>` start)
-## task <file> - run a copied task file with the stubs first on PATH; prints the status
+## each task file as mise starts it (`mise run linters`, `mise run linters:<name>`)
+## task <file> - run a copied task file (without .sh) with the stubs first on PATH; prints the status
 task() {
   local rc=0
   rm -f "$EXP_DIR"/args.*
-  PATH="$stubs:$PATH" "$repo/.mise/tasks/$1" >/dev/null 2>"$EXP_DIR/stderr" || rc=$?
+  PATH="$stubs:$PATH" "$repo/.mise/tasks/$1.sh" >/dev/null 2>"$EXP_DIR/stderr" || rc=$?
   printf '%s' "$rc"
 }
 ran() { for f in "$EXP_DIR"/args.*; do [ -e "$f" ] && printf '%s\n' "${f##*/args.}"; done | one_line; }
@@ -334,12 +353,12 @@ for linter in actionlint shellcheck yamllint markdownlint; do
 done
 
 log ""
-log "-- scripts/check-megalinter-pins.sh with stub git, curl and docker"
+log "-- task linters:pins (.mise/tasks/linters/pins.sh) with stub git, curl and docker"
 ## the CI step needs GitHub and docker; here stubs answer from STUB_* variables, by default what
 ## the real ones answer for the pins of the repository (every pin agrees)
 pins="$EXP_DIR/pins"
-mkdir -p "$pins/scripts" "$pins/.github/workflows" "$pins/.mise" "$pins/stubs"
-cp "$REPO/scripts/check-megalinter-pins.sh" "$pins/scripts/"
+mkdir -p "$pins/.mise/tasks/linters" "$pins/.github/workflows" "$pins/stubs"
+cp "$tasks_dir/linters/pins.sh" "$pins/.mise/tasks/linters/"
 cp "$workflow" "$pins/.github/workflows/"
 cp "$mise_config" "$pins/.mise/config.toml"
 sha="$(sed -n 's|^ *uses: oxsecurity/megalinter/flavors/documentation@\([0-9a-f]*\) .*|\1|p' "$workflow")"
@@ -365,7 +384,7 @@ printf '%s\nbuilt with go\nShellCheck - shell script analysis tool\nversion: %s\
   "$STUB_ACTIONLINT" "$STUB_SHELLCHECK" "$STUB_YAMLLINT" "$STUB_MARKDOWNLINT"
 STUB
 chmod +x "$pins/stubs/"*
-## pins_check [VAR=value...] [-- args...] - run the copied script with the stubs; prints the status
+## pins_check [VAR=value...] [-- args...] - run the copied task with the stubs; prints the status
 pins_check() {
   local envs=() rc=0
   while [ "$#" -gt 0 ] && [ "$1" != "--" ]; do envs+=("$1") && shift; done
@@ -373,7 +392,7 @@ pins_check() {
   env PATH="$pins/stubs:$PATH" STUB_TAG_SHA="$sha" STUB_IMAGE="$image" \
     STUB_ACTIONLINT="$(pinned actionlint)" STUB_SHELLCHECK="$(pinned shellcheck)" \
     STUB_YAMLLINT="$(pinned pypi:yamllint)" STUB_MARKDOWNLINT="$(pinned npm:markdownlint-cli)" \
-    ${envs[@]+"${envs[@]}"} bash "$pins/scripts/check-megalinter-pins.sh" "$@" \
+    ${envs[@]+"${envs[@]}"} bash "$pins/.mise/tasks/linters/pins.sh" "$@" \
     >"$EXP_DIR/pins.out" 2>&1 || rc=$?
   printf '%s' "$rc"
 }

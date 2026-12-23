@@ -1,8 +1,0 @@
-#!/usr/bin/env bash
-#MISE description="markdownlint on the Markdown files (.markdownlint.yaml, .markdownlintignore)"
-
-## mise run linters:markdownlint
-
-set -euo pipefail
-root="$(cd "$(dirname "$0")/../../.." && pwd)"
-exec "$root/scripts/linters.sh" markdownlint "$@"
