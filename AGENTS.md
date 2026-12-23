@@ -65,7 +65,9 @@ flag is enabled) and their cases to `tests/source/06-apply-verify.sh`.
   a dotted key.
 - Name a list setting in the plural (`paths`, `pathPrefixes`), a single value in the singular
   (`keymap`, `size`). A choice is a string setting with named values (`title.mode: none | path`),
-  not a boolean, when more values may follow.
+  not a boolean, when more values may follow. List the named values in the flag's `spec` (only in
+  `_definitions`): a list, or a map when each value carries fixed data.
+- A scalar setting keeps the type of its default in every layer.
 - Disabled when `value` is `false`, `0` or `""`; enabled otherwise.
 - Later layer wins: `default` < `_base` < `_dynamic.<platform>.<name>` <
   `_dynamic.<platform>.<name>/<variant>` < `_overrides`. Maps merge per key; scalars and lists are

@@ -3,6 +3,12 @@ _definitions:
     ## --- shell --------------------------------------------------------------
     shell/zsh:
       description: Core zsh config (~/.zshrc); no plugin manager, plugins or tool integrations
+      ## allowed values of the settings below (see docs/REDESIGN.md, Flag spec)
+      spec:
+        settings:
+          keymap: [auto, emacs, vi]
+          title:
+            mode: [none, path]
       default:
         value: false
         settings:

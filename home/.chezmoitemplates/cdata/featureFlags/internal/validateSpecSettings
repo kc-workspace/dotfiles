@@ -1,0 +1,39 @@
+{{- /*
+  internal: check spec.settings (or a map nested in it) of a definition against the settings of
+  its default. Fails the render with the flag and the path of the spec; renders nothing.
+    path    dotted path of this map in the data (_definitions.featureFlags.<flag>.spec.settings...)
+    spec    the map to check
+    shape   the same map in default.settings: it names the settings and says which ones are maps
+    prefix  dotted setting name of the map ("" for spec.settings, "history." below it)
+  A map setting takes a map of specs for its keys; a scalar setting takes a leaf (validateSpecLeaf);
+  a list setting takes none.
+
+  {{ includeTemplate "cdata/featureFlags/internal/validateSpecSettings" (dict "flag" "shell/zsh" "path" $path "spec" $spec "shape" $shape "prefix" "") }}
+*/ -}}
+
+{{- $flag := .flag -}}
+{{- $path := .path -}}
+{{- $shape := .shape -}}
+{{- $prefix := .prefix -}}
+{{- $where := printf "feature flag %q (%s)" $flag $path -}}
+{{- if not (kindIs "map" $.spec) -}}
+  {{- fail (printf "%s must be a map that mirrors default.settings, got %s" $where (includeTemplate "cdata/featureFlags/internal/typeOf" $.spec)) -}}
+{{- end -}}
+{{- $defined := list -}}
+{{- range keys $shape | sortAlpha -}}
+  {{- $defined = append $defined (printf "%s%s" $prefix .) -}}
+{{- end -}}
+{{- range $key, $leaf := $.spec -}}
+  {{- $name := printf "%s%s" $prefix $key -}}
+  {{- if not (hasKey $shape $key) -}}
+    {{- fail (printf "%s: %q is not a setting of _definitions.featureFlags.%s.default.settings (defined: %s)" $where $name $flag (join ", " $defined | default "none")) -}}
+  {{- end -}}
+  {{- $expected := get $shape $key -}}
+  {{- if kindIs "map" $expected -}}
+    {{- includeTemplate "cdata/featureFlags/internal/validateSpecSettings" (dict "flag" $flag "path" (printf "%s.%s" $path $key) "spec" $leaf "shape" $expected "prefix" (printf "%s." $name)) -}}
+  {{- else if kindIs "slice" $expected -}}
+    {{- fail (printf "%s: setting %q is a list: a spec is for a scalar setting (or the keys of a map setting)" $where $name) -}}
+  {{- else -}}
+    {{- includeTemplate "cdata/featureFlags/internal/validateSpecLeaf" (dict "flag" $flag "path" (printf "%s.%s" $path $key) "leaf" $leaf "off" false) -}}
+  {{- end -}}
+{{- end -}}

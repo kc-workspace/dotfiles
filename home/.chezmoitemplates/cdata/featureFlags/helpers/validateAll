@@ -1,9 +1,9 @@
 {{- /*
   Check every flag name in _definitions (<namespace>/<name>, usable as a directory) and every
-  `featureFlags` entry of every layer, active or not: _definitions (each default),
-  _base, every _dynamic.<platform>.<layer> and _overrides. Each flag name must be defined in
-  _definitions.featureFlags and each entry must pass the value / settings rules
-  (internal/validate). Fails the render naming the flag and the layer; renders nothing.
+  `featureFlags` entry of every layer, active or not: _definitions (each spec, internal/validateSpec, and
+  each default), _base, every _dynamic.<platform>.<layer> and _overrides. Each flag name must be
+  defined in _definitions.featureFlags and each entry must pass the value / settings rules and the
+  spec of the definition (internal/validate). Fails the render naming the flag and the layer; renders nothing.
   Called once from .chezmoiignore (marker-present branch), so apply / diff / status / managed
   all run it; a single template does not need to call it.
 
@@ -34,7 +34,7 @@
   {{- end -}}
 {{- end -}}
 
-{{- /* settings shape each definition allows; the defaults are entries too */ -}}
+{{- /* settings shape and spec of each definition; the defaults are entries too */ -}}
 {{- $allowed := dict -}}
 {{- range $flag, $definition := $definitions -}}
   {{- /* the name is also a directory (.featureFlags/<flag>/), on every platform */ -}}
@@ -56,8 +56,13 @@
   {{- if kindIs "map" (get $default "settings") -}}
     {{- $shape = get $default "settings" -}}
   {{- end -}}
-  {{- $_ := set $allowed $flag $shape -}}
-  {{- includeTemplate "cdata/featureFlags/internal/validate" (dict "flag" $flag "layer" $defaultLayer "entry" $default "shape" $shape) -}}
+  {{- $spec := dict -}}
+  {{- if hasKey $definition "spec" -}}
+    {{- $spec = get $definition "spec" -}}
+    {{- includeTemplate "cdata/featureFlags/internal/validateSpec" (dict "flag" $flag "spec" $spec "shape" $shape) -}}
+  {{- end -}}
+  {{- $_ := set $allowed $flag (dict "shape" $shape "spec" $spec) -}}
+  {{- includeTemplate "cdata/featureFlags/internal/validate" (dict "flag" $flag "layer" $defaultLayer "entry" $default "shape" $shape "spec" $spec) -}}
 {{- end -}}
 
 {{- range $layer, $flags := $layers -}}
@@ -69,6 +74,6 @@
     {{- if not (hasKey $definitions $flag) -}}
       {{- fail (printf "feature flag %q (%s) is not defined: add it to _definitions.featureFlags (home/.chezmoidata/_definitions/featureFlags/<namespace>.yaml) or fix the name" $flag $where) -}}
     {{- end -}}
-    {{- includeTemplate "cdata/featureFlags/internal/validate" (dict "flag" $flag "layer" $where "entry" $entry "shape" (get $allowed $flag)) -}}
+    {{- includeTemplate "cdata/featureFlags/internal/validate" (dict "flag" $flag "layer" $where "entry" $entry "shape" (get $allowed $flag).shape "spec" (get $allowed $flag).spec) -}}
   {{- end -}}
 {{- end -}}

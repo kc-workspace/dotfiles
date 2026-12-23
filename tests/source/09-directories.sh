@@ -111,7 +111,7 @@ for short in PS p-s '' 'p s'; do
   path_fails "shortName: \"$short\"" "$short_e; got \"$short\"" smartertravel/directory \
     "$(flag_override smartertravel/directory "{\"settings\":{\"shortName\":\"$short\"}}")"
 done
-path_fails "name: not a string" 'feature flag "kamontat/directory": setting "name" must be string here, got integer' \
+path_fails "name: not a string" 'feature flag "kamontat/directory" (_overrides.featureFlags.kamontat/directory): setting "name" must be string like its default' \
   kamontat/directory "$(flag_override kamontat/directory '{"settings":{"name":1}}')"
 path_fails "unknown setting" 'setting "folder" is not defined' \
   kamontat/directory "$(flag_override kamontat/directory '{"settings":{"folder":"x"}}')"
