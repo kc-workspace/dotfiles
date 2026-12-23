@@ -460,7 +460,7 @@ check "both disabled, nothing installed: verified" "status 0: 21 passed, 0 faile
 check "both disabled: listed, not checked" "yes yes" \
   "$(has_line "$output" "  tools/mise") $(has_line "$output" "  tools/neovim")"
 ## the mise method of tools/neovim is excluded on alpine (10): render it for debian
-render_bin "$EXP_DIR/nvimmise" --override-data '{"_overrides":{"settings":{"platform":"linux/debian"},"featureFlags":{"tools/neovim":{"value":"mise"}}}}'
+render_bin "$EXP_DIR/nvimmise" --override-data '{"_overrides":{"settings":{"platform":"linux/debian","profile":{"name":"docker","variant":"lite"}},"featureFlags":{"tools/neovim":{"value":"mise"}}}}'
 script="$EXP_DIR/nvimmise/kdf-verify.sh"
 check "tools/neovim with method mise: bash -n" "status=0" "$(bash -n "$script" 2>&1 && echo status=0)"
 check "tools/neovim with method mise: nvim through mise, the mise state file" "nvim_method='mise'|kdf_check \"nvim (mise which nvim)\"|" \

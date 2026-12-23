@@ -132,7 +132,7 @@ done
 check "linux/alpine: tools/mise apk" '"apk"' "$(method_on tools/mise linux/alpine docker lite)"
 check "linux/alpine: tools/neovim apk" '"apk"' "$(method_on tools/neovim linux/alpine docker lite)"
 check "disabled: empty" '""' "$(method_on tools/neovim linux/alpine docker none)"
-mise_first='{"_definitions":{"platforms":{"linux/debian":{"installers":["mise","apt","zinit"]}}},"_overrides":{"settings":{"platform":"linux/debian"}}}'
+mise_first='{"_definitions":{"platforms":{"linux/debian":{"installers":["mise","apt","zinit"]}}},"_overrides":{"settings":{"platform":"linux/debian","profile":{"name":"docker","variant":"lite"}}}}'
 check "true follows the platform order: mise first picks mise for tools/neovim" '"mise"' \
   "$(method tools/neovim --override-data "$mise_first")"
 check "true skips an installer the flag does not support: tools/mise has no mise, picks apt" '"apt"' \
@@ -140,7 +140,7 @@ check "true skips an installer the flag does not support: tools/mise has no mise
 check "true skips a method excluded on the platform: mise first on alpine, tools/neovim picks apk" '"apk"' \
   "$(method tools/neovim --override-data '{"_definitions":{"platforms":{"linux/alpine":{"installers":["mise","apk","zinit"]}}}}')"
 ## nvim_mise: tools/neovim with the mise method, on debian (mise is excluded for it on alpine)
-nvim_mise='{"_overrides":{"settings":{"platform":"linux/debian"},"featureFlags":{"tools/neovim":{"value":"mise"}}}}'
+nvim_mise='{"_overrides":{"settings":{"platform":"linux/debian","profile":{"name":"docker","variant":"lite"}},"featureFlags":{"tools/neovim":{"value":"mise"}}}}'
 check "a string names the method: tools/neovim mise (debian)" '"mise"' "$(method tools/neovim --override-data "$nvim_mise")"
 for platform in "darwin machine full" "linux/ubuntu docker lite"; do
   # shellcheck disable=SC2086 # split into the three arguments
@@ -177,11 +177,11 @@ check_fails "true with no installer of the platform the flag supports" \
 check_fails "method mise without tools/mise" \
   'feature flag "tools/neovim" is enabled with install method "mise", which requires "tools/mise", which is disabled' \
   "$(cat "$EXP_SRC/dot_local/share/kdf/dependencies-mise.toml.tmpl")" \
-  --override-data '{"_overrides":{"settings":{"platform":"linux/debian"},"featureFlags":{"tools/mise":{"value":false},"tools/neovim":{"value":"mise"}}}}'
+  --override-data '{"_overrides":{"settings":{"platform":"linux/debian","profile":{"name":"docker","variant":"lite"}},"featureFlags":{"tools/mise":{"value":false},"tools/neovim":{"value":"mise"}}}}'
 check_fails "method mise without tools/mise: the apt state file fails too" \
   'which requires "tools/mise", which is disabled' \
   "$(cat "$EXP_SRC/dot_local/share/kdf/dependencies-apt.txt.tmpl")" \
-  --override-data '{"_overrides":{"settings":{"platform":"linux/debian"},"featureFlags":{"tools/mise":{"value":false},"tools/neovim":{"value":"mise"}}}}'
+  --override-data '{"_overrides":{"settings":{"platform":"linux/debian","profile":{"name":"docker","variant":"lite"}},"featureFlags":{"tools/mise":{"value":false},"tools/neovim":{"value":"mise"}}}}'
 check_fails "tools/neovim mise on alpine: excluded, with the platform and the reason" \
   'feature flag "tools/neovim": install method "mise" does not work on platform "linux/alpine": mise installs the glibc build of neovim, and there is no musl build for alpine' \
   "$(cat "$EXP_SRC/dot_local/share/kdf/dependencies-apk.txt.tmpl")" \
@@ -304,7 +304,7 @@ data_fails "extrepo outside apt" "$data_where: unknown key \"extrepo\" (allowed:
 check_fails "extrepo with a bad name" \
   'feature flag "tools/mise" (_definitions.featureFlags.tools/mise.spec.value.apt): extrepo must be an extrepo repository name' \
   "$(cat "$EXP_SRC/dot_local/share/kdf/dependencies-apt.txt.tmpl")" \
-  --override-data '{"_overrides":{"settings":{"platform":"linux/debian"}},"_definitions":{"featureFlags":{"tools/mise":{"spec":{"value":{"apt":{"name":"mise","extrepo":"a b"}}}}}}}'
+  --override-data '{"_overrides":{"settings":{"platform":"linux/debian","profile":{"name":"docker","variant":"lite"}}},"_definitions":{"featureFlags":{"tools/mise":{"spec":{"value":{"apt":{"name":"mise","extrepo":"a b"}}}}}}}'
 
 log ""
 log "-- state files per platform"
@@ -370,12 +370,13 @@ check "apt: packages and extrepo repositories" "packages=('mise' 'neovim')|repos
   "$(grep -e '^packages=' -e '^repos=' <<<"$rendered" | tr '\n' '|')"
 check "apt: hash is the sha256sum of the state lines" "$(sha_lines apt --override-data "$over")" "$(hash_of "$rendered")"
 check "apt without extrepo: empty repos" "repos=()" \
-  "$(grep '^repos=' <<<"$(script apt --override-data '{"_overrides":{"settings":{"platform":"linux/debian"},"featureFlags":{"tools/mise":{"value":false}}}}')")"
+  "$(grep '^repos=' <<<"$(script apt --override-data '{"_overrides":{"settings":{"platform":"linux/debian","profile":{"name":"docker","variant":"lite"}},"featureFlags":{"tools/mise":{"value":false}}}}')")"
 over="$(profile_override darwin machine full)"
 rendered="$(script brew --override-data "$over")"
 check "brew: bash -n" "status=0" "$(bash -n <<<"$rendered" 2>&1 && echo status=0)"
+## chezmoi cleans the path: a TMPDIR ending in / (macOS) gives a // in $EXP_DIR
 check "brew: brew bundle on the state file, no upgrade" \
-  "brewfile='$EXP_DIR/dst/.local/share/kdf/dependencies-brew.Brewfile'|\"\$brew\" bundle install --no-upgrade --file=\"\$brewfile\"|" \
+  "brewfile='$(printf '%s' "$EXP_DIR" | tr -s /)/dst/.local/share/kdf/dependencies-brew.Brewfile'|\"\$brew\" bundle install --no-upgrade --file=\"\$brewfile\"|" \
   "$(grep -e '^brewfile=' -e 'bundle install' <<<"$rendered" | tr '\n' '|')"
 check "brew: hash is the sha256sum of the state lines" "$(sha_lines brew --override-data "$over")" "$(hash_of "$rendered")"
 rendered="$(script mise --override-data "$nvim_mise")"
