@@ -282,7 +282,9 @@ _definitions:
   nothing for a list (and for an off value). `helpers/get` returns the spec as `spec`.
 - A spec is for a scalar setting (or the keys of a map setting): a spec on a list setting fails.
   A list leaf compares type and value (`3` is not `"3"`); a map key is a string, so a map leaf
-  allows strings only. An off value listed in `spec.value` (`false`, `0`, `""`) fails.
+  allows strings only: in `spec.settings` it needs a string setting (use a list spec otherwise).
+- An empty leaf (`[]` or `{}`) fails. An off value listed in `spec.value` (`false`, `0`, `""`)
+  fails, also as a map key (YAML `false:` and `0:` become the keys `"false"` and `"0"`).
 - Not built: `true` as an allowed value (the installer pick of
   [Tools, apps and packages](#tools-apps-and-packages)).
 

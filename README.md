@@ -183,8 +183,10 @@ most 100 columns) and for the empty map `{}`; never for a map with content (chec
   maps, no dotted keys); a spec key that is not a setting, or that is a list setting, fails. A leaf
   is a **list** of the allowed scalars, or a **map** from allowed value to fixed data: a scalar or
   a map of scalars and lists of scalars (`{}` for no data, no deeper map). A list compares type
-  and value (`3` is not `"3"`); a map key is a string. The off values `false`, `0` and `""` are
-  always allowed for `value` and never listed. The default must be in the spec too.
+  and value (`3` is not `"3"`); a map key is a string, so a map leaf in `spec.settings` needs a
+  string setting (use a list otherwise). An empty leaf (`[]` or `{}`) fails. The off values
+  `false`, `0` and `""` are always allowed for `value` and never listed, not even as a map key
+  (YAML `false:` and `0:`). The default must be in the spec too.
 
   ```yaml
   spec:
