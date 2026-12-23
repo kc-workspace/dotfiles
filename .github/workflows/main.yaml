@@ -141,7 +141,7 @@ jobs:
         ## The pinned commit is the commit of its tag, the action runs the image .mise/config.toml
         ## names, and that image has the linter versions it pins (what `mise run linters` uses).
         ## The image is already pulled: the runner pulls a docker action's image at job start.
-        run: scripts/check-megalinter-pins.sh
+        run: .mise/tasks/linters/pins.sh
       - name: Lint
         ## MegaLinter, flavor documentation (it has all four linters). Opt-in: .mega-linter.yml
         ## enables only actionlint, shellcheck, yamllint and markdownlint, each with its config file

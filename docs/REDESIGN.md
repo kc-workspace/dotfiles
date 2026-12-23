@@ -2,7 +2,7 @@
 
 > Status: **in progress**. The data lives in `home/.chezmoidata/`; `docs/data-v1.yaml` is the v1
 > data dump, for comparison. chezmoi behavior the design relies on: `tests/chezmoi/`. Try it only
-> in the sandbox: `sandbox/README.md`.
+> in the sandbox: `docs/SANDBOX.md`.
 >
 > Built: data layers, profiles and variants, the feature flag model with its helpers, flag content
 > (`home/.featureFlags/`), the flag spec, global settings helpers, and the flags `shell/zsh`,

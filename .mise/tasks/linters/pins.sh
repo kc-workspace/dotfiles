@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
+#MISE description="Check that the MegaLinter action, its image and the pins in .mise/config.toml agree (network, docker)"
 
 ## Checks that the MegaLinter pins agree, so `mise run linters` runs what the CI job `lint` runs.
-## Run by that job before MegaLinter; locally `mise run linters:pins`. Needs the network (GitHub)
-## and docker, so it is not part of tests/ (tests/source/08-ci-linters.sh runs it with stubs).
+## Run by that job before MegaLinter (as .mise/tasks/linters/pins.sh: the runner has no mise);
+## locally `mise run linters:pins`. Needs the network (GitHub) and docker, so it is not part of
+## tests/ (tests/source/08-ci-linters.sh runs it with stubs).
 ##   1. the commit the action is pinned to in .github/workflows/main.yaml is the commit of the tag
 ##      in the comment after it (`uses: oxsecurity/megalinter/flavors/<flavor>@<sha>  # <tag>`)
 ##   2. the image the action runs at that commit (flavors/<flavor>/action.yml) is the image named
@@ -10,7 +12,7 @@
 ##   3. the versions of actionlint, shellcheck, yamllint and markdownlint-cli in that image equal
 ##      the versions .mise/config.toml pins
 ##
-## Usage: scripts/check-megalinter-pins.sh (no arguments)
+## Usage: .mise/tasks/linters/pins.sh (no arguments)
 ##
 ## Environment (for the tests):
 ##   MEGALINTER_REPO_URL  git repository of the action (default: GitHub)
@@ -22,7 +24,7 @@
 
 set -euo pipefail
 
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../../.."
 
 repo_url="${MEGALINTER_REPO_URL:-https://github.com/oxsecurity/megalinter.git}"
 raw_url="${MEGALINTER_RAW_URL:-https://raw.githubusercontent.com/oxsecurity/megalinter}"
@@ -30,7 +32,7 @@ workflow=".github/workflows/main.yaml"
 mise_config=".mise/config.toml"
 
 [ "$#" -eq 0 ] || {
-  sed -n '13p' "$0" | sed 's/^## //' >&2
+  sed -n '15p' "$0" | sed 's/^## //' >&2
   exit 2
 }
 

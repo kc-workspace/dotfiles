@@ -1,8 +1,0 @@
-#!/usr/bin/env bash
-#MISE description="shellcheck on the shell scripts"
-
-## mise run linters:shellcheck
-
-set -euo pipefail
-root="$(cd "$(dirname "$0")/../../.." && pwd)"
-exec "$root/scripts/linters.sh" shellcheck "$@"

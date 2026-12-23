@@ -10,7 +10,7 @@ mise run sandbox:start alpine --apply   # init + apply, then a shell in the cont
 mise run sandbox:stop                   # throw it away
 ```
 
-More in [`sandbox/README.md`](sandbox/README.md).
+More in [`docs/SANDBOX.md`](docs/SANDBOX.md).
 
 ## Tests
 

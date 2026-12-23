@@ -1,8 +1,0 @@
-#!/usr/bin/env bash
-#MISE description="Run every linter of the CI job lint (MegaLinter) with its config; fails when one fails"
-
-## mise run linters: all four linters (scripts/linters.sh all)
-
-set -euo pipefail
-root="$(cd "$(dirname "$0")/../../.." && pwd)"
-exec "$root/scripts/linters.sh" all "$@"

@@ -33,16 +33,19 @@ Without a flag, `apply` always writes `~/.local/bin/kdf-verify.sh`, the check of
 .chezmoiversion                     # pinned chezmoi version
 .github/workflows/main.yaml         # CI: jobs lite (pull request), full (push), lint; see Tests
 .mega-linter.yml                    # CI job lint: MegaLinter, only the four linters below
-.yamllint.yml                       # yamllint config (YAML rules of AGENTS.md)
-.markdownlint.yaml                  # markdownlint config; .markdownlintignore: files left out
+.github/linters/                    # linter configs (MegaLinter's default place)
+  .yamllint.yml                     # yamllint config (YAML rules of AGENTS.md)
+  .markdownlint.yaml                # markdownlint config
+.markdownlintignore                 # files markdownlint leaves out (markdownlint-cli reads it at the root)
 .mise/config.toml                   # mise: tools and linter versions (no root mise.toml)
-.mise/tasks/                        # mise file tasks: sandbox:start / sandbox:stop, linters, linters:<name>
-scripts/linters.sh                  # the linters of the job lint, locally (mise run linters)
-scripts/check-megalinter-pins.sh    # job lint: action commit = tag, image and versions = .mise/config.toml
+.mise/tasks/                        # mise file tasks (*.sh): sandbox:start / sandbox:stop, linters, linters:<name>
+  linters/pins.sh                   # job lint: action commit = tag, image and versions = .mise/config.toml
+.mise/lib/                          # code the tasks share: linters.sh (files and runs, as MegaLinter), sandbox.sh
+docker/                             # sandbox images: debian.Dockerfile (ubuntu, debian), alpine.Dockerfile
 docs/
   REDESIGN.md                       # the design
+  SANDBOX.md                        # the docker sandbox: with the CI runner the only place this source applies
   data-v1.yaml                      # v1 data dump, for comparison
-sandbox/                            # docker sandbox; with the CI runner the only place this source applies
 tests/
   chezmoi/                          # chezmoi behavior the design relies on
   source/                           # checks on the real source (host guard, helpers, flags, kdf-verify.sh)
@@ -84,14 +87,15 @@ mise run sandbox:start alpine --apply   # init + apply, then a shell in the cont
 mise run sandbox:stop                   # throw it away
 ```
 
-Three ways to start (init + apply, init only, raw) are in [`sandbox/README.md`](sandbox/README.md).
+Three ways to start (init + apply, init only, raw) are in [`docs/SANDBOX.md`](docs/SANDBOX.md).
 
 ## Host guard
 
 A root-owned marker file, `/etc/kdf-sandbox`, says "this system may be changed". Two things create
-it, both on a system that is thrown away: the sandbox image (`sandbox/Dockerfile`) and one step of
-the CI jobs (`.github/workflows/main.yaml`, on the GitHub runner). Nothing a real machine runs
-creates it: no template, script or task of this source. Without it:
+it, both on a system that is thrown away: the sandbox image (target `sandbox` of
+`docker/*.Dockerfile`) and one step of the CI jobs (`.github/workflows/main.yaml`, on the GitHub
+runner). Nothing a real machine runs creates it: no template, script or task of this source.
+Without it:
 
 1. `home/.chezmoi.yaml.tmpl` fails first, so `chezmoi init` cannot write a config.
 2. `home/.chezmoiignore` ignores every target (`**`), so on a machine that already has a
@@ -338,8 +342,9 @@ bash tests/source/run-all.sh    # the real home/: host guard, helpers, flags, da
 | `05-data-resolves.sh` | every flag entry of every layer is valid (`validateAll`, with negative cases); every defined flag resolves for every `_dynamic` layer combination |
 | `06-apply-verify.sh` | `~/.local/bin/kdf-verify.sh`: not managed and refusing to run without the marker; in the sandbox, managed and executable, equal to a fresh render, refuses arguments, checks each `KDF_VERIFY_EXPECT_*` (alone, all three, mismatch, empty), the information, flags and summary parts, no colors without a terminal, the helper files (managed, missing), passes on the home a real apply leaves, fails on the right check for each other saved answer and each broken config or `~/.zshrc` or `~/.gitconfig`, and skips each while its flag is disabled; the `<group>/directory` folder checks (passes, folder removed or a file, flag disabled, `smartertravel/directory` enabled, another root; the state file missing, without the line, with another folder) |
 | `07-vcs-git.sh` | `~/.gitconfig`: every key git reads (exactly the managed sections, none of the left-out ones), off by default, both settings, rejected settings (`editor` with a control character, `defaultBranch` against the `git check-ref-format --branch` rules); the apply path only in the sandbox (not written and an existing file left alone while disabled) |
-| `08-ci-linters.sh` | CI and linters: pull request bases `main` / `feat/v2-redesign`, push branches, jobs `lite`, `full`, `lint`, no `--purge-binary`, `chezmoi verify --exclude scripts` between the apply and kdf-verify.sh in both jobs, the `KDF_VERIFY_EXPECT_*` values per job, no `continue-on-error`, MegaLinter pinned with exactly the four linters, exactly the settings of `.mega-linter.yml` and none from the workflow (`env` or `with:` in any spelling of the key, `$GITHUB_ENV` in the lint job), no way to turn errors off, the pin check before it, `.mise/config.toml` pins of the same release and tasks that run all four or one, the `.yamllint.yml` rules (and on sample files when yamllint is on `PATH`), `scripts/linters.sh` with stub linters (files picked, one failure fails the run, the others still run), `scripts/check-megalinter-pins.sh` with stub git, curl and docker, the mise layout (no root `mise.toml`, tasks only as files in `.mise/tasks/`, each wrapper runs its script with every argument, `mise tasks` lists all of them when mise is on `PATH`) |
+| `08-ci-linters.sh` | CI and linters: pull request bases `main` / `feat/v2-redesign`, push branches, jobs `lite`, `full`, `lint`, no `--purge-binary`, `chezmoi verify --exclude scripts` between the apply and kdf-verify.sh in both jobs, the `KDF_VERIFY_EXPECT_*` values per job, no `continue-on-error`, MegaLinter pinned with exactly the four linters, exactly the settings of `.mega-linter.yml` and none from the workflow (`env` or `with:` in any spelling of the key, `$GITHUB_ENV` in the lint job), no way to turn errors off, the pin check before it, `.mise/config.toml` pins of the same release and tasks that run all four or one, the linter configs in `.github/linters/` (default `LINTER_RULES_PATH`, none at the root), the `.yamllint.yml` rules (and on sample files when yamllint is on `PATH`), the linters tasks with stub linters (files picked, the task files included, one failure fails the run, the others still run), the task `linters:pins` with stub git, curl and docker, the mise layout (no root `mise.toml`, exactly the task files in `.mise/tasks/`, all `*.sh`, executable, with a description, the libraries in `.mise/lib/` sourced by their tasks, no `scripts/` or `sandbox/`, `mise tasks` lists all of them when mise is on `PATH`) |
 | `09-directories.sh` | `config/directories`, `kamontat/directory`, `smartertravel/directory`: enabled per layer combination, `cdata/directories/helpers/path` (the `root` and `name` allowlist: a rejected case for each character group, empty, `.` and `..` segments; `shortName`), `requires`, the state file `~/.local/share/kdf/directories.txt` per layer combination (header only for docker `none`, fixed order, overrides), the script (one `mkdir -p` per state line, empty when none, its hash changes exactly when the list does, run with bash on a temp HOME: creates, never removes); the apply path only in the sandbox (folders created and equal to the state file, `diff` shows a removed state line, an empty script runs nothing, disabling a flag leaves its folder and files, the recovery command for a folder deleted by hand) |
+| `10-docker.sh` | `docker/`: exactly the two Dockerfiles with their ignore files, stages `base` and `sandbox`, the shared section the same in both, the marker only in `sandbox`, chezmoi from `.chezmoiversion`, no profile env in the image; the Dockerfile and container name `sandbox:start` picks per distro and profile |
 
 On the host the marker is missing, so the apply path is skipped. In the sandbox the same scripts
 are at `~/.local/share/chezmoi/tests/`:
@@ -452,22 +457,23 @@ mise run sandbox:stop ubuntu actions
 
 The job `lint` runs [MegaLinter](https://megalinter.io) (flavor `documentation`, action pinned to
 a commit) with `.mega-linter.yml`, the only place for MegaLinter settings (the workflow passes it
-no `env` or `with:`). It is opt-in: exactly four linters run, each with its config file at the
-repository root. Go templates (`*.tmpl`) are not linted.
+no `env` or `with:`). It is opt-in: exactly four linters run, each with its config file in
+`.github/linters/` (MegaLinter's default `LINTER_RULES_PATH`; it looks at the repository root
+first, so no linter config goes there). Go templates (`*.tmpl`) are not linted.
 
 | Linter | Files | Config |
 |---|---|---|
 | actionlint | `.github/workflows/*` (and shellcheck on every `run:`) | defaults |
 | shellcheck | `*.sh`, `*.bash`, `*.dash`, `*.ksh` (not a file without extension, whatever its shebang) | defaults, `--external-sources` |
-| yamllint | `*.yml`, `*.yaml` | `.yamllint.yml`: the YAML rules of [AGENTS.md](AGENTS.md) |
-| markdownlint | `*.md` less `.markdownlintignore` (`CHANGELOG.md`, generated) | `.markdownlint.yaml` |
+| yamllint | `*.yml`, `*.yaml` | `.github/linters/.yamllint.yml`: the YAML rules of [AGENTS.md](AGENTS.md) |
+| markdownlint | `*.md` less `.markdownlintignore` (`CHANGELOG.md`, generated) | `.github/linters/.markdownlint.yaml` |
 
 ```shell
 mise run linters                 # all four, status 1 when any fails (each one still runs)
 mise run linters:yamllint        # one: actionlint, shellcheck, yamllint, markdownlint
 ```
 
-The tasks run `scripts/linters.sh`, which picks the files the way MegaLinter does (tracked files
+The tasks source `.mise/lib/linters.sh`, which picks the files the way MegaLinter does (tracked files
 plus new ones git does not ignore). mise installs the linters at the versions pinned in
 `.mise/config.toml`, the versions in the MegaLinter image of the pinned release
 (`ghcr.io/oxsecurity/megalinter-documentation:<tag>`). For v10.2.0: actionlint 1.7.12,
@@ -480,7 +486,7 @@ Two checks keep these pins in step with CI:
 
 - `tests/source/08-ci-linters.sh` (offline): `.mise/config.toml` names the tag of the action's
   comment.
-- The first step of the job `lint`, `scripts/check-megalinter-pins.sh` (needs GitHub and docker,
+- The first step of the job `lint`, `.mise/tasks/linters/pins.sh` (needs GitHub and docker,
   so it is not in `tests/`; the test runs it with stubs): the pinned commit is the commit of its
   tag, the action at that commit runs the image `.mise/config.toml` names, and that image has the
   four versions `.mise/config.toml` pins. Run it locally with `mise run linters:pins`.
