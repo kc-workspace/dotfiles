@@ -3,6 +3,18 @@ _definitions:
     ## --- shell --------------------------------------------------------------
     shell/zsh:
       description: Core zsh config (~/.zshrc); no plugin manager, plugins or tool integrations
+      ## allowed values of the settings below (see docs/REDESIGN.md, Flag spec)
+      spec:
+        settings:
+          ## <keymap>: the option of `bindkey` that selects it (auto: none, zsh decides)
+          keymap:
+            auto: {}
+            emacs:
+              bindkey: -e
+            vi:
+              bindkey: -v
+          title:
+            mode: [none, path]
       default:
         value: false
         settings:

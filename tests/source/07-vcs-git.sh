@@ -142,8 +142,8 @@ gitconfig_fails "editor: carriage return" "$e, got \"vim\\r\"" '{"editor":"vim\r
 gitconfig_fails "editor: NUL" "$e, got \"vim\\x00\"" '{"editor":"vim\u0000"}'
 gitconfig_fails "editor: tab" "$e, got \"vim\\t-f\"" '{"editor":"vim\t-f"}'
 gitconfig_fails "editor: DEL" "$e, got \"vim\\x7f\"" '{"editor":"vim\u007f"}'
-gitconfig_fails "editor: not a string" 'setting "editor" must be string here, got boolean' '{"editor":true}'
-gitconfig_fails "defaultBranch: not a string" 'setting "defaultBranch" must be string here, got integer' '{"defaultBranch":1}'
+gitconfig_fails "editor: not a string" 'setting "editor" must be string like its default ("vim"), got boolean' '{"editor":true}'
+gitconfig_fails "defaultBranch: not a string" 'setting "defaultBranch" must be string like its default ("main"), got integer' '{"defaultBranch":1}'
 gitconfig_fails "unknown setting" 'setting "pullRebase" is not defined' '{"pullRebase":true}'
 
 log ""

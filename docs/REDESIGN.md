@@ -5,8 +5,9 @@
 > in the sandbox: `sandbox/README.md`.
 >
 > Built: data layers, profiles and variants, the feature flag model with its helpers, flag content
-> (`home/.featureFlags/`), global settings helpers, and the flags `shell/zsh`, `vcs/git` and the
-> project folders (`config/directories`, `kamontat/directory`, `smartertravel/directory`).
+> (`home/.featureFlags/`), the flag spec, global settings helpers, and the flags `shell/zsh`,
+> `vcs/git` and the project folders (`config/directories`, `kamontat/directory`,
+> `smartertravel/directory`).
 > Flags are added one at a time; a flag is defined only when something reads it. Sections marked
 > **not built** are still a proposal. Next: [Tools, apps and packages](#tools-apps-and-packages)
 > (installs), then [Secrets](#secrets). Flag names in the v1 sections and in proposals that are not
@@ -180,11 +181,13 @@ Resolution for flag `F` (built: `home/.chezmoitemplates/cdata/featureFlags/`, te
    map of settings. Maps nest at most 2 levels below `settings` (`settings.a.b.c`); a list holds
    scalars only. A layer can only set keys (at any level) that
    `_definitions.featureFlags.F.default.settings` defines. A key that is a map in the definition
-   is a map in every layer, and a scalar or list key never becomes a map. Keys have no dot.
+   is a map in every layer, and a scalar or list key never becomes a map. Keys have no dot. A
+   scalar setting without a spec keeps the type of its default.
 5. **Enabled**: disabled when `value` is `false`, `0` or `""`; enabled otherwise. So the strings
    `"false"` and `"0"` are enabled, and so is `-1`.
 6. Rendering fails, naming the flag, the layer and the allowed forms, when: `F` is not in
-   `_definitions`; a layer breaks rule 3 or 4, or has a key other than `value` / `settings`; `F` is
+   `_definitions`; a layer breaks rule 3 or 4, or has a key other than `value` / `settings`; a
+   value or a setting is outside its [spec](#flag-spec); `F` is
    enabled and a flag in its `requires` is not (checked through the whole chain; a cycle fails too).
 
 Templates read flags only through the helpers (all take `(dict "context" . "flag" "<flag>")`;
@@ -192,10 +195,11 @@ all but `content` return JSON, so pipe to `fromJson`):
 
 | Helper | Returns |
 |---|---|
-| `cdata/featureFlags/helpers/get` | `{name, description, enabled, value, settings, requires}` |
+| `cdata/featureFlags/helpers/get` | `{name, description, enabled, value, settings, requires, spec}` |
 | `cdata/featureFlags/helpers/isEnabled` | `true` / `false` |
 | `cdata/featureFlags/helpers/value` | the value |
 | `cdata/featureFlags/helpers/setting` (`"key" "<key>"`, optional `"type" "boolean\|integer\|string\|list\|map"`) | one setting; a dotted key reads a nested one (`history.size`); a list stays a list; fails on another type when `type` is given |
+| `cdata/featureFlags/helpers/spec` (`"key" "value"` or `"key" "settings.<key>"`) | fixed data of the current choice of a map spec; nothing for a list spec or an off value ([Flag spec](#flag-spec)) |
 | `cdata/featureFlags/helpers/content` (`"name" "<file without extension>"`) | plain text of a content file of the flag; nothing while the flag is disabled |
 
 Integers come back as `int64`; sprig functions that need `int` (`until`, `repeat`) take `(int $n)`.
@@ -231,10 +235,17 @@ Not built: `conflicts`; encrypted content (`.age`) and 1Password references
 
 #### Flag spec
 
-**Not built.** `spec` lists the values a layer may choose, for the value and for each setting.
-Like `description` and `requires`, it lives only in `_definitions`: layers set `value` and
-`settings` (rule 6), never `spec`. A flag or setting without a spec accepts any value of the
-allowed forms, as today.
+Built in `home/.chezmoitemplates/cdata/featureFlags/` (`internal/validateSpec`,
+`validateSpecSettings`, `validateSpecLeaf`, `specAllows`, the checks in `validate` and
+`validateSettings`, and `helpers/spec`), tested by `tests/source/02-feature-flags.sh`; first user:
+`shell/zsh`: `keymap` is a map (each keymap with its `bindkey` option, read by
+`general-bind.tmpl` through `helpers/spec`), `title.mode` a list; the spec is the only check of
+both.
+
+`spec` lists the values a layer may choose, for the value and for each setting. Like
+`description` and `requires`, it lives only in `_definitions`: layers set `value` and `settings`
+(rule 6), never `spec`. A flag or setting without a spec accepts any value of the
+allowed forms (a scalar setting of the type of its default).
 
 ```yaml
 _definitions:
@@ -242,9 +253,15 @@ _definitions:
     shell/zsh:
       spec:
         settings:
-          ## a list: the allowed values, nothing attached
-          keymap: [auto, emacs, vi]
+          ## a map: the allowed values, each with fixed data (here the option of `bindkey`)
+          keymap:
+            auto: {}
+            emacs:
+              bindkey: -e
+            vi:
+              bindkey: -v
           title:
+            ## a list: the allowed values, nothing attached
             mode: [none, path]
     tools/aws:
       spec:
@@ -270,7 +287,14 @@ _definitions:
   the default is an integer.
 - Templates read the data of the chosen value with `cdata/featureFlags/helpers/spec`
   (`"key" "value"` or `"key" "settings.<dotted key>"`): the map value of the current choice, or
-  nothing for a list.
+  nothing for a list (and for an off value). `helpers/get` returns the spec as `spec`.
+- A spec is for a scalar setting (or the keys of a map setting): a spec on a list setting fails.
+  A list leaf compares type and value (`3` is not `"3"`); a map key is a string, so a map leaf
+  allows strings only: in `spec.settings` it needs a string setting (use a list spec otherwise).
+- An empty leaf (`[]` or `{}`) fails. An off value listed in `spec.value` (`false`, `0`, `""`)
+  fails, also as a map key (YAML `false:` and `0:` become the keys `"false"` and `"0"`).
+- Not built: `true` as an allowed value (the installer pick of
+  [Tools, apps and packages](#tools-apps-and-packages)).
 
 ### Global settings
 

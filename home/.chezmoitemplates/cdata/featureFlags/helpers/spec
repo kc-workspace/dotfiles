@@ -1,0 +1,32 @@
+{{- /*
+  Fixed data of the current choice, from the spec of the definition
+  (_definitions.featureFlags.<flag>.spec). `key` is "value" or "settings.<setting>" (a dot goes
+  into a nested map: "settings.title.mode"). Returns JSON: pipe to fromJson. For a map spec: the
+  data of the chosen value (a scalar or a map; {} for no data). Renders nothing for a list spec,
+  and for an off value (false, 0, "") that the map does not list. Fails when the key has no spec.
+
+  {{ with includeTemplate "cdata/featureFlags/helpers/spec" (dict "context" . "flag" "tools/aws" "key" "value") }}{{ fromJson . }}{{ end }}
+*/ -}}
+
+{{- $flag := includeTemplate "cdata/featureFlags/internal/resolve" . | fromJson -}}
+{{- $key := get . "key" -}}
+{{- $usage := printf "cdata/featureFlags/helpers/spec: key must be \"value\" or \"settings.<setting>\" (feature flag %q)" $flag.name -}}
+{{- if or (not (kindIs "string" $key)) (not $key) -}}
+  {{- fail $usage -}}
+{{- end -}}
+{{- $path := splitList "." $key -}}
+{{- if and (ne $key "value") (or (ne (first $path) "settings") (lt (len $path) 2)) -}}
+  {{- fail $usage -}}
+{{- end -}}
+{{- $current := $flag.value -}}
+{{- if ne $key "value" -}}
+  {{- $current = (includeTemplate "cdata/settings/internal/lookup" (dict "root" $flag.settings "path" (rest $path)) | fromJson).value -}}
+{{- end -}}
+{{- /* a map setting has a map of specs for its keys, not a leaf */ -}}
+{{- $leaf := includeTemplate "cdata/settings/internal/lookup" (dict "root" $flag.spec "path" $path) | fromJson -}}
+{{- if or (not $leaf.found) (kindIs "map" $current) -}}
+  {{- fail (printf "feature flag %q has no spec for %q (_definitions.featureFlags.%s.spec.%s)" $flag.name $key $flag.name $key) -}}
+{{- end -}}
+{{- if and (kindIs "map" $leaf.value) (kindIs "string" $current) (hasKey $leaf.value $current) -}}
+  {{- get $leaf.value $current | toJson -}}
+{{- end -}}

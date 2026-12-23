@@ -51,6 +51,13 @@ check_contains "integer setting: history.size" "$rendered" 'export HISTSIZE=1000
 check_contains "integer setting: history.size (SAVEHIST)" "$rendered" 'export SAVEHIST=1000'
 check_contains "boolean setting: history.shared" "$rendered" 'setopt HIST_IGNORE_ALL_DUPS SHARE_HISTORY'
 check "string setting: keymap auto sets no keymap" "0" "$(grep -cE '^bindkey -[ev]$' <<<"$rendered")"
+keymap_spec='{{ includeTemplate "cdata/featureFlags/helpers/spec" (dict "context" . "flag" "shell/zsh" "key" "settings.keymap") }}'
+check "keymap spec: auto has no data" "{}" "$(render "$keymap_spec")"
+check "keymap spec: emacs selects bindkey -e" '{"bindkey":"-e"}' "$(render "$keymap_spec" --override-data "$(setting '{"keymap":"emacs"}')")"
+check "keymap spec: vi selects bindkey -v" '{"bindkey":"-v"}' "$(render "$keymap_spec" --override-data "$(setting '{"keymap":"vi"}')")"
+check_contains "string setting: keymap emacs sets bindkey -e" "$(zshrc --override-data "$(setting '{"keymap":"emacs"}')")" 'bindkey -e'
+check "title.mode spec is a list: no data" "[]" \
+  "$(render '[{{ includeTemplate "cdata/featureFlags/helpers/spec" (dict "context" . "flag" "shell/zsh" "key" "settings.title.mode") }}]')"
 check_contains "string setting: title.mode path sets the title" "$rendered" 'precmd_functions+=(__ztitle)'
 check_contains "list setting: title.pathPrefixes" "$rendered" '  "[TMP]:/tmp"'
 check "list setting: paths is empty, nothing added" "0" "$(grep -c 'settings.paths' <<<"$rendered")"
@@ -130,10 +137,10 @@ check "a bad directory setting fails the title render" "yes" \
 use_config "linux/alpine" "docker" "lite"
 
 log ""
-log "-- settings the template rejects"
-zshrc_fails "keymap: unknown name" 'setting "keymap" must be one of: auto, emacs, vi; got "nano"' '{"keymap":"nano"}'
-zshrc_fails "keymap: not a string" 'setting "keymap" must be string here, got boolean' '{"keymap":true}'
-zshrc_fails "history.size: not an integer" 'setting "history.size" must be integer here, got string: "big"' '{"history":{"size":"big"}}'
+log "-- settings the flag or the template rejects"
+zshrc_fails "keymap: unknown name (spec)" 'feature flag "shell/zsh" (_overrides.featureFlags.shell/zsh): setting "keymap" must be one of "auto", "emacs", "vi" (_definitions.featureFlags.shell/zsh.spec.settings.keymap), got "nano"' '{"keymap":"nano"}'
+zshrc_fails "keymap: not a string (spec)" 'setting "keymap" must be one of "auto", "emacs", "vi" (_definitions.featureFlags.shell/zsh.spec.settings.keymap), got true' '{"keymap":true}'
+zshrc_fails "history.size: not an integer" 'setting "history.size" must be integer like its default (1000), got string: "big"' '{"history":{"size":"big"}}'
 zshrc_fails "history.size: below 1" 'setting "history.size" must be an integer >= 1, got 0' '{"history":{"size":0}}'
 rendered="$(zshrc --override-data "$(setting '{"title":{"mode":"none"}}')")"
 check "title.mode: none renders no title section" "0" "$(grep -c -e 'Zsh title' -e '__ztitle' <<<"$rendered")"
@@ -142,12 +149,12 @@ rendered="$(zshrc --override-data "$(setting '{"title":{"pathPrefixes":[]}}')")"
 check_contains "title.pathPrefixes: [] still sets the title" "$rendered" 'precmd_functions+=(__ztitle)'
 check "title.pathPrefixes: [] leaves only the folders" '[PS]:/h/Projects/Personal|[ST]:/h/Projects/Smartertravel|' \
   "$(mapping --override-data "$(setting '{"title":{"pathPrefixes":[]}}')")"
-zshrc_fails "title.mode: unknown name" 'setting "title.mode" must be one of: none, path; got "off"' '{"title":{"mode":"off"}}'
-zshrc_fails "title.mode: not a string" 'setting "title.mode" must be string here, got boolean: false' '{"title":{"mode":false}}'
+zshrc_fails "title.mode: unknown name (spec)" 'setting "title.mode" must be one of "none", "path" (_definitions.featureFlags.shell/zsh.spec.settings.title.mode), got "off"' '{"title":{"mode":"off"}}'
+zshrc_fails "title.mode: not a string (spec)" 'setting "title.mode" must be one of "none", "path" (_definitions.featureFlags.shell/zsh.spec.settings.title.mode), got false' '{"title":{"mode":false}}'
 zshrc_fails "title.pathPrefixes: not a list" 'setting "title.pathPrefixes" must be list here, got boolean' '{"title":{"pathPrefixes":true}}'
 zshrc_fails "title: not a map" 'setting "title" must be a map (it is a map in the definition; keys: mode, pathPrefixes), got boolean: false' '{"title":false}'
 zshrc_fails "old flat key" 'setting "historySize" is not defined' '{"historySize":10}'
-zshrc_fails "history.shared: not a boolean" 'setting "history.shared" must be boolean here, got string: "yes"' '{"history":{"shared":"yes"}}'
+zshrc_fails "history.shared: not a boolean" 'setting "history.shared" must be boolean like its default (true), got string: "yes"' '{"history":{"shared":"yes"}}'
 zshrc_fails "paths: not a list" 'setting "paths" must be list here, got string' '{"paths":"/opt/bin"}'
 
 log ""

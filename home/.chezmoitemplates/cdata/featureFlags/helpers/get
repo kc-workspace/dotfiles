@@ -1,6 +1,7 @@
 {{- /*
   Resolved feature flag as an object (layers merged, validated). Returns JSON: pipe to fromJson.
-  -> {"name", "description", "enabled", "value", "settings": {...}, "requires": [...]}
+  -> {"name", "description", "enabled", "value", "settings": {...}, "requires": [...], "spec": {...}}
+  `spec` is the spec of the definition as written ({} when none); helpers/spec reads its data.
 
   {{ $zsh := includeTemplate "cdata/featureFlags/helpers/get" (dict "context" . "flag" "shell/zsh") | fromJson }}
   {{ if $zsh.enabled }}{{ $zsh.settings.keymap }}{{ end }}

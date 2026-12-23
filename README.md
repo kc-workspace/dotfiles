@@ -142,6 +142,16 @@ _definitions:
     shell/zsh:
       description: Core zsh config (~/.zshrc)
       requires: []              ## flags that must be enabled when this one is
+      spec:                     ## optional, only here: the values a layer may choose
+        settings:
+          keymap:               ## a map: each allowed value with its data (the bindkey option)
+            auto: {}
+            emacs:
+              bindkey: -e
+            vi:
+              bindkey: -v
+          title:
+            mode: [none, path]  ## a list: the allowed values, nothing attached
       default:
         value: false            ## boolean | integer | string
         settings:               ## <key>: boolean | integer | string | list of them | map
@@ -173,10 +183,33 @@ most 100 columns) and for the empty map `{}`; never for a map with content (chec
 - Disabled when `value` is `false`, `0` or `""`; enabled otherwise. The strings `"false"` and `"0"`
   are **enabled**.
 - An integer stays an integer (`2`, also when written `2.0`); other numbers (`2.5`) are rejected.
+- A scalar setting without a spec keeps the type of its default: no string (or list) where the
+  default is an integer.
+- `spec` (only in `_definitions`; a layer that sets it fails) lists the values a layer may choose,
+  for `value` and for each scalar setting. `spec.settings` mirrors `default.settings` (nested
+  maps, no dotted keys); a spec key that is not a setting, or that is a list setting, fails. A leaf
+  is a **list** of the allowed scalars, or a **map** from allowed value to fixed data: a scalar or
+  a map of scalars and lists of scalars (`{}` for no data, no deeper map). A list compares type
+  and value (`3` is not `"3"`); a map key is a string, so a map leaf in `spec.settings` needs a
+  string setting (use a list otherwise). An empty leaf (`[]` or `{}`) fails. The off values
+  `false`, `0` and `""` are always allowed for `value` and never listed, not even as a map key
+  (YAML `false:` and `0:`). The default must be in the spec too.
+
+  ```yaml
+  spec:
+    value:                      ## a map: each choice carries fixed data
+      brew: awscli
+      apk:
+        name: aws-cli
+        deps: [py3]
+      mise: {}
+  ```
+
 - The render fails with the flag and the layer when: the flag is not defined, `value` is not a
   scalar, a list holds a non-scalar, a map is nested too deep or sits where the definition has none
-  (or the other way round), a setting key (at any level) is not in `default.settings`, or an
-  enabled flag `requires` a disabled one.
+  (or the other way round), a setting key (at any level) is not in `default.settings`, a scalar
+  setting changes type, a value or a setting is outside its spec (the error lists the allowed
+  values), the spec itself is malformed, or an enabled flag `requires` a disabled one.
 
 One run with another value:
 `chezmoi apply --override-data '{"_overrides":{"featureFlags":{"shell/zsh":{"settings":{"keymap":"vi"}}}}}'`.
@@ -190,10 +223,11 @@ flag helpers and `settings/helpers/get` return JSON: pipe to `fromJson`.
 ```text
 {{ $flag := dict "context" . "flag" "shell/zsh" }}
 {{ if includeTemplate "cdata/featureFlags/helpers/isEnabled" $flag | fromJson }}...{{ end }}
-{{ $zsh := includeTemplate "cdata/featureFlags/helpers/get" $flag | fromJson }}  {{/* .enabled .value .settings */}}
+{{ $zsh := includeTemplate "cdata/featureFlags/helpers/get" $flag | fromJson }}  {{/* .enabled .value .settings .requires .spec */}}
 {{ range includeTemplate "cdata/featureFlags/helpers/list" (dict "context" . "enabled" true) | fromJson }}{{ .name }}: {{ .description }}{{ end }}
 {{ $value := includeTemplate "cdata/featureFlags/helpers/value" $flag | fromJson }}
 {{ $size := includeTemplate "cdata/featureFlags/helpers/setting" (dict "context" . "flag" "shell/zsh" "key" "history.size" "type" "integer") | fromJson }}
+{{ with includeTemplate "cdata/featureFlags/helpers/spec" (dict "context" . "flag" "tools/aws" "key" "value") }}{{ $data := fromJson . }}{{ end }}
 
 {{ includeTemplate "cdata/featureFlags/helpers/content" (dict "context" . "flag" "shell/zsh" "name" "general-history") }}  {{/* plain text */}}
 
@@ -206,6 +240,11 @@ flag helpers and `settings/helpers/get` return JSON: pipe to `fromJson`.
 {{ range includeTemplate "cdata/directories/helpers/list" (dict "context" .) | fromJson }}{{ .flag }} {{ .path }}{{ end }}
 {{ includeTemplate "cdata/directories/helpers/render" (dict "context" .) }}  {{/* plain text */}}
 ```
+
+`featureFlags/helpers/spec` takes `"key" "value"` or `"key" "settings.<setting>"`
+(`settings.title.mode`) and returns the fixed data of the current choice from a map spec (a
+scalar, a map, or `{}`); it renders nothing for a list spec and for an off value, and fails when
+the key has no spec.
 
 `directories/helpers/path` takes one `<group>/directory` flag and returns
 `{"path": "<root>/<name>", "shortName": "<shortName>"}`: `root` from `config/directories`, the
@@ -256,7 +295,9 @@ field, at the field's indent (see [AGENTS.md](AGENTS.md#conventions)).
 ### Add a flag
 
 1. Define it in `home/.chezmoidata/_definitions/featureFlags/<namespace>.yaml` (`default.value`,
-   every setting key with its default). Define a flag only when something reads it. Namespace: a
+   every setting key with its default; a `spec` for a value or a setting that is a choice of
+   named values, such as `title.mode: [none, path]`). Define a flag only when something reads
+   it. Namespace: a
    topic for a generic flag (`vcs/git`), the group's name for a person's or an organization's
    flag (`kamontat/git`, `smartertravel/aws`).
 2. Enable it in `_base.yaml` or a `dynamic/<platform>.yaml` layer.
