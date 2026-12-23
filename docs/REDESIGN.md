@@ -296,6 +296,11 @@ _definitions:
 - `true` is allowed for a `tools/*`, `apps/*` or `packages/*` flag (the installer pick of
   [Tools, apps and packages](#tools-apps-and-packages)), which needs a map `spec.value`; any other
   flag with a `spec.value` fails on `true` (built in `internal/validate`).
+- In the data of a method of a `tools/*`, `apps/*` or `packages/*` flag (a map), `name`,
+  `extrepo` (apt), `excludePlatforms` and `excludeReason` are reserved keys read by
+  `cdata/dependencies/`; `excludePlatforms` and `excludeReason` are checked for every such flag,
+  enabled or not (`internal/validateInstallSpec`, from `resolve` and `validateAll`). In the spec
+  of any other flag they are plain data.
 
 ### Global settings
 
@@ -424,6 +429,27 @@ runs scripts in the order of their names, so `dependencies-apk`, `-apt` and `-br
 same sort order (system installer first), checked by `tests/source/11-installs.sh`; a new installer
 whose name breaks the order needs a different name. The scripts install only what is missing and
 never upgrade or remove.
+
+**A method that does not work on a platform** is excluded there in its data:
+
+```yaml
+    tools/neovim:
+      spec:
+        value:
+          mise:
+            name: neovim
+            ## platform names: keys of _definitions.platforms
+            excludePlatforms: [linux/alpine]
+            excludeReason: mise installs the glibc build of neovim, and there is no musl build
+              for alpine
+```
+
+- `excludePlatforms` is a list of platform names, each a key of `_definitions.platforms`
+  (`linux/alpine`, not `alpine`); `excludeReason` is a non-empty string. Each needs the other.
+  Checked for every install flag, enabled or not, by `validateAll` (and whenever the flag is
+  resolved); the error names the flag, the method and the known platforms.
+- On an excluded platform, `true` skips the method and naming it fails with the reason
+  (`cdata/dependencies/helpers/method`).
 
 `tools/mise` is installed with brew (darwin), apk (alpine, community repository) and apt on
 debian / ubuntu. mise is not in the Debian or Ubuntu archive: the documented apt install

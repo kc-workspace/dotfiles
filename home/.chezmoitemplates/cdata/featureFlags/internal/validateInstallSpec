@@ -1,0 +1,49 @@
+{{- /*
+  internal: check the reserved data keys of the methods of an install flag (tools/*, apps/*,
+  packages/*): in _definitions.featureFlags.<flag>.spec.value.<method>, a map may carry
+  `excludePlatforms` (a list of platform names, each a key of _definitions.platforms: where the
+  method does not work) and `excludeReason` (a string that says why); each needs the other.
+  Renders nothing for any other flag; fails the render naming the flag and the method.
+  Called next to validateSpec by resolve and validateAll, so it runs for every defined flag,
+  enabled or not; cdata/dependencies/helpers/method reads the keys.
+    platforms  the names of _definitions.platforms (sorted)
+
+  {{ includeTemplate "cdata/featureFlags/internal/validateInstallSpec" (dict "flag" "tools/neovim" "spec" $spec "platforms" $platforms) }}
+*/ -}}
+
+{{- $flag := .flag -}}
+{{- $platforms := .platforms -}}
+{{- $value := get (.spec | default dict) "value" -}}
+{{- if and (regexMatch "^(tools|apps|packages)/" $flag) (kindIs "map" $value) -}}
+  {{- range $method, $data := $value -}}
+    {{- if kindIs "map" $data -}}
+      {{- $where := printf "feature flag %q (_definitions.featureFlags.%s.spec.value.%s)" $flag $flag $method -}}
+      {{- $hasList := hasKey $data "excludePlatforms" -}}
+      {{- $hasReason := hasKey $data "excludeReason" -}}
+      {{- if and $hasList (not $hasReason) -}}
+        {{- fail (printf "%s: excludePlatforms needs excludeReason, a string that says why" $where) -}}
+      {{- end -}}
+      {{- if and $hasReason (not $hasList) -}}
+        {{- fail (printf "%s: excludeReason needs excludePlatforms, the platforms it is about" $where) -}}
+      {{- end -}}
+      {{- if $hasList -}}
+        {{- $list := get $data "excludePlatforms" -}}
+        {{- $reason := get $data "excludeReason" -}}
+        {{- if not (kindIs "slice" $list) -}}
+          {{- fail (printf "%s: excludePlatforms must be a list of platform names, got %s" $where ($list | toJson)) -}}
+        {{- end -}}
+        {{- range $list -}}
+          {{- if not (kindIs "string" .) -}}
+            {{- fail (printf "%s: excludePlatforms must be a list of platform names (strings), got %s" $where (. | toJson)) -}}
+          {{- end -}}
+          {{- if not (has . $platforms) -}}
+            {{- fail (printf "%s: excludePlatforms has %q, which is not a platform (known: %s)" $where . (join ", " $platforms)) -}}
+          {{- end -}}
+        {{- end -}}
+        {{- if or (not (kindIs "string" $reason)) (not $reason) -}}
+          {{- fail (printf "%s: excludeReason must be a non-empty string that says why, got %s" $where ($reason | toJson)) -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}

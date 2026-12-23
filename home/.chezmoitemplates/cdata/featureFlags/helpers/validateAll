@@ -60,6 +60,7 @@
   {{- if hasKey $definition "spec" -}}
     {{- $spec = get $definition "spec" -}}
     {{- includeTemplate "cdata/featureFlags/internal/validateSpec" (dict "flag" $flag "spec" $spec "shape" $shape) -}}
+    {{- includeTemplate "cdata/featureFlags/internal/validateInstallSpec" (dict "flag" $flag "spec" $spec "platforms" (keys (dig "_definitions" "platforms" dict $context) | sortAlpha)) -}}
   {{- end -}}
   {{- $_ := set $allowed $flag (dict "shape" $shape "spec" $spec) -}}
   {{- includeTemplate "cdata/featureFlags/internal/validate" (dict "flag" $flag "layer" $defaultLayer "entry" $default "shape" $shape "spec" $spec) -}}

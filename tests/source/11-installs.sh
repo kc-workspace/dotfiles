@@ -186,14 +186,49 @@ check_fails "tools/neovim mise on alpine: excluded, with the platform and the re
   'feature flag "tools/neovim": install method "mise" does not work on platform "linux/alpine": mise installs the glibc build of neovim, and there is no musl build for alpine' \
   "$(cat "$EXP_SRC/dot_local/share/kdf/dependencies-apk.txt.tmpl")" \
   --override-data "$(flag_override tools/neovim '{"value":"mise"}')"
-check_fails "excludePlatforms without excludeReason" \
-  'feature flag "tools/neovim" (_definitions.featureFlags.tools/neovim.spec.value.mise): excludePlatforms needs excludeReason' \
-  '{{ includeTemplate "cdata/dependencies/helpers/method" (dict "context" . "flag" "tools/neovim") }}' \
-  --override-data '{"_definitions":{"featureFlags":{"tools/neovim":{"spec":{"value":{"mise":{"excludeReason":""}}}}}}}'
-check_fails "excludePlatforms not a list" \
-  'excludePlatforms must be a list of platforms, got "linux/alpine"' \
-  '{{ includeTemplate "cdata/dependencies/helpers/method" (dict "context" . "flag" "tools/neovim") }}' \
-  --override-data '{"_definitions":{"featureFlags":{"tools/neovim":{"spec":{"value":{"mise":{"excludePlatforms":"linux/alpine"}}}}}}}'
+## excludePlatforms / excludeReason: checked by validateAll for every install flag, enabled or not
+## (tools/ex stays off); ex_def <apk data json> - --override-data that defines tools/ex with it
+ex_def() {
+  printf '{"_definitions":{"featureFlags":{"tools/ex":{"description":"x","spec":{"value":{"brew":"x","apk":%s}},"default":{"value":false}}}}}' "$1"
+}
+ex_where='feature flag "tools/ex" (_definitions.featureFlags.tools/ex.spec.value.apk)'
+validate_all='{{ includeTemplate "cdata/featureFlags/helpers/validateAll" (dict "context" .) }}'
+check "valid keys on a disabled flag: validateAll passes" "" \
+  "$(render "$validate_all" --override-data "$(ex_def '{"name":"x","excludePlatforms":["linux/alpine","darwin"],"excludeReason":"why"}')")"
+## ex_fails <name> <expected message part> <apk data json>
+ex_fails() {
+  check_fails "$1" "$ex_where: $2" "$validate_all" --override-data "$(ex_def "$3")"
+}
+ex_fails "a platform that is not a key of _definitions.platforms" \
+  'excludePlatforms has "alpine", which is not a platform (known: darwin, linux/alpine, linux/debian, linux/ubuntu)' \
+  '{"name":"x","excludePlatforms":["alpine"],"excludeReason":"why"}'
+ex_fails "an unknown platform after a known one" 'excludePlatforms has "linux/arch", which is not a platform' \
+  '{"name":"x","excludePlatforms":["linux/alpine","linux/arch"],"excludeReason":"why"}'
+ex_fails "excludePlatforms not a list" 'excludePlatforms must be a list of platform names, got "linux/alpine"' \
+  '{"name":"x","excludePlatforms":"linux/alpine","excludeReason":"why"}'
+ex_fails "excludePlatforms with a number" 'excludePlatforms must be a list of platform names (strings), got 1' \
+  '{"name":"x","excludePlatforms":[1],"excludeReason":"why"}'
+ex_fails "excludePlatforms with a boolean" 'excludePlatforms must be a list of platform names (strings), got true' \
+  '{"name":"x","excludePlatforms":[true],"excludeReason":"why"}'
+ex_fails "excludePlatforms without excludeReason" 'excludePlatforms needs excludeReason, a string that says why' \
+  '{"name":"x","excludePlatforms":["linux/alpine"]}'
+ex_fails "excludeReason without excludePlatforms" 'excludeReason needs excludePlatforms, the platforms it is about' \
+  '{"name":"x","excludeReason":"why"}'
+ex_fails "excludeReason empty" 'excludeReason must be a non-empty string that says why, got ""' \
+  '{"name":"x","excludePlatforms":["linux/alpine"],"excludeReason":""}'
+ex_fails "excludeReason not a string" 'excludeReason must be a non-empty string that says why, got 3' \
+  '{"name":"x","excludePlatforms":["linux/alpine"],"excludeReason":3}'
+ex_fails "excludeReason a list" 'excludeReason must be a non-empty string that says why, got ["a"]' \
+  '{"name":"x","excludePlatforms":["linux/alpine"],"excludeReason":["a"]}'
+check_fails "the real tools/neovim, wrong platform name, flag off: validateAll fails" \
+  'feature flag "tools/neovim" (_definitions.featureFlags.tools/neovim.spec.value.mise): excludePlatforms has "alpine", which is not a platform' \
+  "$validate_all" \
+  --override-data '{"_overrides":{"featureFlags":{"tools/neovim":{"value":false}}},"_definitions":{"featureFlags":{"tools/neovim":{"spec":{"value":{"mise":{"excludePlatforms":["alpine"]}}}}}}}'
+check_fails "the same through helpers/get (resolve)" 'excludePlatforms has "alpine", which is not a platform' \
+  '{{ includeTemplate "cdata/featureFlags/helpers/get" (dict "context" . "flag" "tools/neovim") }}' \
+  --override-data '{"_definitions":{"featureFlags":{"tools/neovim":{"spec":{"value":{"mise":{"excludePlatforms":["alpine"]}}}}}}}'
+check "on another namespace the keys are plain data (not checked)" "" \
+  "$(render "$validate_all" --override-data '{"_definitions":{"featureFlags":{"test/ex":{"description":"x","spec":{"value":{"a":{"excludePlatforms":["alpine"]}}},"default":{"value":false}}}}}')"
 ## an installer of the platform without an install script yet (zinit) installs nothing: fails
 zinit_flag='"tools/zx":{"description":"x","spec":{"value":{"zinit":"x"}},"default":{"value":false}}'
 zinit_true="{\"_definitions\":{\"featureFlags\":{$zinit_flag}},\"_overrides\":{\"featureFlags\":{\"tools/zx\":{\"value\":true}}}}"

@@ -280,7 +280,8 @@ _definitions:
   install itself), `sudo apt-get remove <package>`, `sudo apk del <package>` or
   `brew uninstall <formula>`.
 - A method can be excluded on a platform where it does not work: the data of that method in
-  `spec.value` is a map with `excludePlatforms` (a list) and `excludeReason`. `true` skips it there,
+  `spec.value` is a map with `excludePlatforms` (platform names) and `excludeReason` (see
+  [Add a flag](#add-a-flag)). `true` skips it there,
   naming it fails with the reason (`tools/neovim` with `mise` on alpine: mise installs the glibc
   build of neovim, and there is no musl build).
 - A method that is an installer of the platform without an install script yet (`zinit`) fails the
@@ -426,6 +427,19 @@ has a verify file that checks the command is there (see `tools/neovim`: on `PATH
 helper `cdata/dependencies/helpers/<installer>`, its state file and script, its `.chezmoiignore`
 lines, and keeps the script order.
 
+When a method does not work on a platform, its data in `spec.value` is a map with `name`,
+`excludePlatforms` (platform names, keys of `_definitions.platforms`: `linux/alpine`, not
+`alpine`) and `excludeReason` (why, a non-empty string); each needs the other. `validateAll`
+checks them for every install flag, enabled or not. On such a platform `true` skips the method and
+naming it fails with the reason:
+
+```yaml
+mise:
+  name: neovim
+  excludePlatforms: [linux/alpine]
+  excludeReason: mise installs the glibc build of neovim, and there is no musl build for alpine
+```
+
 A new `<group>/directory` flag (`requires: [config/directories]`, settings `name` and
 `shortName`) adds its own `if` block to `home/.chezmoitemplates/cdata/directories/helpers/list`
 (the state file and the script follow) and to the zsh title
@@ -454,7 +468,7 @@ bash tests/source/run-all.sh    # the real home/: host guard, helpers, flags, da
 | `08-ci-linters.sh` | CI and linters: pull request bases `main` / `feat/v2-redesign`, push branches, jobs `lite`, `full`, `lint`, no `--purge-binary`, `chezmoi verify --exclude scripts` between the apply and kdf-verify.sh in both jobs, the `KDF_VERIFY_EXPECT_*` values per job, no `continue-on-error`, MegaLinter pinned with exactly the four linters, exactly the settings of `.mega-linter.yml` and none from the workflow (`env` or `with:` in any spelling of the key, `$GITHUB_ENV` in the lint job), no way to turn errors off, the pin check before it, `.mise/config.toml` pins of the same release and tasks that run all four or one, the linter configs in `.github/linters/` (default `LINTER_RULES_PATH`, none at the root), the `.yamllint.yml` rules (and on sample files when yamllint is on `PATH`), the linters tasks with stub linters (files picked, the task files included, one failure fails the run, the others still run), the task `linters:pins` with stub git, curl and docker, the mise layout (no root `mise.toml`, exactly the task files in `.mise/tasks/`, all `*.sh`, executable, with a description, the libraries in `.mise/lib/` sourced by their tasks, no `scripts/` or `sandbox/`, `mise tasks` lists all of them when mise is on `PATH`) |
 | `09-directories.sh` | `config/directories`, `kamontat/directory`, `smartertravel/directory`: enabled per layer combination, `cdata/directories/helpers/path` (the `root` and `name` allowlist: a rejected case for each character group, empty, `.` and `..` segments; `shortName`), `requires`, the state file `~/.local/share/kdf/directories.txt` per layer combination (header only for docker `none`, fixed order, overrides), the script (one `mkdir -p` per state line, empty when none, its hash changes exactly when the list does, run with bash on a temp HOME: creates, never removes); the apply path only in the sandbox (folders created and equal to the state file, `diff` shows a removed state line, an empty script runs nothing, disabling a flag leaves its folder and files, the recovery command for a folder deleted by hand) |
 | `10-docker.sh` | `docker/`: exactly the two Dockerfiles with their ignore files, stages `base` and `sandbox`, the shared section the same in both, the marker only in `sandbox`, chezmoi from `.chezmoiversion`, no profile env in the image; the Dockerfile and container name `sandbox:start` picks per distro and profile |
-| `11-installs.sh` | `tools/mise`, `tools/neovim` and the installers: the platforms' installer lists (in sort order, system installer first, and the script names sort the same way), enabled per layer combination (all but docker `none`), the method per platform, `true` follows the platform order and skips an installer the flag does not support, failures (a method not in `spec.value`, also in an inactive layer; not an installer of the platform; `true` with none; mise without `tools/mise`; an integer; a platform without installers), `true` only for `tools/*`, `apps/*`, `packages/*` (and a map `spec.value` required), the package data rules, the state file of each installer per platform (none for an unused one), the scripts (`bash -n`, the packages, the hash of the state lines, empty when unused); the apply path only in the sandbox (only the system installer's file and script managed, the state file equals a fresh render, `mise` and `nvim` on `PATH`, `diff` shows a removed line, nothing managed with both off, a method the platform lacks fails `managed`; on debian / ubuntu an apply with `tools/neovim: mise` that kdf-verify.sh passes, on alpine that method fails `managed`); also the alpine exclusion of the mise method of `tools/neovim` (`true` skips it, naming it fails with the reason), a method without an install script yet (`zinit`), and the mise lookup of the script (found in `~/.local/bin` off `PATH`, a message when nowhere) |
+| `11-installs.sh` | `tools/mise`, `tools/neovim` and the installers: the platforms' installer lists (in sort order, system installer first, and the script names sort the same way), enabled per layer combination (all but docker `none`), the method per platform, `true` follows the platform order and skips an installer the flag does not support, failures (a method not in `spec.value`, also in an inactive layer; not an installer of the platform; `true` with none; mise without `tools/mise`; an integer; a platform without installers), `true` only for `tools/*`, `apps/*`, `packages/*` (and a map `spec.value` required), the package data rules, the state file of each installer per platform (none for an unused one), the scripts (`bash -n`, the packages, the hash of the state lines, empty when unused); the apply path only in the sandbox (only the system installer's file and script managed, the state file equals a fresh render, `mise` and `nvim` on `PATH`, `diff` shows a removed line, nothing managed with both off, a method the platform lacks fails `managed`; on debian / ubuntu an apply with `tools/neovim: mise` that kdf-verify.sh passes, on alpine that method fails `managed`); also the alpine exclusion of the mise method of `tools/neovim` (`true` skips it, naming it fails with the reason), a method without an install script yet (`zinit`), the mise lookup of the script (found in `~/.local/bin` off `PATH`, a message when nowhere), and the `excludePlatforms` / `excludeReason` checks of `validateAll` on a disabled flag (unknown platform name, not a list, not strings, empty or non-string reason, one without the other) |
 
 On the host the marker is missing, so the apply path is skipped. In the sandbox the same scripts
 are at `~/.local/share/chezmoi/tests/`:

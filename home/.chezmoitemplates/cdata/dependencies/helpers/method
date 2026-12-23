@@ -27,20 +27,10 @@
   {{- $supported := keys $flag.spec.value | sortAlpha -}}
   {{- /* method -> why it does not work on this platform (excludePlatforms / excludeReason) */ -}}
   {{- $excluded := dict -}}
+  {{- /* the keys are checked for every flag by featureFlags/internal/validateInstallSpec */ -}}
   {{- range $name, $data := $flag.spec.value -}}
-    {{- if and (kindIs "map" $data) (hasKey $data "excludePlatforms") -}}
-      {{- $where := printf "feature flag %q (_definitions.featureFlags.%s.spec.value.%s)" $flag.name $flag.name $name -}}
-      {{- $platforms := get $data "excludePlatforms" -}}
-      {{- $reason := get $data "excludeReason" -}}
-      {{- if not (kindIs "slice" $platforms) -}}
-        {{- fail (printf "%s: excludePlatforms must be a list of platforms, got %s" $where ($platforms | toJson)) -}}
-      {{- end -}}
-      {{- if or (not (kindIs "string" $reason)) (not $reason) -}}
-        {{- fail (printf "%s: excludePlatforms needs excludeReason, a string that says why" $where) -}}
-      {{- end -}}
-      {{- if has $platform $platforms -}}
-        {{- $_ := set $excluded $name $reason -}}
-      {{- end -}}
+    {{- if and (kindIs "map" $data) (has $platform (get $data "excludePlatforms" | default list)) -}}
+      {{- $_ := set $excluded $name (get $data "excludeReason") -}}
     {{- end -}}
   {{- end -}}
   {{- /* installers with an install script (home/.chezmoiscripts/run_onchange_after_dependencies-<installer>.sh.tmpl) */ -}}
