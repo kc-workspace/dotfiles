@@ -13,6 +13,10 @@
 {{- range list "alias" "bind" "completion" "env" "history" "path" "title" }}
 {{- includeTemplate "cdata/featureFlags/helpers/content" (merge (dict "name" (printf "general-%s" .)) $zsh) }}
 {{- end }}
+{{- /* tools: one block per tools/* flag that the shell reads, rendered only while it is enabled; after PATH, before compinit */}}
+{{- if includeTemplate "cdata/featureFlags/helpers/isEnabled" (dict "context" . "flag" "tools/mise") | fromJson }}
+{{- includeTemplate "cdata/featureFlags/helpers/content" (merge (dict "name" "tools-mise") $zsh) }}
+{{- end }}
 {{- includeTemplate "zshrc/helpers/h1" "Cleanup" }}
 {{- range list "compinit" "env" }}
 {{- includeTemplate "cdata/featureFlags/helpers/content" (merge (dict "name" (printf "cleanup-%s" .)) $zsh) }}

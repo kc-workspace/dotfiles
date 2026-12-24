@@ -472,6 +472,15 @@ else
   check "tools/neovim mise: kdf-verify.sh passes" "status=0" "status=$status"
   check "tools/neovim mise: nvim through mise" "yes yes" \
     "$(grep -qxF '  PASS  nvim (mise which nvim)' <<<"$vout" && echo yes || echo no) $(grep -qxF '  PASS  ~/.local/share/kdf/dependencies-mise.toml lists tools/neovim' <<<"$vout" && echo yes || echo no)"
+  check "tools/neovim mise: kdf-verify.sh checks mise in zsh" "yes yes" \
+    "$(grep -qxF '  PASS  mise is active (tools/mise)' <<<"$vout" && echo yes || echo no) $(grep -qxF '  PASS  interactive zsh: nvim is the one of mise' <<<"$vout" && echo yes || echo no)"
+  ## ~/.zshrc activates mise (shell/zsh tools-mise.tmpl): an interactive zsh finds the nvim of mise
+  ## first, although the apply above also installed nvim with the system installer
+  status=0
+  zout="$(cd / && env -i HOME="$ahome" PATH="$PATH" TERM=dumb zsh -i -c 'command -v nvim && nvim --version' </dev/null 2>&1)" || status=$?
+  check "tools/neovim mise: zsh -i finds nvim, nvim --version runs" "status=0" "status=$status"
+  check "tools/neovim mise: that nvim is the one mise installed" "$(env HOME="$ahome" mise which nvim 2>&1)" "$(head -n 1 <<<"$zout")"
+  check "tools/neovim mise: nvim --version prints NVIM" "yes" "$(sed -n 2p <<<"$zout" | grep -q '^NVIM v' && echo yes || echo no)"
 fi
 other_method='{"_overrides":{"featureFlags":{"tools/neovim":{"value":"brew"}}}}'
 [ "$system" = brew ] && other_method='{"_overrides":{"featureFlags":{"tools/neovim":{"value":"apk"}}}}'
