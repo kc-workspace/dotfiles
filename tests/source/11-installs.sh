@@ -405,6 +405,14 @@ check "kdf-verify mise checks look in the same places" "yes yes" \
   "$(for f in mise neovim; do grep -qF 'includeTemplate "cdata/dependencies/helpers/locations" (dict "command" "mise")' "$EXP_SRC/.featureFlags/tools/$f/verify.tmpl" && printf 'yes ' || printf 'no '; done | sed 's/ $//')"
 check_fails "locations: an unknown command" 'cdata/dependencies/helpers/locations: no known locations for command "brew"' \
   '{{ includeTemplate "cdata/dependencies/helpers/locations" (dict "command" "brew") }}'
+## the XDG directories of `mise use --global`: those ~/.zshrc exports (shell/zsh general-env), so
+## the shell's mise reads the config and the installs the script wrote, whatever the caller's are
+zsh_xdg="$(grep -E '^export XDG_(CONFIG|DATA|CACHE)_HOME=' "$EXP_SRC/.featureFlags/shell/zsh/general-env.tmpl" | sed 's/^export //' | tr '\n' ' ')"
+check "mise: the XDG directories of ~/.zshrc for mise use" "${zsh_xdg}\\" \
+  "$(grep -oE '^  XDG_CONFIG_HOME=.*$' <<<"$rendered" | sed 's/^  //' | tr -s ' ')"
+## nvim_mise_run of the tools/neovim checks of kdf-verify.sh: the same XDG directories
+check "kdf-verify nvim_mise_run: the XDG directories of ~/.zshrc" "$zsh_xdg" \
+  "$(sed -n '/^nvim_mise_run() {$/,/^}$/p' "$EXP_SRC/.featureFlags/tools/neovim/verify.tmpl" | grep -oE 'XDG_[A-Z]+_HOME="[^"]*"' | tr '\n' ' ')"
 check "mise: hash is the sha256sum of the state lines" "$(sha_lines mise --override-data "$nvim_mise")" "$(hash_of "$rendered")"
 for platform in linux/alpine linux/debian linux/ubuntu; do
   for installer in apk apt mise; do
@@ -465,13 +473,77 @@ else
   ahome="$EXP_DIR/home"
   cp -R "$EXP_DIR/dst/." "$ahome/"
   mkdir -p "$ahome/.config/chezmoi" && cp "$EXP_CFG" "$ahome/.config/chezmoi/chezmoi.yaml"
+  ## what made CI fail: the caller's environment and directory. The GitHub runner sets
+  ## XDG_CONFIG_HOME (another global mise config than the one of $ahome), and a project config
+  ## that pins another neovim (here one that is not installed) makes the global one inactive.
+  ## kdf-verify.sh and the checks below run from such a project with such an environment and must
+  ## still see the global mise config of $ahome (they start mise from /, with env -i or without
+  ## the XDG variables).
+  pdir="$EXP_DIR/project"
+  mkdir -p "$pdir" "$EXP_DIR/other-config" && printf '[tools]\nneovim = "0.9.0"\n' >"$pdir/mise.toml"
+  here="$PWD"
+  cd "$pdir" || exit 1
+  export MISE_TRUSTED_CONFIG_PATHS="$pdir"
+  check "tools/neovim mise: the project config hides the global neovim here" "no" \
+    "$(env HOME="$ahome" mise which nvim >/dev/null 2>&1 && echo yes || echo no)"
+  check "tools/neovim mise: another XDG_CONFIG_HOME hides it too" "no" \
+    "$(cd / && env HOME="$ahome" XDG_CONFIG_HOME="$EXP_DIR/other-config" mise which nvim >/dev/null 2>&1 && echo yes || echo no)"
+  xdg_was="${XDG_CONFIG_HOME-unset}"
+  export XDG_CONFIG_HOME="$EXP_DIR/other-config"
   status=0
-  vout="$(cd / && env -u XDG_CONFIG_HOME -u XDG_DATA_HOME -u XDG_CACHE_HOME -u XDG_STATE_HOME \
+  vout="$(env -u XDG_CONFIG_HOME -u XDG_DATA_HOME -u XDG_CACHE_HOME -u XDG_STATE_HOME \
     -u KDF_VERIFY_EXPECT_PLATFORM -u KDF_VERIFY_EXPECT_PROFILE_NAME -u KDF_VERIFY_EXPECT_PROFILE_VARIANT \
     HOME="$ahome" "$ahome/.local/bin/kdf-verify.sh" 2>&1)" || status=$?
   check "tools/neovim mise: kdf-verify.sh passes" "status=0" "status=$status"
   check "tools/neovim mise: nvim through mise" "yes yes" \
     "$(grep -qxF '  PASS  nvim (mise which nvim)' <<<"$vout" && echo yes || echo no) $(grep -qxF '  PASS  ~/.local/share/kdf/dependencies-mise.toml lists tools/neovim' <<<"$vout" && echo yes || echo no)"
+  check "tools/neovim mise: kdf-verify.sh checks mise in zsh" "yes yes" \
+    "$(grep -qxF '  PASS  mise is active (tools/mise)' <<<"$vout" && echo yes || echo no) $(grep -qxF '  PASS  interactive zsh: nvim is the one of mise' <<<"$vout" && echo yes || echo no)"
+  ## ~/.zshrc activates mise (shell/zsh tools-mise.tmpl): an interactive zsh finds the nvim of mise
+  ## first, although the apply above also installed nvim with the system installer
+  status=0
+  zout="$(cd / && env -i HOME="$ahome" PATH="$PATH" TERM=dumb zsh -i -c 'command -v nvim && nvim --version' </dev/null 2>&1)" || status=$?
+  check "tools/neovim mise: zsh -i finds nvim, nvim --version runs" "status=0" "status=$status"
+  ## the reference from the same directory and environment as zsh -i: the global mise config only
+  check "tools/neovim mise: that nvim is the one mise installed" \
+    "$(cd / && env -i HOME="$ahome" PATH="$PATH" mise which nvim 2>&1)" "$(head -n 1 <<<"$zout")"
+  check "tools/neovim mise: nvim --version prints NVIM" "yes" "$(sed -n 2p <<<"$zout" | grep -q '^NVIM v' && echo yes || echo no)"
+  unset MISE_TRUSTED_CONFIG_PATHS XDG_CONFIG_HOME
+  [ "$xdg_was" = unset ] || export XDG_CONFIG_HOME="$xdg_was"
+  cd "$here" || exit 1
+
+  ## kdf-verify.sh run the way a user runs it: from an interactive zsh where mise is already
+  ## active (its PATH has the mise shims and install directories)
+  status=0
+  # shellcheck disable=SC2016 # zsh expands it
+  zvout="$(cd / && env -i HOME="$ahome" PATH="$PATH" TERM=dumb zsh -ic 'print -r -- "MISE_SHELL=$MISE_SHELL"; "$HOME/.local/bin/kdf-verify.sh"' </dev/null 2>&1)" || status=$?
+  check "tools/neovim mise: kdf-verify.sh from an interactive zsh with mise active passes" \
+    "MISE_SHELL=zsh status=0" "$(head -n 1 <<<"$zvout") status=$status"
+  check "tools/neovim mise: there, nvim of a fresh interactive zsh is the one of mise" "yes" \
+    "$(grep -qxF '  PASS  interactive zsh: nvim is the one of mise' <<<"$zvout" && echo yes || echo no)"
+
+  log ""
+  log "-- apply path: tools/neovim mise, applied with other XDG directories ($platform)"
+  ## a fresh home and state, applied with XDG_* outside the home (a user who sets them, the CI
+  ## runner): mise must still write ~/.config/mise and ~/.local/share/mise, where the shell looks
+  xhome="$EXP_DIR/xdghome"
+  xother="$EXP_DIR/xdg-other"
+  mkdir -p "$xhome"
+  status=0
+  env HOME="$xhome" XDG_CONFIG_HOME="$xother/config" XDG_DATA_HOME="$xother/data" \
+    XDG_CACHE_HOME="$xother/cache" XDG_STATE_HOME="$xother/state" "$EXP_BIN" --no-tty \
+    --source "$EXP_SRC" --destination "$xhome" --config "$EXP_CFG" --cache "$EXP_DIR/xdg-cz-cache" \
+    --persistent-state "$EXP_DIR/xdg-state.boltdb" apply --force --override-data "$mise_on" \
+    </dev/null >/dev/null 2>&1 || status=$?
+  check "other XDG: apply" "status=0" "status=$status"
+  check "other XDG: neovim in ~/.config/mise/config.toml, nothing under the caller's XDG_CONFIG_HOME" "yes no" \
+    "$(grep -q '^neovim = ' "$xhome/.config/mise/config.toml" 2>/dev/null && echo yes || echo no) $([ -e "$xother/config/mise" ] && echo yes || echo no)"
+  check "other XDG: installed under ~/.local/share/mise" "yes" \
+    "$([ -d "$xhome/.local/share/mise/installs/neovim" ] && echo yes || echo no)"
+  status=0
+  xout="$(cd / && env -i HOME="$xhome" PATH="$PATH" TERM=dumb zsh -i -c 'command -v nvim' </dev/null 2>&1)" || status=$?
+  check "other XDG: zsh -i finds the nvim of mise" \
+    "$xhome/.local/share/mise/installs/neovim/latest/bin/nvim status=0" "$xout status=$status"
 fi
 other_method='{"_overrides":{"featureFlags":{"tools/neovim":{"value":"brew"}}}}'
 [ "$system" = brew ] && other_method='{"_overrides":{"featureFlags":{"tools/neovim":{"value":"apk"}}}}'

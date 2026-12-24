@@ -226,7 +226,9 @@ The flag directory is flat: files are grouped by a name prefix, not by sub-direc
 `<name>` (both included as is). It fails when no file matches, when the flag is not defined and
 when the name has a directory or an extension. A target file is assembled from the content of one or
 more flags, in a fixed order: `home/dot_zshrc.tmpl` lists the parts of `shell/zsh`, and a later
-flag adds its own part from its own directory. `home/dot_gitconfig.tmpl` has one block per flag
+flag adds its own part from its own directory. Zsh code that reacts to another flag stays a part of
+`shell/zsh`, read in its own `if` block for that flag: `tools-mise` (`mise activate zsh`) only
+while `tools/mise` is enabled. `home/dot_gitconfig.tmpl` has one block per flag
 (`vcs/git` today), each rendered only while its flag is enabled, so a later flag of another
 namespace (a group flag such as `kamontat/git`, a user identity) works alone or next to `vcs/git`.
 
@@ -460,6 +462,18 @@ repository with `extrepo` (Debian's tool for third-party repositories, in Debian
 `extrepo enable` before installing, so mise stays with the system package manager like every
 other apt package. The other documented path, the `mise.run` script into `~/.local/bin`, is not
 an installer of the platform and would need its own update path; the Ubuntu-only PPA needs 26.04+.
+
+**mise in the shell.** With `shell/zsh` enabled, `~/.zshrc` activates mise while `tools/mise` is
+enabled: `eval "$(mise activate zsh)"`, the form mise documents for `~/.zshrc`
+(<https://mise.jdx.dev/cli/activate.html>), so the tools of the flags with method `mise` are on
+`PATH` in an interactive zsh. mise is found like the install script finds it: the first
+executable file on `PATH` (as `command -v`), then `cdata/dependencies/helpers/locations`; while it
+is not installed the block does nothing.
+
+Why activation and not shims (`mise activate zsh --shims`): `~/.zshrc` runs only in interactive
+shells, where activation is what mise recommends (it also follows the mise config of each
+directory). Shims are for non-interactive shells, and would need `~/.zprofile` or `~/.zshenv`,
+which no flag manages. Scripts use `mise exec -- <tool>`.
 
 ### Secrets
 

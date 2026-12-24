@@ -1,0 +1,20 @@
+{{- /*
+  Read by home/dot_zshrc.tmpl only while tools/mise is enabled (its own `if` block there).
+  mise is looked up like the install script dependencies-mise does: PATH, then
+  cdata/dependencies/helpers/locations.
+*/ -}}
+{{- includeTemplate "zshrc/helpers/h2" "mise (feature flag tools/mise)" }}
+
+## Activate mise for this interactive shell: the tools it installs (tools/* flags with the
+## install method mise) are on PATH from the next line on, and follow the mise config of the
+## current directory. https://mise.jdx.dev/cli/activate.html
+## mise is the first executable file named mise on PATH (like `command -v`), then where an
+## installer puts it (Homebrew prefixes, ~/.local/bin); nothing happens while it is not installed
+## yet. The empty word at the end leaves __zrc_mise empty when none is found.
+for __zrc_mise in ${^path}/mise {{ includeTemplate "cdata/dependencies/helpers/locations" (dict "command" "mise") }} ''; do
+  [[ -f "$__zrc_mise" && -x "$__zrc_mise" ]] && break
+done
+if [[ -n "$__zrc_mise" ]]; then
+  eval "$("$__zrc_mise" activate zsh)"
+fi
+unset __zrc_mise

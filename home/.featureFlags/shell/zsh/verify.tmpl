@@ -16,10 +16,12 @@ zsh_missing_lines() {
   printf '%s' "${missing:-none}"
 }
 
-## zsh_run <command> - interactive zsh with the applied ~/.zshrc; stdout + stderr, then the status
+## zsh_run <command> - interactive zsh with the applied ~/.zshrc, started in / (the mise it
+## activates must not read the mise config of a project the caller is in); stdout + stderr, then
+## the status
 zsh_run() {
   local status=0
-  env -i HOME="$HOME" PATH="$PATH" TERM=dumb zsh -ic "$1" </dev/null 2>&1 || status=$?
+  (cd / && env -i HOME="$HOME" PATH="$PATH" TERM=dumb zsh -ic "$1") </dev/null 2>&1 || status=$?
   printf 'status=%s' "$status"
 }
 
@@ -36,6 +38,11 @@ if [ -s "$zsh_rc" ]; then
   # shellcheck disable=SC2016 # zsh expands it
   kdf_check "runs to the end: helpers are removed, compinit ran" "0 1 status=0" \
     "$(zsh_run 'print -rn -- "$+functions[__zrc_path_prepend] $+functions[compdef] "')"
+{{- if includeTemplate "cdata/featureFlags/helpers/isEnabled" (dict "context" . "flag" "tools/mise") | fromJson }}
+  ## tools/mise: ~/.zshrc runs `mise activate zsh` (tools-mise.tmpl), which sets MISE_SHELL
+  # shellcheck disable=SC2016 # zsh expands it
+  kdf_check "mise is active (tools/mise)" "zsh status=0" "$(zsh_run 'print -rn -- "$MISE_SHELL "')"
+{{- end }}
 else
   kdf_skip "the other ~/.zshrc checks" "no ~/.zshrc"
 fi

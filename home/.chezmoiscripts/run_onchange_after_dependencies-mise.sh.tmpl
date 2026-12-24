@@ -30,7 +30,10 @@ if [ -z "$mise" ]; then
   echo "dependencies-mise: mise is not installed (feature flag tools/mise installs it)" >&2
   exit 1
 fi
+## the XDG directories ~/.zshrc sets (shell/zsh general-env), not the caller's: the global config
+## (~/.config/mise/config.toml) and the installs (~/.local/share/mise) where the shell's mise looks
 for tool in "${tools[@]}"; do
-  "$mise" use --global --yes "$tool"
+  XDG_CONFIG_HOME="$HOME/.config" XDG_DATA_HOME="$HOME/.local/share" XDG_CACHE_HOME="$HOME/.cache" \
+    "$mise" use --global --yes "$tool"
 done
 {{ end -}}
