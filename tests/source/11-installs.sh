@@ -405,6 +405,11 @@ check "kdf-verify mise checks look in the same places" "yes yes" \
   "$(for f in mise neovim; do grep -qF 'includeTemplate "cdata/dependencies/helpers/locations" (dict "command" "mise")' "$EXP_SRC/.featureFlags/tools/$f/verify.tmpl" && printf 'yes ' || printf 'no '; done | sed 's/ $//')"
 check_fails "locations: an unknown command" 'cdata/dependencies/helpers/locations: no known locations for command "brew"' \
   '{{ includeTemplate "cdata/dependencies/helpers/locations" (dict "command" "brew") }}'
+## the XDG directories of `mise use --global`: those ~/.zshrc exports (shell/zsh general-env), so
+## the shell's mise reads the config and the installs the script wrote, whatever the caller's are
+zsh_xdg="$(grep -E '^export XDG_(CONFIG|DATA|CACHE)_HOME=' "$EXP_SRC/.featureFlags/shell/zsh/general-env.tmpl" | sed 's/^export //' | tr '\n' ' ')"
+check "mise: the XDG directories of ~/.zshrc for mise use" "${zsh_xdg}\\" \
+  "$(grep -oE '^  XDG_CONFIG_HOME=.*$' <<<"$rendered" | sed 's/^  //' | tr -s ' ')"
 check "mise: hash is the sha256sum of the state lines" "$(sha_lines mise --override-data "$nvim_mise")" "$(hash_of "$rendered")"
 for platform in linux/alpine linux/debian linux/ubuntu; do
   for installer in apk apt mise; do
@@ -503,6 +508,29 @@ else
   unset MISE_TRUSTED_CONFIG_PATHS XDG_CONFIG_HOME
   [ "$xdg_was" = unset ] || export XDG_CONFIG_HOME="$xdg_was"
   cd "$here" || exit 1
+
+  log ""
+  log "-- apply path: tools/neovim mise, applied with other XDG directories ($platform)"
+  ## a fresh home and state, applied with XDG_* outside the home (a user who sets them, the CI
+  ## runner): mise must still write ~/.config/mise and ~/.local/share/mise, where the shell looks
+  xhome="$EXP_DIR/xdghome"
+  xother="$EXP_DIR/xdg-other"
+  mkdir -p "$xhome"
+  status=0
+  env HOME="$xhome" XDG_CONFIG_HOME="$xother/config" XDG_DATA_HOME="$xother/data" \
+    XDG_CACHE_HOME="$xother/cache" XDG_STATE_HOME="$xother/state" "$EXP_BIN" --no-tty \
+    --source "$EXP_SRC" --destination "$xhome" --config "$EXP_CFG" --cache "$EXP_DIR/xdg-cz-cache" \
+    --persistent-state "$EXP_DIR/xdg-state.boltdb" apply --force --override-data "$mise_on" \
+    </dev/null >/dev/null 2>&1 || status=$?
+  check "other XDG: apply" "status=0" "status=$status"
+  check "other XDG: neovim in ~/.config/mise/config.toml, nothing under the caller's XDG_CONFIG_HOME" "yes no" \
+    "$(grep -q '^neovim = ' "$xhome/.config/mise/config.toml" 2>/dev/null && echo yes || echo no) $([ -e "$xother/config/mise" ] && echo yes || echo no)"
+  check "other XDG: installed under ~/.local/share/mise" "yes" \
+    "$([ -d "$xhome/.local/share/mise/installs/neovim" ] && echo yes || echo no)"
+  status=0
+  xout="$(cd / && env -i HOME="$xhome" PATH="$PATH" TERM=dumb zsh -i -c 'command -v nvim' </dev/null 2>&1)" || status=$?
+  check "other XDG: zsh -i finds the nvim of mise" \
+    "$xhome/.local/share/mise/installs/neovim/latest/bin/nvim status=0" "$xout status=$status"
 fi
 other_method='{"_overrides":{"featureFlags":{"tools/neovim":{"value":"brew"}}}}'
 [ "$system" = brew ] && other_method='{"_overrides":{"featureFlags":{"tools/neovim":{"value":"apk"}}}}'

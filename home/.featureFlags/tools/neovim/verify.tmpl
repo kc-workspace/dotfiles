@@ -15,10 +15,12 @@ nvim_mise="$(command -v mise || true)"
 for nvim_candidate in {{ includeTemplate "cdata/dependencies/helpers/locations" (dict "command" "mise") }}; do
   [ -n "$nvim_mise" ] || [ ! -x "$nvim_candidate" ] || nvim_mise="$nvim_candidate"
 done
-## nvim_mise_run <args...> - mise from / : only the global config (~/.config/mise), not the mise
-## config of a project the caller happens to be in (one without neovim hides the global one)
+## nvim_mise_run <args...> - mise from / : only the global config, not the mise config of a
+## project the caller happens to be in (one that pins another neovim hides the global one); with
+## the XDG directories ~/.zshrc sets, like the install script (~/.config/mise, ~/.local/share/mise)
 nvim_mise_run() {
-  [ -n "$nvim_mise" ] && (cd / && "$nvim_mise" "$@")
+  [ -n "$nvim_mise" ] && (cd / && XDG_CONFIG_HOME="$HOME/.config" XDG_DATA_HOME="$HOME/.local/share" \
+    XDG_CACHE_HOME="$HOME/.cache" "$nvim_mise" "$@")
 }
 ## nvim_run <args...> - nvim through mise (its install directory is on PATH only once mise is active)
 nvim_run() {
