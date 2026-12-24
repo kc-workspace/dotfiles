@@ -466,11 +466,14 @@ an installer of the platform and would need its own update path; the Ubuntu-only
 **mise in the shell.** With `shell/zsh` enabled, `~/.zshrc` activates mise while `tools/mise` is
 enabled: `eval "$(mise activate zsh)"`, the form mise documents for `~/.zshrc`
 (<https://mise.jdx.dev/cli/activate.html>), so the tools of the flags with method `mise` are on
-`PATH` in an interactive zsh. mise is found like the install script finds it (`PATH`, then
-`cdata/dependencies/helpers/locations`); while it is not installed the block does nothing.
-Non-interactive shells (scripts, `zsh -c`) do not read `~/.zshrc`: they use `mise exec`, or the
-shims (`mise activate zsh --shims`), which belong in `~/.zprofile` / `~/.zshenv`, files no flag
-manages yet.
+`PATH` in an interactive zsh. mise is found like the install script finds it: the first
+executable file on `PATH` (as `command -v`), then `cdata/dependencies/helpers/locations`; while it
+is not installed the block does nothing.
+
+Why activation and not shims (`mise activate zsh --shims`): `~/.zshrc` runs only in interactive
+shells, where activation is what mise recommends (it also follows the mise config of each
+directory). Shims are for non-interactive shells, and would need `~/.zprofile` or `~/.zshenv`,
+which no flag manages. Scripts use `mise exec -- <tool>`.
 
 ### Secrets
 

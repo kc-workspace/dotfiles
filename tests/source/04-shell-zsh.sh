@@ -161,11 +161,11 @@ log ""
 log "-- tools/mise: mise activate zsh (tools-mise.tmpl)"
 mise_off="$(flag_override tools/mise '{"value":false}')"
 ## the lookup of the install script dependencies-mise: PATH first, then these
-mise_lookup='  for __zrc_mise_candidate in '"'/opt/homebrew/bin/mise' '/usr/local/bin/mise' '/home/linuxbrew/.linuxbrew/bin/mise' \"\$HOME\"/'.local/bin/mise'"'; do'
+mise_lookup="for __zrc_mise in \${^path}/mise '/opt/homebrew/bin/mise' '/usr/local/bin/mise' '/home/linuxbrew/.linuxbrew/bin/mise' \"\$HOME\"/'.local/bin/mise' ''; do"
 rendered="$(zshrc)"
 check_contains "tools/mise on: its section" "$rendered" '### mise (feature flag tools/mise)'
-check_contains "tools/mise on: PATH first" "$rendered" '__zrc_mise="${commands[mise]:-}"'
-check_contains "tools/mise on: then the known locations" "$rendered" "$mise_lookup"
+check_contains "tools/mise on: PATH first, then the known locations" "$rendered" "$mise_lookup"
+check_contains "tools/mise on: only an executable file" "$rendered" '  [[ -f "$__zrc_mise" && -x "$__zrc_mise" ]] && break'
 check_contains "tools/mise on: activates mise" "$rendered" '  eval "$("$__zrc_mise" activate zsh)"'
 check "tools/mise on: after PATH, before Cleanup" "### Zsh PATH|### mise (feature flag tools/mise)|### Cleanup|" \
   "$(grep -x -e '### Zsh PATH' -e '### mise (feature flag tools/mise)' -e '### Cleanup' <<<"$rendered" | tr '\n' '|')"
@@ -179,9 +179,9 @@ for combination in "darwin machine full" "linux/ubuntu machine lite" "linux/debi
   check_contains "$combination: the same lookup as the install script" \
     "$(zshrc --override-data "$(profile_override $combination)")" "$mise_lookup"
 done
-script_lookup="$(grep -F 'cdata/dependencies/helpers/locations' "$EXP_SRC/.chezmoiscripts/run_onchange_after_dependencies-mise.sh.tmpl" | sed 's/^ *for [a-z_]* in //')"
+script_lookup="$(grep -F 'cdata/dependencies/helpers/locations' "$EXP_SRC/.chezmoiscripts/run_onchange_after_dependencies-mise.sh.tmpl" | sed -e 's/^ *for [a-z_]* in //' -e 's/; do$//')"
 check "the lookup comes from the helper the install script uses" "yes" \
-  "$(grep -qF "for __zrc_mise_candidate in $script_lookup" "$EXP_SRC/.featureFlags/shell/zsh/tools-mise.tmpl" && echo yes || echo no)"
+  "$(grep -qF "for __zrc_mise in \${^path}/mise $script_lookup ''; do" "$EXP_SRC/.featureFlags/shell/zsh/tools-mise.tmpl" && echo yes || echo no)"
 
 if command -v zsh >/dev/null; then
   ## a fake mise prints what `mise activate zsh` would; a PATH with every command of the usual
@@ -197,7 +197,7 @@ if command -v zsh >/dev/null; then
       [ "$name" = mise ] || [ -e "$mbin/$name" ] || ln -s "$command" "$mbin/$name"
     done
   done
-  printf '#!/bin/sh\n[ "$1 $2" = "activate zsh" ] && echo "export KDF_FAKE_MISE=\\"$0\\""\n' >"$fbin/mise"
+  printf '#!/bin/sh\n[ "$1 $2" = "activate zsh" ] && echo "export MISE_SHELL=zsh KDF_FAKE_MISE=\\"$0\\""\n' >"$fbin/mise"
   chmod +x "$fbin/mise"
   zshrc >"$mhome/.zshrc"
   zsh_bin="$(command -v zsh)"
@@ -208,13 +208,29 @@ if command -v zsh >/dev/null; then
     printf 'status=%s' "$status"
   }
   check "mise on PATH: activated, variables removed" "$fbin/mise 0 status=0" "$(mise_run "$fbin:$mbin")"
+  ## a mise file that is not executable is skipped (like command -v), silently
+  nbin="$EXP_DIR/noexec"
+  mkdir -p "$nbin" && cp "$fbin/mise" "$nbin/mise" && chmod -x "$nbin/mise"
+  check "a mise on PATH that is not executable: skipped, the next one activated, no output" \
+    "$fbin/mise 0 status=0" "$(mise_run "$nbin:$fbin:$mbin")"
   mkdir -p "$mhome/.local/bin" && cp "$fbin/mise" "$mhome/.local/bin/mise"
   check "mise only in ~/.local/bin: activated" "$mhome/.local/bin/mise 0 status=0" "$(mise_run "$mbin")"
-  rm "$mhome/.local/bin/mise"
+  ## the known locations off PATH: the section alone (zsh -f, so ~/.local/bin is not put on PATH
+  ## first), with only a fake mise in ~/.local/bin. Where a mise of this machine sits at an
+  ## earlier location (Homebrew), that one is activated instead.
   found=""
   for candidate in /opt/homebrew/bin/mise /usr/local/bin/mise /home/linuxbrew/.linuxbrew/bin/mise; do
-    [ -x "$candidate" ] && found="$candidate"
+    [ -z "$found" ] && [ -f "$candidate" ] && [ -x "$candidate" ] && found="$candidate"
   done
+  section="$(sed -n '/^### mise (feature flag tools\/mise)$/,/^### H/p' "$mhome/.zshrc")"
+  # shellcheck disable=SC2016 # zsh expands it
+  known="$(env -i HOME="$mhome" PATH="$mbin" TERM=dumb "$zsh_bin" -fc "$section"$'\n''print -rn -- "$MISE_SHELL|$KDF_FAKE_MISE|$+__zrc_mise"' </dev/null 2>/dev/null)"
+  if [ -z "$found" ]; then
+    check "mise not on PATH, only in ~/.local/bin: found by the known locations, activated" "zsh|$mhome/.local/bin/mise|0" "$known"
+  else
+    check "mise not on PATH: found by the known locations ($found here), activated" "zsh||0" "$known"
+  fi
+  rm "$mhome/.local/bin/mise"
   if [ -z "$found" ]; then
     check "mise not installed: nothing, no output, status 0" "none 0 status=0" "$(mise_run "$mbin")"
   else

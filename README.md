@@ -291,15 +291,16 @@ _definitions:
   package needs, `apt-get install`), brew (`brew bundle install --no-upgrade` on the Brewfile;
   Homebrew itself is installed before chezmoi runs), mise (`mise use --global <tool>@latest`,
   which writes `~/.config/mise/config.toml`). They run as `sudo` unless already root.
-- The mise script, the mise checks of kdf-verify.sh and `~/.zshrc` look for `mise` on `PATH`,
-  then in the Homebrew prefixes and `~/.local/bin` (`cdata/dependencies/helpers/locations`), as
-  on a fresh Mac where brew just installed it and the shell does not have it on `PATH` yet.
+- The mise script, the mise checks of kdf-verify.sh and `~/.zshrc` look for an executable
+  `mise` on `PATH`, then in the Homebrew prefixes and `~/.local/bin`
+  (`cdata/dependencies/helpers/locations`), as on a fresh Mac where brew just installed it and the
+  shell does not have it on `PATH` yet.
 - With `shell/zsh` and `tools/mise` enabled, `~/.zshrc` runs `eval "$(mise activate zsh)"`
   (`home/.featureFlags/shell/zsh/tools-mise.tmpl`, its own `if` block in `home/dot_zshrc.tmpl`,
   after PATH and before compinit), so a tool installed with mise (`tools/neovim: mise`) is on
-  `PATH` in every interactive zsh. While mise is not installed yet, the block does nothing. Only
-  interactive shells: `~/.zshrc` is not read by scripts or `zsh -c`; use `mise exec -- <tool>`
-  there (shims in `~/.zprofile` / `~/.zshenv` are not managed).
+  `PATH` in every interactive zsh. While mise is not installed yet, the block does nothing.
+  Activation, not shims: `~/.zshrc` runs only in interactive shells; shims would need
+  `~/.zprofile` or `~/.zshenv`, which no flag manages. Scripts use `mise exec -- <tool>`.
 - Order: chezmoi runs scripts in the order of their names, and all of them are `after_` (the state
   files exist first). `dependencies-apk`, `-apt` and `-brew` sort before `dependencies-mise`, which
   sorts before a later `dependencies-zinit`, so the system installer always runs first and mise
@@ -468,7 +469,7 @@ bash tests/source/run-all.sh    # the real home/: host guard, helpers, flags, da
 | `01-host-guard.sh` | without the marker nothing is managed or applied (in the sandbox: the opposite) |
 | `02-feature-flags.sh` | flag helpers: layers, types, enabled rule, every validation failure, `content` (also `optional`), `list` |
 | `03-settings.sh` | settings helpers: platform, profile name, variant, generic getter |
-| `04-shell-zsh.sh` | `~/.zshrc` per setting, `zsh -n`, `zsh -ic exit`; the title prefixes of the `<group>/directory` folders per layer combination, before `title.pathPrefixes`, read back by zsh (only `$HOME` expanded, the folder in single quotes); `tools/mise`: the `mise activate zsh` section (after PATH, before Cleanup, none when the flag is off), the lookup of the install script on every platform, and in zsh with a fake mise (on `PATH`, only in `~/.local/bin`, not installed, flag off); the apply path only in the sandbox |
+| `04-shell-zsh.sh` | `~/.zshrc` per setting, `zsh -n`, `zsh -ic exit`; the title prefixes of the `<group>/directory` folders per layer combination, before `title.pathPrefixes`, read back by zsh (only `$HOME` expanded, the folder in single quotes); `tools/mise`: the `mise activate zsh` section (after PATH, before Cleanup, none when the flag is off), the lookup of the install script on every platform, and in zsh with a fake mise (on `PATH`, a non-executable one on `PATH` skipped silently, only in `~/.local/bin`, off `PATH` in a known location, not installed, flag off); the apply path only in the sandbox |
 | `05-data-resolves.sh` | every flag entry of every layer is valid (`validateAll`, with negative cases); every defined flag resolves for every `_dynamic` layer combination |
 | `06-apply-verify.sh` | `~/.local/bin/kdf-verify.sh`: not managed and refusing to run without the marker; in the sandbox, managed and executable, equal to a fresh render, refuses arguments, checks each `KDF_VERIFY_EXPECT_*` (alone, all three, mismatch, empty), the information, flags and summary parts, no colors without a terminal, the helper files (managed, missing), passes on the home a real apply leaves, fails on the right check for each other saved answer and each broken config or `~/.zshrc` or `~/.gitconfig`, and skips each while its flag is disabled; the `<group>/directory` folder checks (passes, folder removed or a file, flag disabled, `smartertravel/directory` enabled, another root; the state file missing, without the line, with another folder); the `tools/mise` and `tools/neovim` checks (pass, the state file missing or without the line, `nvim` or `mise` not on `PATH`, both flags disabled, the mise method of `tools/neovim` with and without `shell/zsh`; the mise activation check of `shell/zsh`: present only with `tools/mise`, fails when the activation line is removed) |
 | `07-vcs-git.sh` | `~/.gitconfig`: every key git reads (exactly the managed sections, none of the left-out ones), off by default, both settings, rejected settings (`editor` with a control character, `defaultBranch` against the `git check-ref-format --branch` rules); the apply path only in the sandbox (not written and an existing file left alone while disabled) |

@@ -8,18 +8,13 @@
 ## Activate mise for this interactive shell: the tools it installs (tools/* flags with the
 ## install method mise) are on PATH from the next line on, and follow the mise config of the
 ## current directory. https://mise.jdx.dev/cli/activate.html
-## mise is looked up on PATH, then where an installer puts it (Homebrew prefixes, ~/.local/bin);
-## nothing happens while it is not installed yet.
-__zrc_mise="${commands[mise]:-}"
-if [[ -z "$__zrc_mise" ]]; then
-  for __zrc_mise_candidate in {{ includeTemplate "cdata/dependencies/helpers/locations" (dict "command" "mise") }}; do
-    if [[ -x "$__zrc_mise_candidate" ]]; then
-      __zrc_mise="$__zrc_mise_candidate"
-      break
-    fi
-  done
-fi
+## mise is the first executable file named mise on PATH (like `command -v`), then where an
+## installer puts it (Homebrew prefixes, ~/.local/bin); nothing happens while it is not installed
+## yet. The empty word at the end leaves __zrc_mise empty when none is found.
+for __zrc_mise in ${^path}/mise {{ includeTemplate "cdata/dependencies/helpers/locations" (dict "command" "mise") }} ''; do
+  [[ -f "$__zrc_mise" && -x "$__zrc_mise" ]] && break
+done
 if [[ -n "$__zrc_mise" ]]; then
   eval "$("$__zrc_mise" activate zsh)"
 fi
-unset __zrc_mise __zrc_mise_candidate
+unset __zrc_mise
