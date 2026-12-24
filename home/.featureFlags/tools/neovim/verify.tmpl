@@ -28,10 +28,19 @@ nvim_run() {
 }
 kdf_check "nvim (mise which nvim)" "yes" "$(nvim_mise_run which nvim >/dev/null 2>&1 && echo yes || echo no)"
 {{- if includeTemplate "cdata/featureFlags/helpers/isEnabled" (dict "context" . "flag" "shell/zsh") | fromJson }}
-## shell/zsh: ~/.zshrc activates mise, so an interactive zsh finds the nvim of mise first; both
-## from / like nvim_mise_run
+## shell/zsh: ~/.zshrc activates mise, so a fresh interactive zsh finds the nvim of mise first;
+## both from / like nvim_mise_run. The fresh zsh gets the caller's PATH without what a mise
+## activation put there (its shims and install directories): run from a zsh where mise is already
+## active, env -i drops the __MISE_* state, and the fresh mise would not move them to the front.
+nvim_base_path=""
+while IFS= read -r -d : nvim_entry; do
+  case "$nvim_entry" in
+  */mise/shims | */mise/installs/*) ;;
+  *) nvim_base_path="${nvim_base_path:+$nvim_base_path:}$nvim_entry" ;;
+  esac
+done <<<"$PATH:"
 nvim_which="$(nvim_mise_run which nvim 2>/dev/null || true)"
-nvim_zsh="$(cd / && env -i HOME="$HOME" PATH="$PATH" TERM=dumb zsh -ic 'command -v nvim' </dev/null 2>/dev/null || true)"
+nvim_zsh="$(cd / && env -i HOME="$HOME" PATH="$nvim_base_path" TERM=dumb zsh -ic 'command -v nvim' </dev/null 2>/dev/null || true)"
 kdf_check "interactive zsh: nvim is the one of mise" "${nvim_which:-mise has no nvim}" "${nvim_zsh:-not found}"
 {{- end }}
 {{- else -}}

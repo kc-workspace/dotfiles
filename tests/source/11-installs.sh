@@ -410,6 +410,9 @@ check_fails "locations: an unknown command" 'cdata/dependencies/helpers/location
 zsh_xdg="$(grep -E '^export XDG_(CONFIG|DATA|CACHE)_HOME=' "$EXP_SRC/.featureFlags/shell/zsh/general-env.tmpl" | sed 's/^export //' | tr '\n' ' ')"
 check "mise: the XDG directories of ~/.zshrc for mise use" "${zsh_xdg}\\" \
   "$(grep -oE '^  XDG_CONFIG_HOME=.*$' <<<"$rendered" | sed 's/^  //' | tr -s ' ')"
+## nvim_mise_run of the tools/neovim checks of kdf-verify.sh: the same XDG directories
+check "kdf-verify nvim_mise_run: the XDG directories of ~/.zshrc" "$zsh_xdg" \
+  "$(sed -n '/^nvim_mise_run() {$/,/^}$/p' "$EXP_SRC/.featureFlags/tools/neovim/verify.tmpl" | grep -oE 'XDG_[A-Z]+_HOME="[^"]*"' | tr '\n' ' ')"
 check "mise: hash is the sha256sum of the state lines" "$(sha_lines mise --override-data "$nvim_mise")" "$(hash_of "$rendered")"
 for platform in linux/alpine linux/debian linux/ubuntu; do
   for installer in apk apt mise; do
@@ -508,6 +511,16 @@ else
   unset MISE_TRUSTED_CONFIG_PATHS XDG_CONFIG_HOME
   [ "$xdg_was" = unset ] || export XDG_CONFIG_HOME="$xdg_was"
   cd "$here" || exit 1
+
+  ## kdf-verify.sh run the way a user runs it: from an interactive zsh where mise is already
+  ## active (its PATH has the mise shims and install directories)
+  status=0
+  # shellcheck disable=SC2016 # zsh expands it
+  zvout="$(cd / && env -i HOME="$ahome" PATH="$PATH" TERM=dumb zsh -ic 'print -r -- "MISE_SHELL=$MISE_SHELL"; "$HOME/.local/bin/kdf-verify.sh"' </dev/null 2>&1)" || status=$?
+  check "tools/neovim mise: kdf-verify.sh from an interactive zsh with mise active passes" \
+    "MISE_SHELL=zsh status=0" "$(head -n 1 <<<"$zvout") status=$status"
+  check "tools/neovim mise: there, nvim of a fresh interactive zsh is the one of mise" "yes" \
+    "$(grep -qxF '  PASS  interactive zsh: nvim is the one of mise' <<<"$zvout" && echo yes || echo no)"
 
   log ""
   log "-- apply path: tools/neovim mise, applied with other XDG directories ($platform)"
