@@ -15,15 +15,21 @@ nvim_mise="$(command -v mise || true)"
 for nvim_candidate in {{ includeTemplate "cdata/dependencies/helpers/locations" (dict "command" "mise") }}; do
   [ -n "$nvim_mise" ] || [ ! -x "$nvim_candidate" ] || nvim_mise="$nvim_candidate"
 done
+## nvim_mise_run <args...> - mise from / : only the global config (~/.config/mise), not the mise
+## config of a project the caller happens to be in (one without neovim hides the global one)
+nvim_mise_run() {
+  [ -n "$nvim_mise" ] && (cd / && "$nvim_mise" "$@")
+}
 ## nvim_run <args...> - nvim through mise (its install directory is on PATH only once mise is active)
 nvim_run() {
-  [ -n "$nvim_mise" ] && "$nvim_mise" exec -- nvim "$@"
+  nvim_mise_run exec -- nvim "$@"
 }
-kdf_check "nvim (mise which nvim)" "yes" "$([ -n "$nvim_mise" ] && "$nvim_mise" which nvim >/dev/null 2>&1 && echo yes || echo no)"
+kdf_check "nvim (mise which nvim)" "yes" "$(nvim_mise_run which nvim >/dev/null 2>&1 && echo yes || echo no)"
 {{- if includeTemplate "cdata/featureFlags/helpers/isEnabled" (dict "context" . "flag" "shell/zsh") | fromJson }}
-## shell/zsh: ~/.zshrc activates mise, so an interactive zsh finds the nvim of mise first
-nvim_which="$([ -n "$nvim_mise" ] && "$nvim_mise" which nvim 2>/dev/null || true)"
-nvim_zsh="$(env -i HOME="$HOME" PATH="$PATH" TERM=dumb zsh -ic 'command -v nvim' </dev/null 2>/dev/null || true)"
+## shell/zsh: ~/.zshrc activates mise, so an interactive zsh finds the nvim of mise first; both
+## from / like nvim_mise_run
+nvim_which="$(nvim_mise_run which nvim 2>/dev/null || true)"
+nvim_zsh="$(cd / && env -i HOME="$HOME" PATH="$PATH" TERM=dumb zsh -ic 'command -v nvim' </dev/null 2>/dev/null || true)"
 kdf_check "interactive zsh: nvim is the one of mise" "${nvim_which:-mise has no nvim}" "${nvim_zsh:-not found}"
 {{- end }}
 {{- else -}}

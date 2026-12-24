@@ -16,10 +16,12 @@ zsh_missing_lines() {
   printf '%s' "${missing:-none}"
 }
 
-## zsh_run <command> - interactive zsh with the applied ~/.zshrc; stdout + stderr, then the status
+## zsh_run <command> - interactive zsh with the applied ~/.zshrc, started in / (the mise it
+## activates must not read the mise config of a project the caller is in); stdout + stderr, then
+## the status
 zsh_run() {
   local status=0
-  env -i HOME="$HOME" PATH="$PATH" TERM=dumb zsh -ic "$1" </dev/null 2>&1 || status=$?
+  (cd / && env -i HOME="$HOME" PATH="$PATH" TERM=dumb zsh -ic "$1") </dev/null 2>&1 || status=$?
   printf 'status=%s' "$status"
 }
 

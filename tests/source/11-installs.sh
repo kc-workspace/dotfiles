@@ -465,8 +465,25 @@ else
   ahome="$EXP_DIR/home"
   cp -R "$EXP_DIR/dst/." "$ahome/"
   mkdir -p "$ahome/.config/chezmoi" && cp "$EXP_CFG" "$ahome/.config/chezmoi/chezmoi.yaml"
+  ## what made CI fail: the caller's environment and directory. The GitHub runner sets
+  ## XDG_CONFIG_HOME (another global mise config than the one of $ahome), and a project config
+  ## that pins another neovim (here one that is not installed) makes the global one inactive.
+  ## kdf-verify.sh and the checks below run from such a project with such an environment and must
+  ## still see the global mise config of $ahome (they start mise from /, with env -i or without
+  ## the XDG variables).
+  pdir="$EXP_DIR/project"
+  mkdir -p "$pdir" "$EXP_DIR/other-config" && printf '[tools]\nneovim = "0.9.0"\n' >"$pdir/mise.toml"
+  here="$PWD"
+  cd "$pdir" || exit 1
+  export MISE_TRUSTED_CONFIG_PATHS="$pdir"
+  check "tools/neovim mise: the project config hides the global neovim here" "no" \
+    "$(env HOME="$ahome" mise which nvim >/dev/null 2>&1 && echo yes || echo no)"
+  check "tools/neovim mise: another XDG_CONFIG_HOME hides it too" "no" \
+    "$(cd / && env HOME="$ahome" XDG_CONFIG_HOME="$EXP_DIR/other-config" mise which nvim >/dev/null 2>&1 && echo yes || echo no)"
+  xdg_was="${XDG_CONFIG_HOME-unset}"
+  export XDG_CONFIG_HOME="$EXP_DIR/other-config"
   status=0
-  vout="$(cd / && env -u XDG_CONFIG_HOME -u XDG_DATA_HOME -u XDG_CACHE_HOME -u XDG_STATE_HOME \
+  vout="$(env -u XDG_CONFIG_HOME -u XDG_DATA_HOME -u XDG_CACHE_HOME -u XDG_STATE_HOME \
     -u KDF_VERIFY_EXPECT_PLATFORM -u KDF_VERIFY_EXPECT_PROFILE_NAME -u KDF_VERIFY_EXPECT_PROFILE_VARIANT \
     HOME="$ahome" "$ahome/.local/bin/kdf-verify.sh" 2>&1)" || status=$?
   check "tools/neovim mise: kdf-verify.sh passes" "status=0" "status=$status"
@@ -479,8 +496,13 @@ else
   status=0
   zout="$(cd / && env -i HOME="$ahome" PATH="$PATH" TERM=dumb zsh -i -c 'command -v nvim && nvim --version' </dev/null 2>&1)" || status=$?
   check "tools/neovim mise: zsh -i finds nvim, nvim --version runs" "status=0" "status=$status"
-  check "tools/neovim mise: that nvim is the one mise installed" "$(env HOME="$ahome" mise which nvim 2>&1)" "$(head -n 1 <<<"$zout")"
+  ## the reference from the same directory and environment as zsh -i: the global mise config only
+  check "tools/neovim mise: that nvim is the one mise installed" \
+    "$(cd / && env -i HOME="$ahome" PATH="$PATH" mise which nvim 2>&1)" "$(head -n 1 <<<"$zout")"
   check "tools/neovim mise: nvim --version prints NVIM" "yes" "$(sed -n 2p <<<"$zout" | grep -q '^NVIM v' && echo yes || echo no)"
+  unset MISE_TRUSTED_CONFIG_PATHS XDG_CONFIG_HOME
+  [ "$xdg_was" = unset ] || export XDG_CONFIG_HOME="$xdg_was"
+  cd "$here" || exit 1
 fi
 other_method='{"_overrides":{"featureFlags":{"tools/neovim":{"value":"brew"}}}}'
 [ "$system" = brew ] && other_method='{"_overrides":{"featureFlags":{"tools/neovim":{"value":"apk"}}}}'
