@@ -1,0 +1,83 @@
+{{- /*
+  internal: check one definition (_definitions.featureFlags.<flag>) and return its defaults as a
+  layer entry. Fails the render with the flag and the path; returns JSON: pipe to fromJson.
+  -> {"value": false, "settings": {"keymap": "auto", "history": {"size": 1000}}}
+    definition  { description?, requires?, spec: { value: <value spec>, settings?: { ... } } }
+    platforms   the names of _definitions.platforms (sorted), for validateInstallSpec
+  spec.value is { type: bool | int | str, default, choices? }; spec.settings is checked by
+  definitionSettings. The defaults are not checked against the spec here: resolve and validateAll
+  check them as the first layer (internal/validate), like any other layer.
+  A tools/*, apps/* or packages/* flag needs value.type str and value.choices, a map from each
+  install method to its package (validateInstallSpec checks the data of each method).
+
+  {{ $defaults := includeTemplate "cdata/featureFlags/internal/definition" (dict "flag" "shell/zsh" "definition" $definition "platforms" $platforms) | fromJson }}
+*/ -}}
+
+{{- $flag := .flag -}}
+{{- $definition := .definition -}}
+{{- $path := printf "_definitions.featureFlags.%s" $flag -}}
+{{- $where := printf "feature flag %q (%s)" $flag $path -}}
+{{- $typeOf := "cdata/featureFlags/internal/typeOf" -}}
+{{- if not (kindIs "map" $definition) -}}
+  {{- fail (printf "%s must be a map { description, requires, spec }, got %s" $where (includeTemplate $typeOf $definition)) -}}
+{{- end -}}
+{{- range $key, $_ := $definition -}}
+  {{- if eq $key "default" -}}
+    {{- fail (printf "%s: default is not a key of a definition; put each default in the spec (spec.value.default, spec.settings.<key>.default)" $where) -}}
+  {{- else if not (has $key (list "description" "requires" "spec")) -}}
+    {{- fail (printf "%s: unknown key %q (allowed: description, requires, spec)" $where $key) -}}
+  {{- end -}}
+{{- end -}}
+
+{{- $spec := dig "spec" nil $definition -}}
+{{- $where = printf "feature flag %q (%s.spec)" $flag $path -}}
+{{- if not (kindIs "map" $spec) -}}
+  {{- fail (printf "%s must be a map { value, settings } with a value, got %s" $where (includeTemplate $typeOf $spec)) -}}
+{{- end -}}
+{{- range $key, $_ := $spec -}}
+  {{- if not (has $key (list "value" "settings")) -}}
+    {{- fail (printf "%s: unknown key %q (allowed: value, settings)" $where $key) -}}
+  {{- end -}}
+{{- end -}}
+
+{{- /* spec.value */ -}}
+{{- $value := dig "value" nil $spec -}}
+{{- $where = printf "feature flag %q (%s.spec.value)" $flag $path -}}
+{{- if not (kindIs "map" $value) -}}
+  {{- fail (printf "%s must be a map { type, default, choices }, got %s" $where (includeTemplate $typeOf $value)) -}}
+{{- end -}}
+{{- range $key, $_ := $value -}}
+  {{- if not (has $key (list "type" "default" "choices")) -}}
+    {{- fail (printf "%s: unknown key %q (allowed: type, default, choices)" $where $key) -}}
+  {{- end -}}
+{{- end -}}
+{{- $type := dig "type" nil $value -}}
+{{- if not (has $type (list "bool" "int" "str")) -}}
+  {{- fail (printf "%s: type must be bool, int or str, got %s" $where ($type | toJson)) -}}
+{{- end -}}
+{{- if not (hasKey $value "default") -}}
+  {{- fail (printf "%s: default is required (an off value false, 0 or \"\" for a flag that is off unless a layer turns it on)" $where) -}}
+{{- end -}}
+{{- if hasKey $value "choices" -}}
+  {{- $choices := get $value "choices" -}}
+  {{- if eq $type "bool" -}}
+    {{- fail (printf "%s: a bool value has no choices" $where) -}}
+  {{- end -}}
+  {{- if and (kindIs "map" $choices) (ne $type "str") -}}
+    {{- fail (printf "%s: map choices need type str, their keys are strings (use a list otherwise)" $where) -}}
+  {{- end -}}
+  {{- includeTemplate "cdata/featureFlags/internal/validateChoices" (dict "flag" $flag "path" (printf "%s.spec.value.choices" $path) "choices" $choices "type" $type "off" true) -}}
+{{- end -}}
+{{- if regexMatch "^(tools|apps|packages)/" $flag -}}
+  {{- if or (ne $type "str") (not (kindIs "map" (get $value "choices"))) -}}
+    {{- fail (printf "%s: a tools/*, apps/* or packages/* flag needs type str and choices, a map from each install method to its package" $where) -}}
+  {{- end -}}
+  {{- includeTemplate "cdata/featureFlags/internal/validateInstallSpec" (dict "flag" $flag "choices" (get $value "choices") "platforms" .platforms) -}}
+{{- end -}}
+
+{{- /* spec.settings */ -}}
+{{- $settings := dict -}}
+{{- if hasKey $spec "settings" -}}
+  {{- $settings = includeTemplate "cdata/featureFlags/internal/definitionSettings" (dict "flag" $flag "path" (printf "%s.spec.settings" $path) "spec" (get $spec "settings") "depth" 0) | fromJson -}}
+{{- end -}}
+{{- dict "value" (get $value "default") "settings" $settings | toJson -}}

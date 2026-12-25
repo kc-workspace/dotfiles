@@ -1,0 +1,88 @@
+{{- /*
+  internal: check spec.settings of a definition (or a group nested in it) and return the default
+  of each setting, nested like the groups. Fails the render with the flag and the path; returns
+  JSON: pipe to fromJson.
+    path   dotted path of this map in the data (_definitions.featureFlags.<flag>.spec.settings...)
+    spec   the map to check: <key>: a setting (a map with `type`) or a group (a map of settings
+           and groups, without `type`)
+    depth  0 for spec.settings; a group or a map setting sits at depth 0 or 1 (at most 2 levels
+           below settings)
+  A setting is { type, default, choices?, items? }:
+    type     bool | int | str | list | map
+    choices  bool, int, str only: a list of the allowed values, or a map from allowed value to
+             its fixed data (needs type str); see validateChoices
+    items    list and map only (required): bool | int | str, the type of each item (a map's
+             keys are free strings)
+
+  {{ $defaults := includeTemplate "cdata/featureFlags/internal/definitionSettings" (dict "flag" "shell/zsh" "path" $path "spec" $spec "depth" 0) | fromJson }}
+*/ -}}
+
+{{- $flag := .flag -}}
+{{- $path := .path -}}
+{{- $depth := int .depth -}}
+{{- $typeOf := "cdata/featureFlags/internal/typeOf" -}}
+{{- $where := printf "feature flag %q (%s)" $flag $path -}}
+{{- if not (kindIs "map" .spec) -}}
+  {{- fail (printf "%s must be a map of <key>: a setting { type, default } or a group of settings, got %s" $where (includeTemplate $typeOf .spec)) -}}
+{{- end -}}
+{{- if not .spec -}}
+  {{- fail (printf "%s is empty: define at least one setting (or drop the key)" $where) -}}
+{{- end -}}
+{{- $defaults := dict -}}
+{{- range $key, $node := .spec -}}
+  {{- $at := printf "feature flag %q (%s.%s)" $flag $path $key -}}
+  {{- if contains "." $key -}}
+    {{- fail (printf "%s: a key cannot contain a dot (a dot separates nested keys)" $at) -}}
+  {{- end -}}
+  {{- if not (kindIs "map" $node) -}}
+    {{- fail (printf "%s must be a setting { type, default } or a group of settings, got %s: %s" $at (includeTemplate $typeOf $node) ($node | toJson)) -}}
+  {{- end -}}
+  {{- if hasKey $node "type" -}}
+    {{- /* a setting */ -}}
+    {{- range $name, $_ := $node -}}
+      {{- if not (has $name (list "type" "default" "choices" "items")) -}}
+        {{- fail (printf "%s: unknown key %q (allowed: type, default, choices, items; a group has no type)" $at $name) -}}
+      {{- end -}}
+    {{- end -}}
+    {{- $type := dig "type" nil $node -}}
+    {{- if not (has $type (list "bool" "int" "str" "list" "map")) -}}
+      {{- fail (printf "%s: type must be bool, int, str, list or map, got %s" $at ($type | toJson)) -}}
+    {{- end -}}
+    {{- if not (hasKey $node "default") -}}
+      {{- fail (printf "%s: default is required" $at) -}}
+    {{- end -}}
+    {{- if has $type (list "list" "map") -}}
+      {{- if hasKey $node "choices" -}}
+        {{- fail (printf "%s: a %s setting has no choices (choices are for bool, int and str)" $at $type) -}}
+      {{- end -}}
+      {{- if not (has (dig "items" nil $node) (list "bool" "int" "str")) -}}
+        {{- fail (printf "%s: a %s setting needs items, the type of each item: bool, int or str, got %s" $at $type (dig "items" nil $node | toJson)) -}}
+      {{- end -}}
+      {{- if and (eq $type "map") (ge $depth 2) -}}
+        {{- fail (printf "%s: a map setting nested too deep; maps nest at most 2 levels below settings" $at) -}}
+      {{- end -}}
+    {{- else -}}
+      {{- if hasKey $node "items" -}}
+        {{- fail (printf "%s: items is for a list or a map setting, not %s" $at $type) -}}
+      {{- end -}}
+      {{- if hasKey $node "choices" -}}
+        {{- $choices := get $node "choices" -}}
+        {{- if eq $type "bool" -}}
+          {{- fail (printf "%s: a bool setting has no choices" $at) -}}
+        {{- end -}}
+        {{- if and (kindIs "map" $choices) (ne $type "str") -}}
+          {{- fail (printf "%s: map choices need type str, their keys are strings (use a list otherwise)" $at) -}}
+        {{- end -}}
+        {{- includeTemplate "cdata/featureFlags/internal/validateChoices" (dict "flag" $flag "path" (printf "%s.%s.choices" $path $key) "choices" $choices "type" $type "off" false) -}}
+      {{- end -}}
+    {{- end -}}
+    {{- $_ := set $defaults $key (get $node "default") -}}
+  {{- else -}}
+    {{- /* a group */ -}}
+    {{- if ge $depth 2 -}}
+      {{- fail (printf "%s: a group nested too deep; groups nest at most 2 levels below settings (a setting needs a type)" $at) -}}
+    {{- end -}}
+    {{- $_ := set $defaults $key (includeTemplate "cdata/featureFlags/internal/definitionSettings" (dict "flag" $flag "path" (printf "%s.%s" $path $key) "spec" $node "depth" (add1 $depth)) | fromJson) -}}
+  {{- end -}}
+{{- end -}}
+{{- $defaults | toJson -}}

@@ -184,7 +184,7 @@ Change a saved init answer with `--prompt --promptString "variant=lite"` (behavi
 
 ### Data layers
 
-Later wins: `default` < `_base` < `_dynamic.<platform>.<profile name>` <
+Later wins: flag spec defaults < `_base` < `_dynamic.<platform>.<profile name>` <
 `_dynamic.<platform>.<profile>` < `_overrides`. Maps merge per key, nested maps too; scalars and
 lists are replaced. Every profile name and profile key of a platform stays in
 `dynamic/<platform>.yaml`, even when empty: `chezmoi init` fails for a profile without its data
@@ -202,24 +202,35 @@ _definitions:
       description: Core zsh config (~/.zshrc)
       ## feature flags that must be enabled when this one is
       requires: []
-      ## flag spec, optional, only here: the values a data layer may choose
+      ## flag spec, only here: type, default and choices of the flag value and each flag setting
       spec:
+        value:
+          type: bool
+          default: false
         settings:
-          ## a map: each allowed value with its data
           keymap:
-            auto: {}
-            vi:
-              bindkey: -v
-          title:
-            ## a list: the allowed values
-            mode: [none, path]
-      default:
-        value: false
-        settings:
-          keymap: auto
+            type: str
+            default: auto
+            ## map choices: each allowed value with its data
+            choices:
+              auto: {}
+              vi:
+                bindkey: -v
+          ## a group: no type, holds flag settings
           history:
-            size: 1000
-          paths: []
+            size:
+              type: int
+              default: 1000
+          paths:
+            type: list
+            items: str
+            default: []
+          title:
+            mode:
+              type: str
+              default: path
+              ## list choices: the allowed values
+              choices: [none, path]
 
 ## home/.chezmoidata/_base.yaml, dynamic/<platform>.yaml, or _overrides in chezmoi.yaml
 _base:
@@ -238,27 +249,30 @@ Feature flag rules:
 - Add a flag definition only when something reads the feature flag.
 - Flag value: boolean, integer or string. A disabled flag has `false`, `0` or `""`.
 - An integer stays an integer (`2.0` is `2`); `2.5` fails.
-- Flag setting: a scalar, a list of scalars, or a map, at most 2 levels below `settings`.
-- A scalar flag setting keeps the type of its default in every data layer.
+- Flag setting: a scalar, a list of scalars, or a map of scalars, in groups at most 2 levels
+  below `settings`.
+- A flag setting keeps its declared type in every data layer; list and map items their `items`.
 - Plural names for lists (`paths`), singular for one value (`keymap`).
 - A choice is a string flag setting with named values in the flag spec, not a boolean.
 
 Flag spec rules:
 
-- Only in the flag definition; a data layer that sets it fails.
-- `spec.value` and `spec.settings.<key>`, mirroring `default.settings`.
-- A leaf is a list of allowed scalars, or a map from allowed value to fixed data.
-- A map leaf needs a string flag setting (map keys are strings).
-- An empty leaf (`[]`, `{}`) fails. Disabled values are never listed. The default must be
+- Only in the flag definition; a data layer that sets it fails. It is required.
+- `spec.value`: `type` (`bool`, `int`, `str`), `default`, optional `choices`.
+- `spec.settings.<key>`: a flag setting (`type`: `bool`, `int`, `str`, `list`, `map`; `default`;
+  `choices` for `int` and `str`; `items` for `list` and `map`, required), or a group (no `type`).
+- `choices` is a list of allowed values of the type, or a map from allowed value to fixed data.
+- Map choices need `type: str` (map keys are strings).
+- Empty choices (`[]`, `{}`) fail. Disabled values are never listed. The defaults must be
   allowed.
 
 The render fails, naming the feature flag and the data layer, when:
 
 - the feature flag has no flag definition;
 - the flag value is not a scalar, or a list holds a non-scalar;
-- a map is too deep, or where the flag definition has none (or the other way);
-- a flag setting key is not in `default.settings`;
-- a scalar flag setting changes type;
+- a group is not a map;
+- a flag setting key is not in `spec.settings`;
+- a flag setting, or an item of it, has another type than its flag spec;
 - a value is outside its flag spec, or the flag spec is malformed;
 - an enabled flag `requires` a disabled flag.
 
@@ -313,8 +327,8 @@ The render fails, naming the feature flag and the data layer, when:
 - `get`: the resolved feature flag (`.enabled .value .settings .requires .spec`).
 - `isEnabled`, `value`: whether it is an enabled flag, its flag value.
 - `setting`: one flag setting by dotted key; `type` makes it fail on another type.
-- `spec`: fixed data of the current choice from a map flag spec. Empty for a list flag spec or a
-  disabled flag. Fails when the key has no flag spec.
+- `spec`: fixed data of the current choice from map `choices` in the flag spec. Empty for list
+  `choices` or a disabled flag. Fails when the key has no `choices`.
 - `content`: one file of flag content, `home/.featureFlags/<namespace>/<name>/<file>`:
   - `<file>.tmpl` is rendered; `<file>.txt` or `<file>` is included as is.
   - Empty for a disabled flag.
@@ -363,14 +377,14 @@ first.
 ## Installs
 
 The flag value of an install flag is its install method: `true` picks the first dependencies
-installer of the platform that the install flag supports, a string names one. Its `spec.value`
-maps each install method to the package (a name, or a map with `name` and, for `apt`, `extrepo`).
-To exclude an install method on a platform, give it `excludePlatforms` and `excludeReason`:
-`true` skips it there, and naming it fails with the reason.
+installer of the platform that the install flag supports, a string names one. Its flag spec has
+`value.type: str`, and `value.choices` maps each install method to the package (a name, or a map
+with `name` and, for `apt`, `extrepo`). To exclude an install method on a platform, give it
+`excludePlatforms` and `excludeReason`: `true` skips it there, and naming it fails with the reason.
 
 The render fails when:
 
-- the install method is not in `spec.value`;
+- the install method is not in `spec.value.choices`;
 - it is not a dependencies installer of the platform, or `true` finds none;
 - the install method is `mise` and `tools/mise` is a disabled flag;
 - the dependencies installer has no dependencies script yet (`zinit`).
@@ -391,7 +405,8 @@ The `mise` dependencies script looks for `mise` on `PATH`, then in the Homebrew 
 ## Add a feature flag
 
 1. Add its flag definition to `home/.chezmoidata/_definitions/featureFlags/<namespace>.yaml`:
-   description, `default.value`, every flag setting with its default, a flag spec for choices.
+   description and a flag spec: the flag value and every flag setting with its type and default,
+   choices where a choice has named values.
 2. Enable it in `_base.yaml` or `dynamic/<platform>.yaml`.
 3. Put its flag content in `home/.featureFlags/<namespace>/<name>/`, files grouped by prefix
    (`general-alias.tmpl`). Add the managed target under the source directory, reading the feature
@@ -410,7 +425,7 @@ The `mise` dependencies script looks for `mise` on `PATH`, then in the Homebrew 
 ### Extra steps by kind
 
 - Install flag:
-  - define `spec.value`;
+  - define `spec.value` with `type: str` and map `choices`;
   - add its `if` block to `cdata/dependencies/helpers/list`;
   - flag verify file: the command is on `PATH` (or `mise which`), the script state file lists it.
 - New dependencies installer:

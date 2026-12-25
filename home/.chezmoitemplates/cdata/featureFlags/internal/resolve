@@ -1,9 +1,11 @@
 {{- /*
-  internal: resolve one flag. Starts from _definitions.featureFlags.<flag>.default, then applies
+  internal: resolve one flag. Starts from the defaults in _definitions.featureFlags.<flag>.spec
+  (spec.value.default, spec.settings.<key>.default), then applies
   _base, _dynamic.<platform>.<name>, _dynamic.<platform>.<name>/<variant> and _overrides
   (`featureFlags.<flag>` in each); later wins. `value` is replaced; `settings` merges per key
   (nested maps too), and a scalar or a list is replaced as a whole.
-  The spec of the definition is validated (see validateSpec), then every layer (see validate). Fails when the flag is not defined, and when it is
+  The definition is checked (see definition), then every layer, the defaults first (see validate).
+  Fails when the flag is not defined, and when it is
   enabled while a flag in its `requires` is not (checked through the whole chain).
   Enabled: value is not false, 0 or "".
 
@@ -24,26 +26,11 @@
   {{- fail (printf "feature flag %q is not defined: add it to _definitions.featureFlags (home/.chezmoidata/_definitions/featureFlags/<namespace>.yaml)" $flag) -}}
 {{- end -}}
 {{- $definition := get $definitions $flag | toJson | fromJson -}}
-{{- $defaultLayer := printf "_definitions.featureFlags.%s.default" $flag -}}
-{{- if not (kindIs "map" $definition) -}}
-  {{- fail (printf "feature flag %q: _definitions.featureFlags.%s must be a map { description, default, requires }" $flag $flag) -}}
-{{- end -}}
-{{- $default := get $definition "default" -}}
-{{- if or (not (kindIs "map" $default)) (not (hasKey $default "value")) -}}
-  {{- fail (printf "feature flag %q (%s) must be a map { value, settings } with a value (boolean, integer or string)" $flag $defaultLayer) -}}
-{{- end -}}
-{{- $shape := dict -}}
-{{- if kindIs "map" (get $default "settings") -}}
-  {{- $shape = get $default "settings" -}}
-{{- end -}}
-{{- $spec := dict -}}
-{{- if hasKey $definition "spec" -}}
-  {{- $spec = get $definition "spec" -}}
-  {{- includeTemplate "cdata/featureFlags/internal/validateSpec" (dict "flag" $flag "spec" $spec "shape" $shape) -}}
-  {{- includeTemplate "cdata/featureFlags/internal/validateInstallSpec" (dict "flag" $flag "spec" $spec "platforms" (keys (dig "_definitions" "platforms" dict $context) | sortAlpha)) -}}
-{{- end -}}
+{{- $platforms := keys (dig "_definitions" "platforms" dict $context) | sortAlpha -}}
+{{- $defaults := includeTemplate "cdata/featureFlags/internal/definition" (dict "flag" $flag "definition" $definition "platforms" $platforms) | fromJson -}}
+{{- $spec := get $definition "spec" -}}
 
-{{- $entries := list (dict "layer" $defaultLayer "found" true "value" $default) -}}
+{{- $entries := list (dict "layer" (printf "_definitions.featureFlags.%s.spec (defaults)" $flag) "found" true "value" $defaults) -}}
 {{- range includeTemplate "cdata/settings/internal/layers" (dict "context" $context "path" (list "featureFlags" $flag)) | fromJson -}}
   {{- $entries = append $entries (dict "layer" (printf "%s.featureFlags.%s" .name $flag) "found" .found "value" .value) -}}
 {{- end -}}
@@ -52,7 +39,7 @@
 {{- $settings := dict -}}
 {{- range $entries -}}
   {{- if .found -}}
-    {{- includeTemplate "cdata/featureFlags/internal/validate" (dict "flag" $flag "layer" .layer "entry" .value "shape" $shape "spec" $spec) -}}
+    {{- includeTemplate "cdata/featureFlags/internal/validate" (dict "flag" $flag "layer" .layer "entry" .value "spec" $spec) -}}
     {{- if hasKey .value "value" -}}
       {{- $value = get .value "value" -}}
     {{- end -}}

@@ -26,8 +26,11 @@ done <<<"$combinations"
 
 log ""
 log "-- naming: a list setting has a plural key"
-singular='{{ range $flag, $d := ._definitions.featureFlags }}{{ range $a, $x := (dig "default" "settings" dict $d) }}{{ if kindIs "slice" $x }}{{ if not (hasSuffix "s" $a) }}{{ $flag }} {{ $a }}{{ "\n" }}{{ end }}{{ else if kindIs "map" $x }}{{ range $b, $y := $x }}{{ if kindIs "slice" $y }}{{ if not (hasSuffix "s" $b) }}{{ $flag }} {{ $a }}.{{ $b }}{{ "\n" }}{{ end }}{{ else if kindIs "map" $y }}{{ range $c, $z := $y }}{{ if and (kindIs "slice" $z) (not (hasSuffix "s" $c)) }}{{ $flag }} {{ $a }}.{{ $b }}.{{ $c }}{{ "\n" }}{{ end }}{{ end }}{{ end }}{{ end }}{{ end }}{{ end }}{{ end }}'
+## a list setting is a node of spec.settings with type list; a node without a type is a group
+singular='{{ range $flag, $d := ._definitions.featureFlags }}{{ range $a, $x := (dig "spec" "settings" dict $d) }}{{ if hasKey $x "type" }}{{ if and (eq $x.type "list") (not (hasSuffix "s" $a)) }}{{ $flag }} {{ $a }}{{ "\n" }}{{ end }}{{ else }}{{ range $b, $y := $x }}{{ if hasKey $y "type" }}{{ if and (eq $y.type "list") (not (hasSuffix "s" $b)) }}{{ $flag }} {{ $a }}.{{ $b }}{{ "\n" }}{{ end }}{{ else }}{{ range $c, $z := $y }}{{ if and (eq $z.type "list") (not (hasSuffix "s" $c)) }}{{ $flag }} {{ $a }}.{{ $b }}.{{ $c }}{{ "\n" }}{{ end }}{{ end }}{{ end }}{{ end }}{{ end }}{{ end }}{{ end }}'
 check "every list setting key ends with s" "" "$(render "$singular")"
+check "the naming check sees a singular list setting" "shell/zsh title.pathPrefix" \
+  "$(render "$singular" --override-data '{"_definitions":{"featureFlags":{"shell/zsh":{"spec":{"settings":{"title":{"pathPrefix":{"type":"list","items":"str","default":[]}}}}}}}}' | sed '/^$/d')"
 
 log ""
 log '-- style: no flow map except {}; a flow list only when short (one line, at most 100 columns)'
@@ -86,8 +89,10 @@ for name in 'shell::zsh' 'Shell/zsh' 'zsh' 'shell/zsh_x'; do
 _definitions:
   featureFlags:
     "$name":
-      default:
-        value: false
+      spec:
+        value:
+          type: bool
+          default: false
 YAML
   check_fails "flag name: $name" "feature flag \"$name\" (_definitions.featureFlags): the name must be <namespace>/<name>" "$validate"
 done
@@ -95,8 +100,10 @@ write src/.chezmoidata/zz-test.yaml <<'YAML'
 _definitions:
   featureFlags:
     shell/zsh/extra:
-      default:
-        value: false
+      spec:
+        value:
+          type: bool
+          default: false
 YAML
 check_fails "flag name: directory of another flag" 'feature flag "shell/zsh" (_definitions.featureFlags) is also the directory of flag "shell/zsh/extra"' "$validate"
 rm "$EXP_SRC/.chezmoidata/zz-test.yaml"

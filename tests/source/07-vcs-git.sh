@@ -91,7 +91,7 @@ log "-- flag and settings (defaults)"
 check "enabled in _base" "true" \
   "$(render '{{ includeTemplate "cdata/featureFlags/helpers/isEnabled" (dict "context" . "flag" "vcs/git") }}')"
 check "off by default (the definition)" "false" \
-  "$(render '{{ index ._definitions.featureFlags "vcs/git" "default" "value" }}')"
+  "$(render '{{ index ._definitions.featureFlags "vcs/git" "spec" "value" "default" }}')"
 check "off by default (resolved without the _base entry)" "false" \
   "$(sed '/^    vcs\/git:$/,/^      value: true$/d' "$EXP_SRC/.chezmoidata/_base.yaml" >"$EXP_DIR/base.yaml" &&
     cp "$EXP_DIR/base.yaml" "$EXP_SRC/.chezmoidata/_base.yaml" &&
@@ -142,8 +142,8 @@ gitconfig_fails "editor: carriage return" "$e, got \"vim\\r\"" '{"editor":"vim\r
 gitconfig_fails "editor: NUL" "$e, got \"vim\\x00\"" '{"editor":"vim\u0000"}'
 gitconfig_fails "editor: tab" "$e, got \"vim\\t-f\"" '{"editor":"vim\t-f"}'
 gitconfig_fails "editor: DEL" "$e, got \"vim\\x7f\"" '{"editor":"vim\u007f"}'
-gitconfig_fails "editor: not a string" 'setting "editor" must be string like its default ("vim"), got boolean' '{"editor":true}'
-gitconfig_fails "defaultBranch: not a string" 'setting "defaultBranch" must be string like its default ("main"), got integer' '{"defaultBranch":1}'
+gitconfig_fails "editor: not a string" 'setting "editor" must be string (_definitions.featureFlags.vcs/git.spec.settings.editor.type str), got boolean' '{"editor":true}'
+gitconfig_fails "defaultBranch: not a string" 'setting "defaultBranch" must be string (_definitions.featureFlags.vcs/git.spec.settings.defaultBranch.type str), got integer' '{"defaultBranch":1}'
 gitconfig_fails "unknown setting" 'setting "pullRebase" is not defined' '{"pullRebase":true}'
 
 log ""

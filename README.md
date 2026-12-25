@@ -44,17 +44,18 @@ not a shorter word (a **dependencies installer**, never just "installer").
 
 ### Data
 
-- **Data layer**: one place that sets feature flags and settings. Later wins: `default` <
-  `_base` < `_dynamic.<platform>.<profile name>` < `_dynamic.<platform>.<profile>` <
+- **Data layer**: one place that sets feature flags and settings. Later wins: flag spec
+  defaults < `_base` < `_dynamic.<platform>.<profile name>` < `_dynamic.<platform>.<profile>` <
   `_overrides`.
 - **Feature flag**: one optional behavior, named `<namespace>/<name>` (`shell/zsh`).
 - **Flag definition**: a feature flag's entry in `_definitions.featureFlags`: description,
-  `requires`, flag spec and defaults.
+  `requires` and flag spec.
 - **Flag value**: the main field of a feature flag (`value`).
 - **Enabled flag**: a feature flag whose flag value is not `false`, `0` or `""`. Otherwise a
   **disabled flag**.
 - **Flag setting**: one extra field of a feature flag (`history.size`), under `settings`.
-- **Flag spec**: the allowed values of a flag value or flag setting (`spec`).
+- **Flag spec**: the type, default and allowed values (`choices`) of the flag value and of each
+  flag setting (`spec`).
 - **Flag content**: the files of a feature flag in `home/.featureFlags/<namespace>/<name>/`.
 - **Flag verify file**: `home/.featureFlags/<namespace>/<name>/verify.tmpl`, the checks of one
   feature flag that `kdf-verify.sh` runs.

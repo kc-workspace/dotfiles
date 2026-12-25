@@ -53,9 +53,9 @@ sp='mkdir -p "$HOME"/'"'Projects/Smartertravel'"
 log ""
 log "-- flags (definitions and layers)"
 check "config/directories on by default (the definition)" "true" \
-  "$(render '{{ index ._definitions.featureFlags "config/directories" "default" "value" }}')"
+  "$(render '{{ index ._definitions.featureFlags "config/directories" "spec" "value" "default" }}')"
 check "group flags off by default (the definitions)" "false false" \
-  "$(render '{{ index ._definitions.featureFlags "kamontat/directory" "default" "value" }} {{ index ._definitions.featureFlags "smartertravel/directory" "default" "value" }}')"
+  "$(render '{{ index ._definitions.featureFlags "kamontat/directory" "spec" "value" "default" }} {{ index ._definitions.featureFlags "smartertravel/directory" "spec" "value" "default" }}')"
 check "group flags require config/directories" "[config/directories] [config/directories]" \
   "$(render '{{ index ._definitions.featureFlags "kamontat/directory" "requires" }} {{ index ._definitions.featureFlags "smartertravel/directory" "requires" }}')"
 ## enabled <platform> <name> <variant> - which of the three flags are enabled for the combination
@@ -111,7 +111,7 @@ for short in PS p-s '' 'p s'; do
   path_fails "shortName: \"$short\"" "$short_e; got \"$short\"" smartertravel/directory \
     "$(flag_override smartertravel/directory "{\"settings\":{\"shortName\":\"$short\"}}")"
 done
-path_fails "name: not a string" 'feature flag "kamontat/directory" (_overrides.featureFlags.kamontat/directory): setting "name" must be string like its default' \
+path_fails "name: not a string" 'feature flag "kamontat/directory" (_overrides.featureFlags.kamontat/directory): setting "name" must be string (_definitions.featureFlags.kamontat/directory.spec.settings.name.type str)' \
   kamontat/directory "$(flag_override kamontat/directory '{"settings":{"name":1}}')"
 path_fails "unknown setting" 'setting "folder" is not defined' \
   kamontat/directory "$(flag_override kamontat/directory '{"settings":{"folder":"x"}}')"

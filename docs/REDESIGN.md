@@ -130,17 +130,26 @@ _definitions:
     shell/zsh:
       description: Core zsh config (~/.zshrc)
       requires: []            # other flags that must be enabled
-      default:
-        value: false          # boolean | integer | string
-        settings:             # <key>: boolean | integer | string | list of them | map
-          keymap: auto
-          history:
-            shared: true
-            size: 1000
-          paths: []
-          title:
-            mode: path        # none | path
-            pathPrefixes: ["[TMP]:/tmp"]
+      spec:                   # type, default and choices of the value and each setting
+        value:
+          type: bool          # bool | int | str
+          default: false
+        settings:
+          keymap:
+            type: str
+            default: auto
+            choices: [auto, emacs, vi]
+          history:            # a group (no type): settings below it
+            shared:
+              type: bool
+              default: true
+            size:
+              type: int
+              default: 1000
+          paths:
+            type: list        # list | map, with items: bool | int | str
+            items: str
+            default: []
 
 ## home/.chezmoidata/_base.yaml, dynamic/<platform>.yaml, or _overrides in chezmoi.yaml
 _base:
@@ -169,7 +178,8 @@ Naming:
 Resolution for flag `F` (built: `home/.chezmoitemplates/cdata/featureFlags/`, tested by
 `tests/source/02-feature-flags.sh`):
 
-1. Start from `_definitions.featureFlags.F.default`.
+1. Start from the defaults in `_definitions.featureFlags.F.spec` ([Flag spec](#flag-spec)):
+   `spec.value.default` and `spec.settings.<key>.default`.
 2. Apply `_base.featureFlags.F`, then `_dynamic.<platform>.<name>.featureFlags.F`, then
    `_dynamic.<platform>.<name>/<variant>.featureFlags.F`, then `_overrides.featureFlags.F`; later
    wins. `value` is replaced. `settings` merges per key, nested maps too; a scalar or a list is
@@ -177,18 +187,18 @@ Resolution for flag `F` (built: `home/.chezmoitemplates/cdata/featureFlags/`, te
 3. **Value** is a scalar: boolean, integer or string. A number without a fraction is an integer
    however it was written (`2`, `2.0`, YAML or JSON) and comes out as `2`; any other number (`2.5`)
    is rejected.
-4. **Settings** is a map whose values are a boolean, an integer, a string, a list of them, or a
-   map of settings. Maps nest at most 2 levels below `settings` (`settings.a.b.c`); a list holds
-   scalars only. A layer can only set keys (at any level) that
-   `_definitions.featureFlags.F.default.settings` defines. A key that is a map in the definition
-   is a map in every layer, and a scalar or list key never becomes a map. Keys have no dot. A
-   scalar setting without a spec keeps the type of its default.
+4. **Settings** is a map of flag settings and groups. A flag setting is a boolean, an integer, a
+   string, a list of them, or a map of them, of the type its spec declares. A group is a map of
+   settings; groups and map settings nest at most 2 levels below `settings` (`settings.a.b.c`).
+   A layer can only set keys (at any level) that `_definitions.featureFlags.F.spec.settings`
+   defines. A group is a map in every layer. Keys have no dot.
 5. **Enabled**: disabled when `value` is `false`, `0` or `""`; enabled otherwise. So the strings
    `"false"` and `"0"` are enabled, and so is `-1`.
 6. Rendering fails, naming the flag, the layer and the allowed forms, when: `F` is not in
    `_definitions`; a layer breaks rule 3 or 4, or has a key other than `value` / `settings`; a
-   value or a setting is outside its [spec](#flag-spec); `F` is
-   enabled and a flag in its `requires` is not (checked through the whole chain; a cycle fails too).
+   value or a setting has another type than its [spec](#flag-spec) or is outside its choices; `F`
+   is enabled and a flag in its `requires` is not (checked through the whole chain; a cycle fails
+   too).
 
 Templates read flags only through the helpers (all take `(dict "context" . "flag" "<flag>")`;
 all but `content` return JSON, so pipe to `fromJson`):
@@ -237,72 +247,95 @@ Not built: `conflicts`; encrypted content (`.age`) and 1Password references
 
 #### Flag spec
 
-Built in `home/.chezmoitemplates/cdata/featureFlags/` (`internal/validateSpec`,
-`validateSpecSettings`, `validateSpecLeaf`, `specAllows`, the checks in `validate` and
+Built in `home/.chezmoitemplates/cdata/featureFlags/` (`internal/definition`,
+`definitionSettings`, `validateChoices`, `choicesAllow`, the checks in `validate` and
 `validateSettings`, and `helpers/spec`), tested by `tests/source/02-feature-flags.sh`; first user:
-`shell/zsh`: `keymap` is a map (each keymap with its `bindkey` option, read by
-`general-bind.tmpl` through `helpers/spec`), `title.mode` a list; the spec is the only check of
-both.
+`shell/zsh`: `keymap` has map choices (each keymap with its `bindkey` option, read by
+`general-bind.tmpl` through `helpers/spec`), `title.mode` list choices.
 
-`spec` lists the values a layer may choose, for the value and for each setting. Like
-`description` and `requires`, it lives only in `_definitions`: layers set `value` and `settings`
-(rule 6), never `spec`. A flag or setting without a spec accepts any value of the
-allowed forms (a scalar setting of the type of its default).
+`spec` declares the flag value and every flag setting: its type, its default and, optionally,
+its choices. Like `description` and `requires`, it lives only in `_definitions`: layers set
+`value` and `settings` (rule 6), never `spec`. The defaults of the spec are the first layer of
+the flag; there is no other `default` block.
 
 ```yaml
 _definitions:
   featureFlags:
     shell/zsh:
+      description: Core zsh config
       spec:
+        value:
+          type: bool
+          default: false
         settings:
-          ## a map: the allowed values, each with fixed data (here the option of `bindkey`)
+          ## map choices: the allowed values, each with fixed data (the option of `bindkey`)
           keymap:
-            auto: {}
-            emacs:
-              bindkey: -e
-            vi:
-              bindkey: -v
+            type: str
+            default: auto
+            choices:
+              auto: {}
+              emacs:
+                bindkey: -e
+              vi:
+                bindkey: -v
+          ## a group: a map without `type`, holding settings (or groups)
+          history:
+            size:
+              type: int
+              default: 1000
+          paths:
+            type: list
+            items: str
+            default: []
           title:
-            ## a list: the allowed values, nothing attached
-            mode: [none, path]
+            ## list choices: the allowed values, nothing attached
+            mode:
+              type: str
+              default: path
+              choices: [none, path]
     tools/aws:
       spec:
-        ## a map: the allowed values, each with fixed data (here the package name per method)
+        ## map choices: the install methods, each with fixed data (the package name)
         value:
-          brew: awscli
-          apk: aws-cli
-          mise: aws-cli
+          type: str
+          default: false
+          choices:
+            brew: awscli
+            apk: aws-cli
+            mise: aws-cli
 ```
 
-- `spec.value` is a list or a map of the allowed values. `false`, `0` and `""` (off) are always
-  allowed and never listed.
-- `spec.settings` mirrors the shape of `default.settings` (nested maps, not dotted keys); each
-  leaf is a list or a map of the allowed values of that setting. A key that is not a setting fails.
-- A **list** when the choice is all there is; a **map** when each choice carries fixed data.
-  - List items are scalars: the allowed values themselves.
-  - A map key is an allowed value; its map value is a scalar (`brew: awscli`) or a map of fixed
-    data (`brew: {name: awscli, tap: aws/tap}` in block form). That inner map holds scalars or
-    lists of scalars, no deeper map; `{}` when a choice has no data.
+- `spec.value` is `{type, default, choices?}`; `type` is `bool`, `int` or `str`. `false`, `0`
+  and `""` (off) are allowed for any type, never listed in `choices`, and a common default.
+- `spec.settings` maps each key to a flag setting or a group. A **flag setting** is a map with
+  `type` (`bool`, `int`, `str`, `list`, `map`), `default`, and `choices` (`int` and `str`) or
+  `items` (`list` and `map`, required: `bool`, `int` or `str`, the type of each item; a `map`
+  setting has free string keys). A **group** is a map without `type`: its keys are settings or
+  groups. Groups and `map` settings nest at most 2 levels below `settings`; an empty group fails.
+- A flag setting keeps its declared type in every layer; a list or map item keeps its `items` type.
+- `choices` is a **list** when the choice is all there is, a **map** when each choice carries
+  fixed data.
+  - List items are values of the declared type (`3` is not `"3"`).
+  - A map key is an allowed value, so map choices need `type: str`; its map value is a scalar
+    (`brew: awscli`) or a map of fixed data (`brew: {name: awscli, tap: aws/tap}` in block form).
+    That inner map holds scalars or lists of scalars, no deeper map; `{}` when a choice has no
+    data.
 - Rendering fails, naming the flag, the layer and the allowed values, when a layer sets a value or
-  a setting outside its spec. The default must be in the spec too.
-- Without a spec, a scalar setting keeps the type of its default: a layer cannot set a string where
-  the default is an integer.
+  a setting of another type or outside its choices. The defaults are checked the same way.
 - Templates read the data of the chosen value with `cdata/featureFlags/helpers/spec`
   (`"key" "value"` or `"key" "settings.<dotted key>"`): the map value of the current choice, or
-  nothing for a list (and for an off value). `helpers/get` returns the spec as `spec`.
-- A spec is for a scalar setting (or the keys of a map setting): a spec on a list setting fails.
-  A list leaf compares type and value (`3` is not `"3"`); a map key is a string, so a map leaf
-  allows strings only: in `spec.settings` it needs a string setting (use a list spec otherwise).
-- An empty leaf (`[]` or `{}`) fails. An off value listed in `spec.value` (`false`, `0`, `""`)
-  fails, also as a map key (YAML `false:` and `0:` become the keys `"false"` and `"0"`).
+  nothing for list choices (and for an off value). `helpers/get` returns the spec as `spec`.
+- Empty choices (`[]` or `{}`) fail. An off value in `spec.value.choices` (`0`, `""`) fails,
+  also as a map key (YAML `false:` and `0:` become the keys `"false"` and `"0"`). A `bool` value
+  or setting has no choices.
 - `true` is allowed for a `tools/*`, `apps/*` or `packages/*` flag (the installer pick of
-  [Tools, apps and packages](#tools-apps-and-packages)), which needs a map `spec.value`; any other
-  flag with a `spec.value` fails on `true` (built in `internal/validate`).
+  [Tools, apps and packages](#tools-apps-and-packages)), which needs `type: str` and map
+  `choices`; any other flag that is not `bool` fails on `true` (built in `internal/validate`).
 - In the data of a method of a `tools/*`, `apps/*` or `packages/*` flag (a map), `name`,
   `extrepo` (apt), `excludePlatforms` and `excludeReason` are reserved keys read by
   `cdata/dependencies/`; `excludePlatforms` and `excludeReason` are checked for every such flag,
-  enabled or not (`internal/validateInstallSpec`, from `resolve` and `validateAll`). In the spec
-  of any other flag they are plain data.
+  enabled or not (`internal/validateInstallSpec`, from `internal/definition`). In the choices of
+  any other flag they are plain data.
 
 ### Global settings
 
@@ -381,9 +414,9 @@ _base:
   tool once for every platform; a string names the method.
 - Rendering fails when the method is not supported by the flag, or not available on the platform.
 
-**The supported methods are the flag's `spec.value`** ([Flag spec](#flag-spec)), a map from
-method to the package name for that method. For these namespaces `true` is allowed too, as the
-installer pick above:
+**The supported methods are the flag's `spec.value.choices`** ([Flag spec](#flag-spec)), a map
+from method to the package name for that method; `spec.value.type` is `str`. For these
+namespaces `true` is allowed too, as the installer pick above:
 
 ```yaml
 _definitions:
@@ -391,15 +424,18 @@ _definitions:
     tools/aws:
       description: AWS CLI, with the generic ~/.aws/config
       spec:
-        ## <method>: <package name for that method>
         value:
-          brew: awscli
-          apk: aws-cli
-          mise: aws-cli
-      default:
-        value: false
+          type: str
+          default: false
+          ## <method>: <package name for that method>
+          choices:
+            brew: awscli
+            apk: aws-cli
+            mise: aws-cli
         settings:
-          version: latest
+          version:
+            type: str
+            default: latest
 ```
 
 **Installers per platform**, in the order `true` tries them:
@@ -458,7 +494,7 @@ never upgrade or remove.
 debian / ubuntu. mise is not in the Debian or Ubuntu archive: the documented apt install
 (<https://mise.jdx.dev/installing-mise.html>, Debian 11+, Ubuntu 22.04+) enables the mise
 repository with `extrepo` (Debian's tool for third-party repositories, in Debian and Ubuntu).
-`spec.value.apt` carries it as data (`{name: mise, extrepo: mise}`) and the apt script runs
+`spec.value.choices.apt` carries it as data (`{name: mise, extrepo: mise}`) and the apt script runs
 `extrepo enable` before installing, so mise stays with the system package manager like every
 other apt package. The other documented path, the `mise.run` script into `~/.local/bin`, is not
 an installer of the platform and would need its own update path; the Ubuntu-only PPA needs 26.04+.
@@ -693,7 +729,7 @@ layers:
 
 | Level | What | How |
 |---|---|---|
-| Schema | Every flag in data is defined; `requires` / `conflicts` are consistent; every method in `spec.value` of a `tools/*`, `apps/*` or `packages/*` flag is an installer of some platform | template that renders `_definitions` checks, run in CI |
+| Schema | Every flag in data is defined; `requires` / `conflicts` are consistent; every method in `spec.value.choices` of a `tools/*`, `apps/*` or `packages/*` flag is an installer of some platform | template that renders `_definitions` checks, run in CI |
 | Schema | Every variant listed in `_definitions.profiles` exists as `_dynamic.<platform>.<name>/<variant>` on each platform that has `<name>` | template check, run in CI |
 | Render | Every supported `<platform>.<name>/<variant>` renders all templates and scripts without error | `chezmoi execute-template` / `chezmoi apply --dry-run` with `--override-data-file` per combination, in CI |
 | Flags | Each flag rendered **on** and **off** at least once (pairwise with platforms) | generated override files in CI |

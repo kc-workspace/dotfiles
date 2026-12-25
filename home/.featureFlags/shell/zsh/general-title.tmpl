@@ -3,7 +3,7 @@
 {{- $prefixes := includeTemplate "cdata/featureFlags/helpers/setting" (merge (dict "key" "title.pathPrefixes" "type" "list") $flag) | fromJson -}}
 {{- $kamontat := dict "context" . "flag" "kamontat/directory" -}}
 {{- $smartertravel := dict "context" . "flag" "smartertravel/directory" -}}
-{{- /* the spec of title.mode (_definitions) allows none and path */ -}}
+{{- /* the choices of title.mode (_definitions) are none and path */ -}}
 {{- /* mode none: the terminal or a zsh framework sets the title, the section is not rendered */ -}}
 {{- if eq $mode "path" -}}
 {{- includeTemplate "zshrc/helpers/h2" "Zsh title" }}

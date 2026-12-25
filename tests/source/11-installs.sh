@@ -77,11 +77,11 @@ check "every platform of _dynamic has installers" "darwin linux/alpine linux/deb
 check "helper: installers of the platform" '["apk","mise","zinit"]' \
   "$(render '{{ includeTemplate "cdata/dependencies/helpers/installers" (dict "context" .) }}')"
 check "tools off by default (the definitions)" "false false" \
-  "$(render '{{ index ._definitions.featureFlags "tools/mise" "default" "value" }} {{ index ._definitions.featureFlags "tools/neovim" "default" "value" }}')"
+  "$(render '{{ index ._definitions.featureFlags "tools/mise" "spec" "value" "default" }} {{ index ._definitions.featureFlags "tools/neovim" "spec" "value" "default" }}')"
 check "tools/mise: brew, apk, apt (extrepo)" '{"apk":"mise","apt":{"extrepo":"mise","name":"mise"},"brew":"mise"}' \
-  "$(render '{{ index ._definitions.featureFlags "tools/mise" "spec" "value" | toJson }}')"
+  "$(render '{{ index ._definitions.featureFlags "tools/mise" "spec" "value" "choices" | toJson }}')"
 check "tools/neovim: brew, apt, apk, mise (not on alpine)" '{"apk":"neovim","apt":"neovim","brew":"neovim","mise":{"excludePlatforms":["linux/alpine"],"excludeReason":"mise installs the glibc build of neovim, and there is no musl build for alpine","name":"neovim"}}' \
-  "$(render '{{ index ._definitions.featureFlags "tools/neovim" "spec" "value" | toJson }}')"
+  "$(render '{{ index ._definitions.featureFlags "tools/neovim" "spec" "value" "choices" | toJson }}')"
 
 log ""
 log "-- order: system installer, then mise, then zinit; the script names sort the same way"
@@ -154,8 +154,8 @@ check "helpers/get keeps the value as written (true)" "true" \
 
 log ""
 log "-- install method: failures"
-check_fails "a method the flag does not support (not in spec.value)" \
-  'feature flag "tools/neovim" (_overrides.featureFlags.tools/neovim): value must be off (false, 0 or ""), true (the first installer of the platform that the flag supports) or one of "apk", "apt", "brew", "mise" (_definitions.featureFlags.tools/neovim.spec.value), got "pip"' \
+check_fails "a method the flag does not support (not in spec.value.choices)" \
+  'feature flag "tools/neovim" (_overrides.featureFlags.tools/neovim): value must be off (false, 0 or ""), true (the first installer of the platform that the flag supports) or one of "apk", "apt", "brew", "mise" (_definitions.featureFlags.tools/neovim.spec.value.choices), got "pip"' \
   '{{ includeTemplate "cdata/featureFlags/helpers/validateAll" (dict "context" .) }}' \
   --override-data "$(flag_override tools/neovim '{"value":"pip"}')"
 check_fails "a method the flag does not support, in an inactive layer" \
@@ -189,9 +189,9 @@ check_fails "tools/neovim mise on alpine: excluded, with the platform and the re
 ## excludePlatforms / excludeReason: checked by validateAll for every install flag, enabled or not
 ## (tools/ex stays off); ex_def <apk data json> - --override-data that defines tools/ex with it
 ex_def() {
-  printf '{"_definitions":{"featureFlags":{"tools/ex":{"description":"x","spec":{"value":{"brew":"x","apk":%s}},"default":{"value":false}}}}}' "$1"
+  printf '{"_definitions":{"featureFlags":{"tools/ex":{"description":"x","spec":{"value":{"type":"str","default":false,"choices":{"brew":"x","apk":%s}}}}}}}' "$1"
 }
-ex_where='feature flag "tools/ex" (_definitions.featureFlags.tools/ex.spec.value.apk)'
+ex_where='feature flag "tools/ex" (_definitions.featureFlags.tools/ex.spec.value.choices.apk)'
 validate_all='{{ includeTemplate "cdata/featureFlags/helpers/validateAll" (dict "context" .) }}'
 check "valid keys on a disabled flag: validateAll passes" "" \
   "$(render "$validate_all" --override-data "$(ex_def '{"name":"x","excludePlatforms":["linux/alpine","darwin"],"excludeReason":"why"}')")"
@@ -223,16 +223,16 @@ ex_fails "excludeReason not a string" 'excludeReason must be a non-empty string 
 ex_fails "excludeReason a list" 'excludeReason must be a non-empty string that says why, got ["a"]' \
   '{"name":"x","excludePlatforms":["linux/alpine"],"excludeReason":["a"]}'
 check_fails "the real tools/neovim, wrong platform name, flag off: validateAll fails" \
-  'feature flag "tools/neovim" (_definitions.featureFlags.tools/neovim.spec.value.mise): excludePlatforms has "alpine", which is not a platform' \
+  'feature flag "tools/neovim" (_definitions.featureFlags.tools/neovim.spec.value.choices.mise): excludePlatforms has "alpine", which is not a platform' \
   "$validate_all" \
-  --override-data '{"_overrides":{"featureFlags":{"tools/neovim":{"value":false}}},"_definitions":{"featureFlags":{"tools/neovim":{"spec":{"value":{"mise":{"excludePlatforms":["alpine"]}}}}}}}'
+  --override-data '{"_overrides":{"featureFlags":{"tools/neovim":{"value":false}}},"_definitions":{"featureFlags":{"tools/neovim":{"spec":{"value":{"choices":{"mise":{"excludePlatforms":["alpine"]}}}}}}}}'
 check_fails "the same through helpers/get (resolve)" 'excludePlatforms has "alpine", which is not a platform' \
   '{{ includeTemplate "cdata/featureFlags/helpers/get" (dict "context" . "flag" "tools/neovim") }}' \
-  --override-data '{"_definitions":{"featureFlags":{"tools/neovim":{"spec":{"value":{"mise":{"excludePlatforms":["alpine"]}}}}}}}'
+  --override-data '{"_definitions":{"featureFlags":{"tools/neovim":{"spec":{"value":{"choices":{"mise":{"excludePlatforms":["alpine"]}}}}}}}}'
 check "on another namespace the keys are plain data (not checked)" "" \
-  "$(render "$validate_all" --override-data '{"_definitions":{"featureFlags":{"test/ex":{"description":"x","spec":{"value":{"a":{"excludePlatforms":["alpine"]}}},"default":{"value":false}}}}}')"
+  "$(render "$validate_all" --override-data '{"_definitions":{"featureFlags":{"test/ex":{"description":"x","spec":{"value":{"type":"str","default":false,"choices":{"a":{"excludePlatforms":["alpine"]}}}}}}}}')"
 ## an installer of the platform without an install script yet (zinit) installs nothing: fails
-zinit_flag='"tools/zx":{"description":"x","spec":{"value":{"zinit":"x"}},"default":{"value":false}}'
+zinit_flag='"tools/zx":{"description":"x","spec":{"value":{"type":"str","default":false,"choices":{"zinit":"x"}}}}'
 zinit_true="{\"_definitions\":{\"featureFlags\":{$zinit_flag}},\"_overrides\":{\"featureFlags\":{\"tools/zx\":{\"value\":true}}}}"
 zinit_named="{\"_definitions\":{\"featureFlags\":{$zinit_flag}},\"_overrides\":{\"featureFlags\":{\"tools/zx\":{\"value\":\"zinit\"}}}}"
 for case in "true|$zinit_true" "zinit|$zinit_named"; do
@@ -247,7 +247,7 @@ check "helpers/method lists the same installers as having a script" "yes" \
 check "tools/mise off, tools/neovim apk: fine" '["apk"] neovim  # flag: tools/neovim|' \
   "$(used --override-data "$(flag_override tools/mise '{"value":false}')") $(lines_of apk --override-data "$(flag_override tools/mise '{"value":false}')")"
 check_fails "an integer value" \
-  'feature flag "tools/neovim" (_overrides.featureFlags.tools/neovim): value must be off (false, 0 or ""), true (the first installer of the platform that the flag supports) or one of' \
+  'feature flag "tools/neovim" (_overrides.featureFlags.tools/neovim): value must be off (false, 0 or ""), true (the first installer of the platform that the flag supports) or string (_definitions.featureFlags.tools/neovim.spec.value.type str), got integer: 2' \
   '{{ includeTemplate "cdata/featureFlags/helpers/validateAll" (dict "context" .) }}' \
   --override-data "$(flag_override tools/neovim '{"value":2}')"
 check_fails "method helper on a flag of another namespace" \
@@ -260,28 +260,29 @@ check_fails "a platform without installers" \
 
 log ""
 log "-- true only for tools/*, apps/*, packages/*"
-## a flag of another namespace with a spec.value, and an install flag without one
-choice='"test/choice":{"description":"a choice","spec":{"value":["one","two"]},"default":{"value":false}}'
+## a flag of another namespace with value choices, and an install flag without them
+choice='"test/choice":{"description":"a choice","spec":{"value":{"type":"str","default":false,"choices":["one","two"]}}}'
 ## JSON built outside "$(...)": bash 3.2 brace-expands "{a,b}" there (lib.sh)
 choice_true="{\"_definitions\":{\"featureFlags\":{$choice}},\"_overrides\":{\"featureFlags\":{\"test/choice\":{\"value\":true}}}}"
 choice_two="{\"_definitions\":{\"featureFlags\":{$choice}},\"_overrides\":{\"featureFlags\":{\"test/choice\":{\"value\":\"two\"}}}}"
-check_fails "true on a flag of another namespace with a spec.value" \
-  'feature flag "test/choice" (_overrides.featureFlags.test/choice): value must be off (false, 0 or "") or one of "one", "two" (_definitions.featureFlags.test/choice.spec.value), got true; true picks an installer only for tools/*, apps/* and packages/* flags' \
+check_fails "true on a flag of another namespace with value choices" \
+  'feature flag "test/choice" (_overrides.featureFlags.test/choice): value must be off (false, 0 or "") or string (_definitions.featureFlags.test/choice.spec.value.type str), got boolean: true; true picks an installer only for tools/*, apps/* and packages/* flags' \
   '{{ includeTemplate "cdata/featureFlags/helpers/validateAll" (dict "context" .) }}' \
   --override-data "$choice_true"
-check "a string from its spec.value still works there" '"two"' \
+check "a string from its value choices still works there" '"two"' \
   "$(render '{{ includeTemplate "cdata/featureFlags/helpers/value" (dict "context" . "flag" "test/choice") }}' \
     --override-data "$choice_two")"
-check "true on a flag without a spec (shell/zsh): enabled as before" "true" \
+check "true on a bool flag (shell/zsh): enabled as before" "true" \
   "$(render '{{ includeTemplate "cdata/featureFlags/helpers/isEnabled" (dict "context" . "flag" "shell/zsh") }}')"
-for spec in '' ',"spec":{}' ',"spec":{"value":["brew","apk"]}'; do
-  check_fails "an install flag needs a map spec.value (${spec:-no spec})" \
-    'feature flag "tools/plain" (_definitions.featureFlags.tools/plain.spec.value): a tools/*, apps/* or packages/* flag needs spec.value, a map from each install method to its package' \
+for value in '"type":"bool","default":false' '"type":"str","default":false' \
+  '"type":"str","default":false,"choices":["brew","apk"]' '"type":"int","default":0,"choices":[1]'; do
+  check_fails "an install flag needs type str and map choices ($value)" \
+    'feature flag "tools/plain" (_definitions.featureFlags.tools/plain.spec.value): a tools/*, apps/* or packages/* flag needs type str and choices, a map from each install method to its package' \
     '{{ includeTemplate "cdata/featureFlags/helpers/validateAll" (dict "context" .) }}' \
-    --override-data "{\"_definitions\":{\"featureFlags\":{\"tools/plain\":{\"description\":\"x\"$spec,\"default\":{\"value\":false}}}}}"
+    --override-data "{\"_definitions\":{\"featureFlags\":{\"tools/plain\":{\"description\":\"x\",\"spec\":{\"value\":{$value}}}}}}"
 done
 for namespace in apps packages; do
-  install_true="{\"_definitions\":{\"featureFlags\":{\"$namespace/x\":{\"description\":\"x\",\"spec\":{\"value\":{\"brew\":\"x\",\"apk\":\"x\"}},\"default\":{\"value\":true}}}}}"
+  install_true="{\"_definitions\":{\"featureFlags\":{\"$namespace/x\":{\"description\":\"x\",\"spec\":{\"value\":{\"type\":\"str\",\"default\":true,\"choices\":{\"brew\":\"x\",\"apk\":\"x\"}}}}}}}"
   check "true on an $namespace/* flag: picks the installer" '"apk"' \
     "$(render "{{ includeTemplate \"cdata/dependencies/helpers/method\" (dict \"context\" . \"flag\" \"$namespace/x\") }}" \
       --override-data "$install_true")"
@@ -289,14 +290,14 @@ done
 
 log ""
 log "-- package data"
-## data_fails <name> <expected> <json of spec.value.apk of tools/neovim>
+## data_fails <name> <expected> <json of spec.value.choices.apk of tools/neovim>
 data_fails() {
   check_fails "$1" "$2" "$(cat "$EXP_SRC/dot_local/share/kdf/dependencies-apk.txt.tmpl")" \
-    --override-data "{\"_definitions\":{\"featureFlags\":{\"tools/neovim\":{\"spec\":{\"value\":{\"apk\":$3}}}}}}"
+    --override-data "{\"_definitions\":{\"featureFlags\":{\"tools/neovim\":{\"spec\":{\"value\":{\"choices\":{\"apk\":$3}}}}}}}"
 }
-data_where='feature flag "tools/neovim" (_definitions.featureFlags.tools/neovim.spec.value.apk)'
+data_where='feature flag "tools/neovim" (_definitions.featureFlags.tools/neovim.spec.value.choices.apk)'
 check "a map with name" 'mise  # flag: tools/mise|nvim-x  # flag: tools/neovim|' \
-  "$(lines_of apk --override-data '{"_definitions":{"featureFlags":{"tools/neovim":{"spec":{"value":{"apk":{"name":"nvim-x"}}}}}}}')"
+  "$(lines_of apk --override-data '{"_definitions":{"featureFlags":{"tools/neovim":{"spec":{"value":{"choices":{"apk":{"name":"nvim-x"}}}}}}}}')"
 data_fails "a name with a space" "$data_where: the package must be a name of letters, digits and" '"neo vim"'
 data_fails "a name with a quote" "$data_where: the package must be a name" "\"it's\""
 data_fails "a map with an empty name" "$data_where: the package must be a name" '{"name":""}'
@@ -304,9 +305,9 @@ data_fails "a map with a number as name" "$data_where: the package must be a nam
 data_fails "an empty map" "$data_where: the package must be a name" '{}'
 data_fails "extrepo outside apt" "$data_where: unknown key \"extrepo\" (allowed: name, excludePlatforms, excludeReason)" '{"name":"neovim","extrepo":"x"}'
 check_fails "extrepo with a bad name" \
-  'feature flag "tools/mise" (_definitions.featureFlags.tools/mise.spec.value.apt): extrepo must be an extrepo repository name' \
+  'feature flag "tools/mise" (_definitions.featureFlags.tools/mise.spec.value.choices.apt): extrepo must be an extrepo repository name' \
   "$(cat "$EXP_SRC/dot_local/share/kdf/dependencies-apt.txt.tmpl")" \
-  --override-data '{"_overrides":{"settings":{"platform":"linux/debian","profile":{"name":"docker","variant":"lite"}}},"_definitions":{"featureFlags":{"tools/mise":{"spec":{"value":{"apt":{"name":"mise","extrepo":"a b"}}}}}}}'
+  --override-data '{"_overrides":{"settings":{"platform":"linux/debian","profile":{"name":"docker","variant":"lite"}}},"_definitions":{"featureFlags":{"tools/mise":{"spec":{"value":{"choices":{"apt":{"name":"mise","extrepo":"a b"}}}}}}}}'
 
 log ""
 log "-- state files per platform"

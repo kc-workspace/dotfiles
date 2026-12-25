@@ -1,72 +1,63 @@
 {{- /*
-  internal: check one `settings` map (or a map nested in it) of a layer against the definition.
-  Fails the render with the flag, the layer and the dotted setting name; renders nothing.
+  internal: check one `settings` map (or a group nested in it) of a layer against the spec of the
+  definition. Fails the render with the flag, the layer and the dotted setting name; renders
+  nothing.
     settings  the map to check
-    shape     the same map in the definition (default.settings): it names the allowed keys, and
-              says which keys are maps
-    spec      the same map in spec.settings of the definition ({} when none; checked by
-              validateSpec): a scalar setting with a spec leaf must be one of its allowed values
+    spec      the same map in spec.settings of the definition (checked by
+              internal/definitionSettings): a setting { type, default, choices?, items? } or a
+              group of settings, for each key
     prefix    dotted name of the map ("" for settings itself, "history." for settings.history)
-    depth     0 for settings itself; maps nest at most 2 levels below it
-  A setting is a boolean, an integer, a string, a list of them, or a map of settings. A key that
-  is a map in the definition must be a map in every layer, and the other way round. A scalar
-  setting without a spec keeps the type of its default (no string where the default is an integer).
+  A group must be a map in every layer. A setting keeps its type: bool, int and str are a boolean,
+  an integer and a string, in its choices when it has some; list and map hold items of their
+  `items` type.
 
-  {{ includeTemplate "cdata/featureFlags/internal/validateSettings" (dict "flag" "shell/zsh" "where" $where "settings" $settings "shape" $shape "spec" $spec "prefix" "" "depth" 0) }}
+  {{ includeTemplate "cdata/featureFlags/internal/validateSettings" (dict "flag" "shell/zsh" "where" $where "settings" $settings "spec" $spec "prefix" "") }}
 */ -}}
 
 {{- $flag := .flag -}}
 {{- $where := .where -}}
-{{- $shape := .shape -}}
-{{- $spec := .spec | default dict -}}
+{{- $spec := .spec -}}
 {{- $prefix := .prefix -}}
-{{- $depth := .depth -}}
-{{- $scalars := list "boolean" "integer" "string" -}}
-{{- $form := "a boolean, an integer, a string or a list of them" -}}
+{{- $typeNames := dict "bool" "boolean" "int" "integer" "str" "string" "list" "list" "map" "map" -}}
 {{- $defined := list -}}
-{{- range keys $shape | sortAlpha -}}
+{{- range keys $spec | sortAlpha -}}
   {{- $defined = append $defined (printf "%s%s" $prefix .) -}}
 {{- end -}}
 {{- range $key, $value := .settings -}}
   {{- $name := printf "%s%s" $prefix $key -}}
+  {{- $source := printf "_definitions.featureFlags.%s.spec.settings.%s" $flag $name -}}
   {{- if contains "." $key -}}
     {{- fail (printf "%s: setting %q: a key cannot contain a dot (a dot separates nested keys)" $where $name) -}}
   {{- end -}}
-  {{- if not (hasKey $shape $key) -}}
-    {{- fail (printf "%s: setting %q is not defined in _definitions.featureFlags.%s.default.settings (defined: %s)" $where $name $flag (join ", " $defined | default "none")) -}}
+  {{- if not (hasKey $spec $key) -}}
+    {{- fail (printf "%s: setting %q is not defined in _definitions.featureFlags.%s.spec.settings (defined: %s)" $where $name $flag (join ", " $defined | default "none")) -}}
   {{- end -}}
-  {{- $expected := get $shape $key -}}
+  {{- $node := get $spec $key -}}
   {{- $type := includeTemplate "cdata/featureFlags/internal/typeOf" $value -}}
-  {{- if eq $type "map" -}}
-    {{- if ge (int $depth) 2 -}}
-      {{- fail (printf "%s: setting %q is a map nested too deep: maps nest at most 2 levels below settings" $where $name) -}}
+  {{- if not (hasKey $node "type") -}}
+    {{- /* a group */ -}}
+    {{- if ne $type "map" -}}
+      {{- fail (printf "%s: setting %q must be a map (a group of settings: %s), got %s: %s" $where $name (keys $node | sortAlpha | join ", ") $type ($value | toJson)) -}}
     {{- end -}}
-    {{- if not (kindIs "map" $expected) -}}
-      {{- fail (printf "%s: setting %q must be %s (it is not a map in the definition), got map: %s" $where $name $form ($value | toJson)) -}}
+    {{- includeTemplate "cdata/featureFlags/internal/validateSettings" (dict "flag" $flag "where" $where "settings" $value "spec" $node "prefix" (printf "%s." $name)) -}}
+  {{- else -}}
+    {{- $declared := get $node "type" -}}
+    {{- $expected := get $typeNames $declared -}}
+    {{- if ne $type $expected -}}
+      {{- fail (printf "%s: setting %q must be %s (%s.type %s), got %s: %s" $where $name $expected $source $declared $type ($value | toJson)) -}}
     {{- end -}}
-    {{- includeTemplate "cdata/featureFlags/internal/validateSettings" (dict "flag" $flag "where" $where "settings" $value "shape" $expected "spec" (get $spec $key | default dict) "prefix" (printf "%s." $name) "depth" (add1 (int $depth))) -}}
-  {{- else if kindIs "map" $expected -}}
-    {{- fail (printf "%s: setting %q must be a map (it is a map in the definition; keys: %s), got %s: %s" $where $name (keys $expected | sortAlpha | join ", " | default "none") $type ($value | toJson)) -}}
-  {{- else if eq $type "list" -}}
-    {{- range $index, $item := $value -}}
-      {{- $itemType := includeTemplate "cdata/featureFlags/internal/typeOf" $item -}}
-      {{- if not (has $itemType $scalars) -}}
-        {{- fail (printf "%s: setting %q must be %s, got a list with %s at index %d: %s" $where $name $form $itemType $index ($item | toJson)) -}}
+    {{- if has $declared (list "list" "map") -}}
+      {{- $items := get $typeNames (get $node "items") -}}
+      {{- range $index, $item := $value -}}
+        {{- $itemType := includeTemplate "cdata/featureFlags/internal/typeOf" $item -}}
+        {{- if ne $itemType $items -}}
+          {{- fail (printf "%s: setting %q must be a %s of %s (%s.items %s), got %s at %s %v: %s" $where $name $declared $items $source (get $node "items") $itemType (ternary "index" "key" (eq $declared "list")) $index ($item | toJson)) -}}
+        {{- end -}}
       {{- end -}}
-    {{- end -}}
-  {{- else if not (has $type $scalars) -}}
-    {{- fail (printf "%s: setting %q must be %s, got %s: %s" $where $name $form $type ($value | toJson)) -}}
-  {{- end -}}
-  {{- if and (not (kindIs "map" $expected)) (not (kindIs "slice" $expected)) -}}
-    {{- if hasKey $spec $key -}}
-      {{- $check := includeTemplate "cdata/featureFlags/internal/specAllows" (dict "leaf" (get $spec $key) "value" $value) | fromJson -}}
+    {{- else if hasKey $node "choices" -}}
+      {{- $check := includeTemplate "cdata/featureFlags/internal/choicesAllow" (dict "choices" (get $node "choices") "value" $value) | fromJson -}}
       {{- if not $check.allowed -}}
-        {{- fail (printf "%s: setting %q must be one of %s (_definitions.featureFlags.%s.spec.settings.%s), got %s" $where $name $check.values $flag $name ($value | toJson)) -}}
-      {{- end -}}
-    {{- else -}}
-      {{- $default := includeTemplate "cdata/featureFlags/internal/typeOf" $expected -}}
-      {{- if ne $type $default -}}
-        {{- fail (printf "%s: setting %q must be %s like its default (%s), got %s: %s" $where $name $default ($expected | toJson) $type ($value | toJson)) -}}
+        {{- fail (printf "%s: setting %q must be one of %s (%s.choices), got %s" $where $name $check.values $source ($value | toJson)) -}}
       {{- end -}}
     {{- end -}}
   {{- end -}}
