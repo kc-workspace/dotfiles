@@ -1,0 +1,64 @@
+{{- /*
+  internal: check the choices of the value or of a setting in a spec. Fails the render with the
+  flag and the path of the choices; renders nothing.
+    path     dotted path of the choices in the data (_definitions.featureFlags.<flag>.spec.value.choices)
+    choices  a list of the allowed values (each of `type`), or a map from allowed value to its
+             fixed data: a scalar, or a map of scalars and lists of scalars ({} for no data, no
+             deeper map); the caller checks that a map comes with type str
+    type     int | str: the declared type of the value or setting
+    off      true for spec.value: the off values (false, 0, "") are always allowed, so not listed
+             (nor as a map key: YAML turns `false:` and `0:` into the keys "false" and "0")
+  Empty choices ([] or {}) fail.
+
+  {{ includeTemplate "cdata/featureFlags/internal/validateChoices" (dict "flag" "tools/aws" "path" $path "choices" $choices "type" "str" "off" true) }}
+*/ -}}
+
+{{- $where := printf "feature flag %q (%s)" .flag .path -}}
+{{- $choices := .choices -}}
+{{- $off := .off -}}
+{{- $type := .type -}}
+{{- $expected := get (dict "int" "integer" "str" "string") $type -}}
+{{- $scalars := list "boolean" "integer" "string" -}}
+{{- $offNote := "the off values false, 0 and \"\" are always allowed and never listed" -}}
+{{- if and (or (kindIs "slice" $choices) (kindIs "map" $choices)) (not $choices) -}}
+  {{- fail (printf "%s is empty: list at least one allowed value" $where) -}}
+{{- end -}}
+{{- if kindIs "slice" $choices -}}
+  {{- range $index, $item := $choices -}}
+    {{- $itemType := includeTemplate "cdata/featureFlags/internal/typeOf" $item -}}
+    {{- if ne $itemType $expected -}}
+      {{- fail (printf "%s must be a list of %s values (type %s), got %s at index %d: %s" $where $expected $type $itemType $index ($item | toJson)) -}}
+    {{- end -}}
+    {{- if and $off (has ($item | toJson) (list "0" "\"\"")) -}}
+      {{- fail (printf "%s lists %s at index %d: %s" $where ($item | toJson) $index $offNote) -}}
+    {{- end -}}
+  {{- end -}}
+{{- else if kindIs "map" $choices -}}
+  {{- range $choice, $data := $choices -}}
+    {{- if and $off (has $choice (list "" "false" "0")) -}}
+      {{- fail (printf "%s has the key %q: %s" $where $choice $offNote) -}}
+    {{- end -}}
+    {{- $dataType := includeTemplate "cdata/featureFlags/internal/typeOf" $data -}}
+    {{- if eq $dataType "map" -}}
+      {{- range $key, $value := $data -}}
+        {{- $inner := includeTemplate "cdata/featureFlags/internal/typeOf" $value -}}
+        {{- if eq $inner "list" -}}
+          {{- range $index, $item := $value -}}
+            {{- $itemType := includeTemplate "cdata/featureFlags/internal/typeOf" $item -}}
+            {{- if not (has $itemType $scalars) -}}
+              {{- fail (printf "%s: data %s.%s must be a list of scalars, got %s at index %d: %s" $where $choice $key $itemType $index ($item | toJson)) -}}
+            {{- end -}}
+          {{- end -}}
+        {{- else if eq $inner "map" -}}
+          {{- fail (printf "%s: data %s.%s is a map nested too deep: the data of a choice is a scalar or a map of scalars and lists of scalars" $where $choice $key) -}}
+        {{- else if not (has $inner $scalars) -}}
+          {{- fail (printf "%s: data %s.%s must be a boolean, an integer, a string or a list of them, got %s: %s" $where $choice $key $inner ($value | toJson)) -}}
+        {{- end -}}
+      {{- end -}}
+    {{- else if not (has $dataType $scalars) -}}
+      {{- fail (printf "%s: data of %q must be a scalar or a map of scalars and lists of scalars ({} for no data), got %s: %s" $where $choice $dataType ($data | toJson)) -}}
+    {{- end -}}
+  {{- end -}}
+{{- else -}}
+  {{- fail (printf "%s must be a list of the allowed values or a map from allowed value to its data, got %s: %s" $where (includeTemplate "cdata/featureFlags/internal/typeOf" $choices) ($choices | toJson)) -}}
+{{- end -}}

@@ -1,0 +1,88 @@
+{{- /*
+  internal: check spec.settings of a definition and return the default of each setting, by the
+  same keys. Fails the render with the flag and the key; returns JSON: pipe to fromJson.
+    path  dotted path of spec.settings in the data (_definitions.featureFlags.<flag>.spec.settings)
+    spec  the map to check: <key>: a setting { type, default, choices?, items? }
+  A key is a setting name: 1 to 3 parts joined by a dot ("keymap", "history.size"); the parts
+  before the last one name the setting group. A setting name cannot also be a setting group
+  ("title" and "title.mode").
+  A setting is { type, default, choices?, items? }:
+    type     bool | int | str | list | map
+    choices  int, str only: a list of the allowed values, or a map from allowed value to its fixed
+             data (needs type str); see validateChoices
+    items    list and map only (required): bool | int | str, the type of each item (a map's keys
+             are free strings without a dot)
+
+  {{ $defaults := includeTemplate "cdata/featureFlags/internal/definitionSettings" (dict "flag" "shell/zsh" "path" $path "spec" $spec) | fromJson }}
+*/ -}}
+
+{{- $flag := .flag -}}
+{{- $path := .path -}}
+{{- $spec := .spec -}}
+{{- $typeOf := "cdata/featureFlags/internal/typeOf" -}}
+{{- $where := printf "feature flag %q (%s)" $flag $path -}}
+{{- if not (kindIs "map" $spec) -}}
+  {{- fail (printf "%s must be a map of <key>: a setting { type, default }, got %s" $where (includeTemplate $typeOf $spec)) -}}
+{{- end -}}
+{{- if not $spec -}}
+  {{- fail (printf "%s is empty: define at least one setting (or drop the key)" $where) -}}
+{{- end -}}
+{{- $defaults := dict -}}
+{{- range $key, $node := $spec -}}
+  {{- $at := printf "feature flag %q (%s.%s)" $flag $path $key -}}
+  {{- $parts := splitList "." $key -}}
+  {{- if or (has "" $parts) (gt (len $parts) 3) -}}
+    {{- fail (printf "%s: a setting name is 1 to 3 parts joined by a dot (\"keymap\", \"history.size\")" $at) -}}
+  {{- end -}}
+  {{- range $other, $_ := $spec -}}
+    {{- if hasPrefix (printf "%s." $key) $other -}}
+      {{- fail (printf "%s: a setting name cannot also be a setting group (%q)" $at $other) -}}
+    {{- end -}}
+  {{- end -}}
+  {{- if not (kindIs "map" $node) -}}
+    {{- fail (printf "%s must be a setting { type, default }, got %s: %s" $at (includeTemplate $typeOf $node) ($node | toJson)) -}}
+  {{- end -}}
+  {{- if not (hasKey $node "type") -}}
+    {{- range $name, $child := $node -}}
+      {{- if kindIs "map" $child -}}
+        {{- fail (printf "%s is a nested map; a setting group is not a map, write each setting with its dotted name (%s.%s)" $at $key $name) -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+  {{- range $name, $_ := $node -}}
+    {{- if not (has $name (list "type" "default" "choices" "items")) -}}
+      {{- fail (printf "%s: unknown key %q (allowed: type, default, choices, items)" $at $name) -}}
+    {{- end -}}
+  {{- end -}}
+  {{- $type := dig "type" nil $node -}}
+  {{- if not (has $type (list "bool" "int" "str" "list" "map")) -}}
+    {{- fail (printf "%s: type must be bool, int, str, list or map, got %s" $at ($type | toJson)) -}}
+  {{- end -}}
+  {{- if not (hasKey $node "default") -}}
+    {{- fail (printf "%s: default is required" $at) -}}
+  {{- end -}}
+  {{- if has $type (list "list" "map") -}}
+    {{- if hasKey $node "choices" -}}
+      {{- fail (printf "%s: a %s setting has no choices (choices are for int and str)" $at $type) -}}
+    {{- end -}}
+    {{- if not (has (dig "items" nil $node) (list "bool" "int" "str")) -}}
+      {{- fail (printf "%s: a %s setting needs items, the type of each item: bool, int or str, got %s" $at $type (dig "items" nil $node | toJson)) -}}
+    {{- end -}}
+  {{- else -}}
+    {{- if hasKey $node "items" -}}
+      {{- fail (printf "%s: items is for a list or a map setting, not %s" $at $type) -}}
+    {{- end -}}
+    {{- if hasKey $node "choices" -}}
+      {{- $choices := get $node "choices" -}}
+      {{- if eq $type "bool" -}}
+        {{- fail (printf "%s: a bool setting has no choices" $at) -}}
+      {{- end -}}
+      {{- if and (kindIs "map" $choices) (ne $type "str") -}}
+        {{- fail (printf "%s: map choices need type str, their keys are strings (use a list otherwise)" $at) -}}
+      {{- end -}}
+      {{- includeTemplate "cdata/featureFlags/internal/validateChoices" (dict "flag" $flag "path" (printf "%s.%s.choices" $path $key) "choices" $choices "type" $type "off" false) -}}
+    {{- end -}}
+  {{- end -}}
+  {{- $_ := set $defaults $key (get $node "default") -}}
+{{- end -}}
+{{- $defaults | toJson -}}

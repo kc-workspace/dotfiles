@@ -22,7 +22,7 @@ Every step is printed: the files a scenario writes, each `$ cz ...` command, its
 | # | Behavior | Why we rely on it | Used by |
 |---|---|---|---|
 | 01 | Precedence: `.chezmoidata` < config `data:` < `--override-data-file` < `--override-data` | Layer order of `_base` / `_dynamic` / `_prompts` / `_overrides` | `docs/REDESIGN.md` (v2 layers) |
-| 02 | Maps merge deep, lists **replace**, at every layer | Presets and overrides can replace a list; flags kept as a map so one flag can change alone | `docs/REDESIGN.md` (merge rules) |
+| 02 | Maps merge deep, lists **replace**, at every layer and across `.chezmoidata` files | Presets and overrides can replace a list; flags kept as a map so one flag can change alone | `docs/REDESIGN.md` (merge rules) |
 | 03 | `--override-data-file` applies only to that run | Explains why presets must be saved at `init` to persist | `docs/REDESIGN.md` (presets) |
 | 04 | In `.chezmoi.yaml.tmpl` during `init`: `.chezmoidata` and override data are **not** in `.`; `.chezmoi.args`, `.chezmoi.sourceDir` and `.chezmoitemplates` (`includeTemplate`) are available | Config template reads `.chezmoidata` itself via `glob .chezmoi.sourceDir`, and checks the chosen layer with a `cdata` helper | `home/.chezmoi.yaml.tmpl` |
 | 05 | `init` can find `--override-data-file` in `.chezmoi.args`, read it, and save it into config | Persist a preset chosen at `init` | `docs/REDESIGN.md` (presets) |

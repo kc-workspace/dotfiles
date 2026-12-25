@@ -44,17 +44,22 @@ not a shorter word (a **dependencies installer**, never just "installer").
 
 ### Data
 
-- **Data layer**: one place that sets feature flags and settings. Later wins: `default` <
-  `_base` < `_dynamic.<platform>.<profile name>` < `_dynamic.<platform>.<profile>` <
+- **Data layer**: one place that sets feature flags and settings. Later wins: flag spec
+  defaults < `_base` < `_dynamic.<platform>.<profile name>` < `_dynamic.<platform>.<profile>` <
   `_overrides`.
 - **Feature flag**: one optional behavior, named `<namespace>/<name>` (`shell/zsh`).
 - **Flag definition**: a feature flag's entry in `_definitions.featureFlags`: description,
-  `requires`, flag spec and defaults.
+  `requires` and flag spec.
 - **Flag value**: the main field of a feature flag (`value`).
 - **Enabled flag**: a feature flag whose flag value is not `false`, `0` or `""`. Otherwise a
   **disabled flag**.
 - **Flag setting**: one extra field of a feature flag (`history.size`), under `settings`.
-- **Flag spec**: the allowed values of a flag value or flag setting (`spec`).
+- **Setting name**: the key of a flag setting, 1 to 3 parts joined by a dot (`history.size`), the
+  same in the flag spec, every data layer and the helpers.
+- **Setting group**: the flag settings whose setting names share the parts before the last
+  (`history` for `history.size` and `history.shared`). Not a flag setting itself.
+- **Flag spec**: the type, default and allowed values (`choices`) of the flag value and of each
+  flag setting (`spec`).
 - **Flag content**: the files of a feature flag in `home/.featureFlags/<namespace>/<name>/`.
 - **Flag verify file**: `home/.featureFlags/<namespace>/<name>/verify.tmpl`, the checks of one
   feature flag that `kdf-verify.sh` runs.
@@ -237,9 +242,11 @@ keeps only the personal project folder (linux `machine` and `docker`).
 #### Data layers
 
 Feature flags and settings resolve through the [data layers](#data): maps merge per key, scalars
-and lists are replaced. A misspelled feature flag, a wrong type or a value outside its flag spec
-fails the render with the feature flag and the data layer, so `apply`, `diff` and `status` stop
-before writing anything.
+and lists are replaced; a later data layer replaces a flag setting as a whole, a map too (inside
+one data layer, such as `_overrides` in `chezmoi.yaml` plus `--override-data`, chezmoi merges maps
+first). A misspelled feature flag, a wrong type or a value outside its flag spec fails the render
+with the feature flag and the data layer, so `apply`, `diff` and `status` stop before writing
+anything.
 
 #### Host guard
 

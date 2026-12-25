@@ -1,13 +1,15 @@
 {{- /*
   Install method of a tools/*, apps/* or packages/* flag on the current platform. Returns JSON:
-  pipe to fromJson. A string: the method (an installer of the platform that the flag's spec.value
-  lists); "" while the flag is disabled. `true` resolves to the first installer of the platform
-  (_definitions.platforms.<platform>.installers) that spec.value lists and does not exclude on the
-  platform: the data of a method may be a map with `excludePlatforms` (a list of platforms where
-  the method does not work) and `excludeReason` (why; required with it). Fails the render when:
+  pipe to fromJson. A string: the method (an installer of the platform that the flag's
+  spec.value.choices lists); "" while the flag is disabled. `true` resolves to the first
+  installer of the platform (_definitions.platforms.<platform>.installers) that
+  spec.value.choices lists and does not exclude on the platform: the data of a method may be a map
+  with `excludePlatforms` (a list of platforms where the method does not work) and
+  `excludeReason` (why; required with it). Fails the render when:
     - the flag is not in one of those namespaces
     - the method is not an installer of the platform, or `true` finds none the flag supports
-      (that the method is in spec.value is checked for every layer by featureFlags/internal/validate)
+      (that the method is in spec.value.choices is checked for every layer by
+      featureFlags/internal/validate)
     - the method is excluded on the platform (the message names the platform and the reason)
     - the method has no install script yet (an installer of the platform without
       home/.chezmoiscripts/run_onchange_after_dependencies-<installer>.sh.tmpl, such as zinit)
@@ -24,11 +26,11 @@
 {{- if $flag.enabled -}}
   {{- $platform := includeTemplate "cdata/settings/helpers/platform" (dict "context" .context) -}}
   {{- $installers := includeTemplate "cdata/dependencies/internal/installers" (dict "context" .context) | fromJson -}}
-  {{- $supported := keys $flag.spec.value | sortAlpha -}}
+  {{- $supported := keys $flag.spec.value.choices | sortAlpha -}}
   {{- /* method -> why it does not work on this platform (excludePlatforms / excludeReason) */ -}}
   {{- $excluded := dict -}}
   {{- /* the keys are checked for every flag by featureFlags/internal/validateInstallSpec */ -}}
-  {{- range $name, $data := $flag.spec.value -}}
+  {{- range $name, $data := $flag.spec.value.choices -}}
     {{- if and (kindIs "map" $data) (has $platform (get $data "excludePlatforms" | default list)) -}}
       {{- $_ := set $excluded $name (get $data "excludeReason") -}}
     {{- end -}}
