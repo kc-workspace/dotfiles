@@ -38,11 +38,11 @@ one_line() { tr '\n' ' ' | sed 's/ *$//'; }
 
 log ""
 log "-- triggers"
-check "pull_request only into main and feat/v2-redesign" \
-  "pull_request: branches: - main - feat/v2-redesign" \
+check "pull_request only into main" \
+  "pull_request: branches: - main" \
   "$(block on "$workflow" | grep -v '^ *##' | sed -n '/pull_request:/,/push:/p' | sed '$d' | xargs)"
-check "push to main and feat/v2-redesign" \
-  "push: branches: - main - feat/v2-redesign" \
+check "push to main only" \
+  "push: branches: - main" \
   "$(block on "$workflow" | grep -v '^ *##' | sed -n '/push:/,$p' | xargs)"
 check "no workflow_dispatch" "" "$(grep -n 'workflow_dispatch' "$workflow")"
 
