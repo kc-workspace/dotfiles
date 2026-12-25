@@ -3,9 +3,9 @@
   method (cdata/dependencies/helpers/method) is that installer, in a fixed order (tools/mise, then
   tools/neovim): one explicit block per flag, never a loop over the flag list; a new install flag
   adds its own block here. Each entry is the flag and its package, from the flag's
-  spec.value.choices data for the method: a string is the package name; a map has `name`, for apt also `extrepo` (the
-  extrepo repository to enable first), and `excludePlatforms` / `excludeReason` (read by
-  helpers/method). Fails the render on other data, and on a package name
+  spec.value.choices data for the method: a string is the package name; a map has `name`, for apt
+  also `extrepo` (the extrepo repository to enable first), and `excludePlatforms` /
+  `excludeReason` (read by helpers/method). Fails the render on other data, and on a package name
   outside letters, digits and `+ . _ @ / -`.
   Returns JSON [{"flag": "tools/neovim", "name": "neovim", "extrepo": ""}, ...]: pipe to fromJson.
   An empty list when no enabled flag uses the installer (then no state file and no script).

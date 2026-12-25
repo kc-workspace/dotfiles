@@ -1,6 +1,6 @@
 {{- /*
   One setting of a feature flag, with its type kept: boolean, integer, string, a list of them, or
-  a map. `key` is the setting name; a dot goes into a nested map ("history.size").
+  a map. `key` is the setting name, as in spec.settings ("history.size").
   Returns JSON: pipe to fromJson. Fails when the definition has no such setting.
   An integer comes back as int64: use (int $n) for functions that need int (until, repeat).
   Optional `type` (boolean | integer | string | list | map) fails the render when the value is another type.
@@ -14,11 +14,10 @@
 {{- if or (not (kindIs "string" $key)) (not $key) -}}
   {{- fail (printf "cdata/featureFlags/helpers/setting: key is required (a setting name of feature flag %q: %s)" $flag.name (keys $flag.settings | sortAlpha | join ", " | default "none")) -}}
 {{- end -}}
-{{- $hit := includeTemplate "cdata/settings/internal/lookup" (dict "root" $flag.settings "path" (splitList "." $key)) | fromJson -}}
-{{- if not $hit.found -}}
+{{- if not (hasKey $flag.settings $key) -}}
   {{- fail (printf "feature flag %q has no setting %q (defined: %s)" $flag.name $key (keys $flag.settings | sortAlpha | join ", " | default "none")) -}}
 {{- end -}}
-{{- $value := $hit.value -}}
+{{- $value := get $flag.settings $key -}}
 {{- with get . "type" -}}
   {{- if not (has . (list "boolean" "integer" "string" "list" "map")) -}}
     {{- fail (printf "cdata/featureFlags/helpers/setting: type must be boolean, integer, string, list or map, got %q" .) -}}

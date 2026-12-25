@@ -139,13 +139,12 @@ _definitions:
             type: str
             default: auto
             choices: [auto, emacs, vi]
-          history:            # a group (no type): settings below it
-            shared:
-              type: bool
-              default: true
-            size:
-              type: int
-              default: 1000
+          history.shared:     # setting name: setting group history, setting shared
+            type: bool
+            default: true
+          history.size:
+            type: int
+            default: 1000
           paths:
             type: list        # list | map, with items: bool | int | str
             items: str
@@ -157,8 +156,7 @@ _base:
     shell/zsh:
       value: true
       settings:
-        history:
-          size: 5000          # history.shared keeps its default
+        history.size: 5000    # history.shared keeps its default
 ```
 
 Naming:
@@ -179,19 +177,20 @@ Resolution for flag `F` (built: `home/.chezmoitemplates/cdata/featureFlags/`, te
 `tests/source/02-feature-flags.sh`):
 
 1. Start from the defaults in `_definitions.featureFlags.F.spec` ([Flag spec](#flag-spec)):
-   `spec.value.default` and `spec.settings.<key>.default`.
+   `spec.value.default` and `spec.settings.<setting name>.default`.
 2. Apply `_base.featureFlags.F`, then `_dynamic.<platform>.<name>.featureFlags.F`, then
    `_dynamic.<platform>.<name>/<variant>.featureFlags.F`, then `_overrides.featureFlags.F`; later
-   wins. `value` is replaced. `settings` merges per key, nested maps too; a scalar or a list is
-   replaced as a whole.
+   wins. `value` is replaced. `settings` merges per setting name; each flag setting (a scalar, a
+   list or a map) is replaced as a whole.
 3. **Value** is a scalar: boolean, integer or string. A number without a fraction is an integer
    however it was written (`2`, `2.0`, YAML or JSON) and comes out as `2`; any other number (`2.5`)
    is rejected.
-4. **Settings** is a map of flag settings and groups. A flag setting is a boolean, an integer, a
-   string, a list of them, or a map of them, of the type its spec declares. A group is a map of
-   settings; groups and map settings nest at most 2 levels below `settings` (`settings.a.b.c`).
-   A layer can only set keys (at any level) that `_definitions.featureFlags.F.spec.settings`
-   defines. A group is a map in every layer. Keys have no dot.
+4. **Settings** is a flat map from setting name to flag setting. A setting name is 1 to 3 parts
+   joined by a dot (`history.size`); the parts before the last are its setting group. A flag
+   setting is a boolean, an integer, a string, a list of them, or a map of them (keys without a
+   dot), of the type its spec declares. A layer can only set the setting names that
+   `_definitions.featureFlags.F.spec.settings` defines, written the same way: a nested map
+   (`history: {size: 1}`) is not a setting name.
 5. **Enabled**: disabled when `value` is `false`, `0` or `""`; enabled otherwise. So the strings
    `"false"` and `"0"` are enabled, and so is `-1`.
 6. Rendering fails, naming the flag, the layer and the allowed forms, when: `F` is not in
@@ -208,8 +207,8 @@ all but `content` return JSON, so pipe to `fromJson`):
 | `cdata/featureFlags/helpers/get` | `{name, description, enabled, value, settings, requires, spec}` |
 | `cdata/featureFlags/helpers/isEnabled` | `true` / `false` |
 | `cdata/featureFlags/helpers/value` | the value |
-| `cdata/featureFlags/helpers/setting` (`"key" "<key>"`, optional `"type" "boolean\|integer\|string\|list\|map"`) | one setting; a dotted key reads a nested one (`history.size`); a list stays a list; fails on another type when `type` is given |
-| `cdata/featureFlags/helpers/spec` (`"key" "value"` or `"key" "settings.<key>"`) | fixed data of the current choice of a map spec; nothing for a list spec or an off value ([Flag spec](#flag-spec)) |
+| `cdata/featureFlags/helpers/setting` (`"key" "<key>"`, optional `"type" "boolean\|integer\|string\|list\|map"`) | one setting by setting name (`history.size`); a list stays a list; fails on another type when `type` is given |
+| `cdata/featureFlags/helpers/spec` (`"key" "value"` or `"key" "settings.<setting name>"`) | fixed data of the current choice of a map spec; nothing for a list spec or an off value ([Flag spec](#flag-spec)) |
 | `cdata/featureFlags/helpers/content` (`"name" "<file without extension>"`) | plain text of a content file of the flag; nothing while the flag is disabled |
 
 Integers come back as `int64`; sprig functions that need `int` (`until`, `repeat`) take `(int $n)`.
@@ -278,21 +277,19 @@ _definitions:
                 bindkey: -e
               vi:
                 bindkey: -v
-          ## a group: a map without `type`, holding settings (or groups)
-          history:
-            size:
-              type: int
-              default: 1000
+          ## a setting name with a setting group: history.size
+          history.size:
+            type: int
+            default: 1000
           paths:
             type: list
             items: str
             default: []
-          title:
-            ## list choices: the allowed values, nothing attached
-            mode:
-              type: str
-              default: path
-              choices: [none, path]
+          ## list choices: the allowed values, nothing attached
+          title.mode:
+            type: str
+            default: path
+            choices: [none, path]
     tools/aws:
       spec:
         ## map choices: the install methods, each with fixed data (the package name)
@@ -307,11 +304,11 @@ _definitions:
 
 - `spec.value` is `{type, default, choices?}`; `type` is `bool`, `int` or `str`. `false`, `0`
   and `""` (off) are allowed for any type, never listed in `choices`, and a common default.
-- `spec.settings` maps each key to a flag setting or a group. A **flag setting** is a map with
-  `type` (`bool`, `int`, `str`, `list`, `map`), `default`, and `choices` (`int` and `str`) or
-  `items` (`list` and `map`, required: `bool`, `int` or `str`, the type of each item; a `map`
-  setting has free string keys). A **group** is a map without `type`: its keys are settings or
-  groups. Groups and `map` settings nest at most 2 levels below `settings`; an empty group fails.
+- `spec.settings` maps each setting name to a flag setting: a map with `type` (`bool`, `int`,
+  `str`, `list`, `map`), `default`, and `choices` (`int` and `str`) or `items` (`list` and `map`,
+  required: `bool`, `int` or `str`, the type of each item; a `map` setting has free string keys
+  without a dot). A setting name is 1 to 3 parts joined by a dot, and never also a setting group
+  (`title` next to `title.mode` fails).
 - A flag setting keeps its declared type in every layer; a list or map item keeps its `items` type.
 - `choices` is a **list** when the choice is all there is, a **map** when each choice carries
   fixed data.
@@ -323,7 +320,7 @@ _definitions:
 - Rendering fails, naming the flag, the layer and the allowed values, when a layer sets a value or
   a setting of another type or outside its choices. The defaults are checked the same way.
 - Templates read the data of the chosen value with `cdata/featureFlags/helpers/spec`
-  (`"key" "value"` or `"key" "settings.<dotted key>"`): the map value of the current choice, or
+  (`"key" "value"` or `"key" "settings.<setting name>"`): the map value of the current choice, or
   nothing for list choices (and for an off value). `helpers/get` returns the spec as `spec`.
 - Empty choices (`[]` or `{}`) fail. An off value in `spec.value.choices` (`0`, `""`) fails,
   also as a map key (YAML `false:` and `0:` become the keys `"false"` and `"0"`). A `bool` value

@@ -65,7 +65,7 @@ check "no template text left" "0" "$(grep -c -e '{{' -e '<no value>' <<<"$render
 
 log ""
 log "-- settings from a later layer"
-rendered="$(zshrc --override-data "$(setting '{"history":{"size":50000,"shared":false},"keymap":"vi","paths":["$HOME/bin","/opt/tools/bin"]}')")"
+rendered="$(zshrc --override-data "$(setting '{"history.size":50000,"history.shared":false,"keymap":"vi","paths":["$HOME/bin","/opt/tools/bin"]}')")"
 check_contains "integer" "$rendered" 'export HISTSIZE=50000'
 check_contains "boolean" "$rendered" 'unsetopt SHARE_HISTORY'
 check_contains "string" "$rendered" 'bindkey -v'
@@ -117,7 +117,7 @@ check "smartertravel/directory on: [ST] after [PS]" \
   '[PS]:/h/Projects/Personal|[ST]:/h/Projects/Smartertravel|[TMP]:/tmp|[TMP]:/t|' \
   "$(mapping --override-data "$(flag_override smartertravel/directory '{"value":true}')")"
 check "title.pathPrefixes after the folders" '[PS]:/h/Projects/Personal|[X]:/x|' \
-  "$(mapping --override-data "$(setting '{"title":{"pathPrefixes":["[X]:/x"]}}')")"
+  "$(mapping --override-data "$(setting '{"title.pathPrefixes":["[X]:/x"]}')")"
 ## dir_mapping <root> - the entries for a config/directories root from a later layer
 dir_mapping() {
   mapping --override-data "$(flag_override config/directories "{\"settings\":{\"root\":$(printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g; s/^/"/; s/$/"/')}}")"
@@ -130,7 +130,7 @@ check_contains "entry: only \$HOME expanded, the folder in single quotes" "$(zsh
 check "root with every accepted punctuation: literal" \
   '[PS]:/h/src/kc.v2_x-y/Personal|[TMP]:/tmp|[TMP]:/t|' "$(dir_mapping 'src/kc.v2_x-y')"
 check "title.pathPrefixes stay expanded by zsh" '[PS]:/h/Projects/Personal|[H]:/h/x|[T]:/t|' \
-  "$(mapping --override-data "$(setting '{"title":{"pathPrefixes":["[H]:$HOME/x","[T]:${TMPDIR%/}"]}}')")"
+  "$(mapping --override-data "$(setting '{"title.pathPrefixes":["[H]:$HOME/x","[T]:${TMPDIR%/}"]}')")"
 rendered="$(zshrc --override-data "$(flag_override kamontat/directory '{"settings":{"shortName":"PS"}}')" 2>&1 || true)"
 check "a bad directory setting fails the title render" "yes" \
   "$([[ "$rendered" == *'setting "shortName" must be lowercase letters and digits; got "PS"'* ]] && echo yes || echo no)"
@@ -140,21 +140,21 @@ log ""
 log "-- settings the flag or the template rejects"
 zshrc_fails "keymap: unknown name (spec)" 'feature flag "shell/zsh" (_overrides.featureFlags.shell/zsh): setting "keymap" must be one of "auto", "emacs", "vi" (_definitions.featureFlags.shell/zsh.spec.settings.keymap.choices), got "nano"' '{"keymap":"nano"}'
 zshrc_fails "keymap: not a string" 'setting "keymap" must be string (_definitions.featureFlags.shell/zsh.spec.settings.keymap.type str), got boolean: true' '{"keymap":true}'
-zshrc_fails "history.size: not an integer" 'setting "history.size" must be integer (_definitions.featureFlags.shell/zsh.spec.settings.history.size.type int), got string: "big"' '{"history":{"size":"big"}}'
-zshrc_fails "history.size: below 1" 'setting "history.size" must be an integer >= 1, got 0' '{"history":{"size":0}}'
-rendered="$(zshrc --override-data "$(setting '{"title":{"mode":"none"}}')")"
+zshrc_fails "history.size: not an integer" 'setting "history.size" must be integer (_definitions.featureFlags.shell/zsh.spec.settings.history.size.type int), got string: "big"' '{"history.size":"big"}'
+zshrc_fails "history.size: below 1" 'setting "history.size" must be an integer >= 1, got 0' '{"history.size":0}'
+rendered="$(zshrc --override-data "$(setting '{"title.mode":"none"}')")"
 check "title.mode: none renders no title section" "0" "$(grep -c -e 'Zsh title' -e '__ztitle' <<<"$rendered")"
 check_contains "title.mode: none keeps the next section" "$rendered" '### Cleanup'
-rendered="$(zshrc --override-data "$(setting '{"title":{"pathPrefixes":[]}}')")"
+rendered="$(zshrc --override-data "$(setting '{"title.pathPrefixes":[]}')")"
 check_contains "title.pathPrefixes: [] still sets the title" "$rendered" 'precmd_functions+=(__ztitle)'
 check "title.pathPrefixes: [] leaves only the folders" '[PS]:/h/Projects/Personal|[ST]:/h/Projects/Smartertravel|' \
-  "$(mapping --override-data "$(setting '{"title":{"pathPrefixes":[]}}')")"
-zshrc_fails "title.mode: unknown name (spec)" 'setting "title.mode" must be one of "none", "path" (_definitions.featureFlags.shell/zsh.spec.settings.title.mode.choices), got "off"' '{"title":{"mode":"off"}}'
-zshrc_fails "title.mode: not a string" 'setting "title.mode" must be string (_definitions.featureFlags.shell/zsh.spec.settings.title.mode.type str), got boolean: false' '{"title":{"mode":false}}'
-zshrc_fails "title.pathPrefixes: not a list" 'setting "title.pathPrefixes" must be list (_definitions.featureFlags.shell/zsh.spec.settings.title.pathPrefixes.type list), got boolean' '{"title":{"pathPrefixes":true}}'
-zshrc_fails "title: not a map" 'setting "title" must be a map (a group of settings: mode, pathPrefixes), got boolean: false' '{"title":false}'
+  "$(mapping --override-data "$(setting '{"title.pathPrefixes":[]}')")"
+zshrc_fails "title.mode: unknown name (spec)" 'setting "title.mode" must be one of "none", "path" (_definitions.featureFlags.shell/zsh.spec.settings.title.mode.choices), got "off"' '{"title.mode":"off"}'
+zshrc_fails "title.mode: not a string" 'setting "title.mode" must be string (_definitions.featureFlags.shell/zsh.spec.settings.title.mode.type str), got boolean: false' '{"title.mode":false}'
+zshrc_fails "title.pathPrefixes: not a list" 'setting "title.pathPrefixes" must be list (_definitions.featureFlags.shell/zsh.spec.settings.title.pathPrefixes.type list), got boolean' '{"title.pathPrefixes":true}'
+zshrc_fails "title: a setting group is not a setting" 'setting "title" is not defined in _definitions.featureFlags.shell/zsh.spec.settings (defined: history.shared, history.size, keymap, paths, title.mode, title.pathPrefixes)' '{"title":false}'
 zshrc_fails "old flat key" 'setting "historySize" is not defined' '{"historySize":10}'
-zshrc_fails "history.shared: not a boolean" 'setting "history.shared" must be boolean (_definitions.featureFlags.shell/zsh.spec.settings.history.shared.type bool), got string: "yes"' '{"history":{"shared":"yes"}}'
+zshrc_fails "history.shared: not a boolean" 'setting "history.shared" must be boolean (_definitions.featureFlags.shell/zsh.spec.settings.history.shared.type bool), got string: "yes"' '{"history.shared":"yes"}'
 zshrc_fails "paths: not a list" 'setting "paths" must be list (_definitions.featureFlags.shell/zsh.spec.settings.paths.type list), got string' '{"paths":"/opt/bin"}'
 
 log ""
@@ -248,7 +248,7 @@ if command -v zsh >/dev/null; then
   zhome="$EXP_DIR/zhome"
   mkdir -p "$zhome"
   ## tools/mise off: a mise of this machine would change PATH (its section above covers it)
-  zshrc --override-data '{"_overrides":{"featureFlags":{"tools/mise":{"value":false},"shell/zsh":{"settings":{"history":{"size":2000},"keymap":"vi","paths":["/opt/kdf-first","/opt/kdf-second"]}}}}}' >"$zhome/.zshrc"
+  zshrc --override-data '{"_overrides":{"featureFlags":{"tools/mise":{"value":false},"shell/zsh":{"settings":{"history.size":2000,"keymap":"vi","paths":["/opt/kdf-first","/opt/kdf-second"]}}}}}' >"$zhome/.zshrc"
   check "zsh -n" "status=0" "$(zsh -n "$zhome/.zshrc" 2>&1 && echo status=0)"
   check "zsh -ic exit: no output, status 0" "status=0" "$(zsh_run "$zhome" exit)"
   check "settings reach the shell" "2000 /opt/kdf-first /opt/kdf-second bindkey -A viins main status=0" \

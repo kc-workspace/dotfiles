@@ -1,7 +1,7 @@
 {{- /*
   Fixed data of the current choice, from the choices in the spec of the definition
   (_definitions.featureFlags.<flag>.spec.<key>.choices). `key` is "value" or "settings.<setting>"
-  (a dot goes into a group: "settings.title.mode"). Returns JSON: pipe to fromJson. For map
+  (the setting name follows: "settings.title.mode"). Returns JSON: pipe to fromJson. For map
   choices: the data of the chosen value (a scalar or a map; {} for no data). Renders nothing for
   list choices, and for an off value (false, 0, "") that the map does not list. Fails when the key
   has no choices.
@@ -15,19 +15,19 @@
 {{- if or (not (kindIs "string" $key)) (not $key) -}}
   {{- fail $usage -}}
 {{- end -}}
-{{- $path := splitList "." $key -}}
-{{- if and (ne $key "value") (or (ne (first $path) "settings") (lt (len $path) 2)) -}}
+{{- $name := trimPrefix "settings." $key -}}
+{{- if and (ne $key "value") (or (not (hasPrefix "settings." $key)) (not $name)) -}}
   {{- fail $usage -}}
 {{- end -}}
 {{- $current := $flag.value -}}
 {{- if ne $key "value" -}}
-  {{- $current = (includeTemplate "cdata/settings/internal/lookup" (dict "root" $flag.settings "path" (rest $path)) | fromJson).value -}}
+  {{- $current = get $flag.settings $name -}}
 {{- end -}}
-{{- $node := includeTemplate "cdata/settings/internal/lookup" (dict "root" $flag.spec "path" $path) | fromJson -}}
-{{- if or (not $node.found) (not (kindIs "map" $node.value)) (not (hasKey $node.value "choices")) -}}
+{{- $node := ternary $flag.spec.value (dig "settings" $name nil $flag.spec) (eq $key "value") -}}
+{{- if or (not (kindIs "map" $node)) (not (hasKey $node "choices")) -}}
   {{- fail (printf "feature flag %q has no choices for %q (_definitions.featureFlags.%s.spec.%s.choices)" $flag.name $key $flag.name $key) -}}
 {{- end -}}
-{{- $choices := get $node.value "choices" -}}
+{{- $choices := get $node "choices" -}}
 {{- if and (kindIs "map" $choices) (kindIs "string" $current) (hasKey $choices $current) -}}
   {{- get $choices $current | toJson -}}
 {{- end -}}

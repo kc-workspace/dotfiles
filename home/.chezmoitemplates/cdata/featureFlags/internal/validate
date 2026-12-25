@@ -2,7 +2,7 @@
   internal: check one layer's entry of a flag against the spec of its definition (checked by
   internal/definition); fails the render with the flag, the layer and the allowed forms. Renders
   nothing.
-    entry  { value?: boolean | integer | string, settings?: { <key>: <setting> | { <group> } } }
+    entry  { value?: boolean | integer | string, settings?: { <setting name>: <setting> } }
     spec   _definitions.featureFlags.<flag>.spec
   The value is off (false, 0 or "", whatever spec.value.type is), or of spec.value.type and in
   spec.value.choices when it has some. A tools/*, apps/* or packages/* flag also takes `true`: it
@@ -61,7 +61,7 @@
 {{- if hasKey $entry "settings" -}}
   {{- $settings := get $entry "settings" -}}
   {{- if not (kindIs "map" $settings) -}}
-    {{- fail (printf "%s: settings must be a map of <key>: <setting> | { <group> }, got %s" $where (includeTemplate "cdata/featureFlags/internal/typeOf" $settings)) -}}
+    {{- fail (printf "%s: settings must be a map of <setting name>: <setting>, got %s" $where (includeTemplate "cdata/featureFlags/internal/typeOf" $settings)) -}}
   {{- end -}}
-  {{- includeTemplate "cdata/featureFlags/internal/validateSettings" (dict "flag" $flag "where" $where "settings" $settings "spec" (get $spec "settings" | default dict) "prefix" "") -}}
+  {{- includeTemplate "cdata/featureFlags/internal/validateSettings" (dict "flag" $flag "where" $where "settings" $settings "spec" (get $spec "settings" | default dict)) -}}
 {{- end -}}

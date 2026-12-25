@@ -2,8 +2,8 @@
   internal: resolve one flag. Starts from the defaults in _definitions.featureFlags.<flag>.spec
   (spec.value.default, spec.settings.<key>.default), then applies
   _base, _dynamic.<platform>.<name>, _dynamic.<platform>.<name>/<variant> and _overrides
-  (`featureFlags.<flag>` in each); later wins. `value` is replaced; `settings` merges per key
-  (nested maps too), and a scalar or a list is replaced as a whole.
+  (`featureFlags.<flag>` in each); later wins. `value` is replaced; `settings` merges per
+  setting name, and each setting (a scalar, a list or a map) is replaced as a whole.
   The definition is checked (see definition), then every layer, the defaults first (see validate).
   Fails when the flag is not defined, and when it is
   enabled while a flag in its `requires` is not (checked through the whole chain).
@@ -44,7 +44,9 @@
       {{- $value = get .value "value" -}}
     {{- end -}}
     {{- if hasKey .value "settings" -}}
-      {{- $settings = includeTemplate "cdata/settings/internal/merge" (dict "dst" $settings "src" (get .value "settings")) | fromJson -}}
+      {{- range $name, $setting := get .value "settings" -}}
+        {{- $_ := set $settings $name $setting -}}
+      {{- end -}}
     {{- end -}}
   {{- end -}}
 {{- end -}}

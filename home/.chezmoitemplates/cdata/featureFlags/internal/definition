@@ -1,7 +1,7 @@
 {{- /*
   internal: check one definition (_definitions.featureFlags.<flag>) and return its defaults as a
   layer entry. Fails the render with the flag and the path; returns JSON: pipe to fromJson.
-  -> {"value": false, "settings": {"keymap": "auto", "history": {"size": 1000}}}
+  -> {"value": false, "settings": {"keymap": "auto", "history.size": 1000}}
     definition  { description?, requires?, spec: { value: <value spec>, settings?: { ... } } }
     platforms   the names of _definitions.platforms (sorted), for validateInstallSpec
   spec.value is { type: bool | int | str, default, choices? }; spec.settings is checked by
@@ -78,6 +78,6 @@
 {{- /* spec.settings */ -}}
 {{- $settings := dict -}}
 {{- if hasKey $spec "settings" -}}
-  {{- $settings = includeTemplate "cdata/featureFlags/internal/definitionSettings" (dict "flag" $flag "path" (printf "%s.spec.settings" $path) "spec" (get $spec "settings") "depth" 0) | fromJson -}}
+  {{- $settings = includeTemplate "cdata/featureFlags/internal/definitionSettings" (dict "flag" $flag "path" (printf "%s.spec.settings" $path) "spec" (get $spec "settings")) | fromJson -}}
 {{- end -}}
 {{- dict "value" (get $value "default") "settings" $settings | toJson -}}

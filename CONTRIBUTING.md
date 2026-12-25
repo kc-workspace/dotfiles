@@ -186,7 +186,8 @@ Change a saved init answer with `--prompt --promptString "variant=lite"` (behavi
 
 Later wins: flag spec defaults < `_base` < `_dynamic.<platform>.<profile name>` <
 `_dynamic.<platform>.<profile>` < `_overrides`. Maps merge per key, nested maps too; scalars and
-lists are replaced. Every profile name and profile key of a platform stays in
+lists are replaced. Flag settings merge per setting name, and each flag setting is replaced as a
+whole, a map too. Every profile name and profile key of a platform stays in
 `dynamic/<platform>.yaml`, even when empty: `chezmoi init` fails for a profile without its data
 layer.
 
@@ -216,21 +217,19 @@ _definitions:
               auto: {}
               vi:
                 bindkey: -v
-          ## a group: no type, holds flag settings
-          history:
-            size:
-              type: int
-              default: 1000
+          ## a dotted setting name: the setting group history, the flag setting size
+          history.size:
+            type: int
+            default: 1000
           paths:
             type: list
             items: str
             default: []
-          title:
-            mode:
-              type: str
-              default: path
-              ## list choices: the allowed values
-              choices: [none, path]
+          title.mode:
+            type: str
+            default: path
+            ## list choices: the allowed values
+            choices: [none, path]
 
 ## home/.chezmoidata/_base.yaml, dynamic/<platform>.yaml, or _overrides in chezmoi.yaml
 _base:
@@ -238,8 +237,7 @@ _base:
     shell/zsh:
       value: true
       settings:
-        history:
-          size: 5000
+        history.size: 5000
 ```
 
 Feature flag rules:
@@ -249,8 +247,10 @@ Feature flag rules:
 - Add a flag definition only when something reads the feature flag.
 - Flag value: boolean, integer or string. A disabled flag has `false`, `0` or `""`.
 - An integer stays an integer (`2.0` is `2`); `2.5` fails.
-- Flag setting: a scalar, a list of scalars, or a map of scalars, in groups at most 2 levels
-  below `settings`.
+- Flag setting: a scalar, a list of scalars, or a map of scalars (keys without a dot).
+- Setting name: 1 to 3 parts joined by a dot (`history.size`); the parts before the last are its
+  setting group. The same dotted name in the flag spec, every data layer and `helpers/setting`,
+  never a nested map. A setting name is never also a setting group (`title` and `title.mode`).
 - A flag setting keeps its declared type in every data layer; list and map items their `items`.
 - Plural names for lists (`paths`), singular for one value (`keymap`).
 - A choice is a string flag setting with named values in the flag spec, not a boolean.
@@ -259,8 +259,8 @@ Flag spec rules:
 
 - Only in the flag definition; a data layer that sets it fails. It is required.
 - `spec.value`: `type` (`bool`, `int`, `str`), `default`, optional `choices`.
-- `spec.settings.<key>`: a flag setting (`type`: `bool`, `int`, `str`, `list`, `map`; `default`;
-  `choices` for `int` and `str`; `items` for `list` and `map`, required), or a group (no `type`).
+- `spec.settings.<setting name>`: a flag setting (`type`: `bool`, `int`, `str`, `list`, `map`;
+  `default`; `choices` for `int` and `str`; `items` for `list` and `map`, required).
 - `choices` is a list of allowed values of the type, or a map from allowed value to fixed data.
 - Map choices need `type: str` (map keys are strings).
 - Empty choices (`[]`, `{}`) fail. Disabled values are never listed. The defaults must be
@@ -270,8 +270,8 @@ The render fails, naming the feature flag and the data layer, when:
 
 - the feature flag has no flag definition;
 - the flag value is not a scalar, or a list holds a non-scalar;
-- a group is not a map;
-- a flag setting key is not in `spec.settings`;
+- a setting name is not in `spec.settings` (a nested map is not a setting name);
+- a key of a map flag setting has a dot;
 - a flag setting, or an item of it, has another type than its flag spec;
 - a value is outside its flag spec, or the flag spec is malformed;
 - an enabled flag `requires` a disabled flag.
@@ -326,7 +326,8 @@ The render fails, naming the feature flag and the data layer, when:
 
 - `get`: the resolved feature flag (`.enabled .value .settings .requires .spec`).
 - `isEnabled`, `value`: whether it is an enabled flag, its flag value.
-- `setting`: one flag setting by dotted key; `type` makes it fail on another type.
+- `setting`: one flag setting by setting name (`history.size`); `type` makes it fail on another
+  type.
 - `spec`: fixed data of the current choice from map `choices` in the flag spec. Empty for list
   `choices` or a disabled flag. Fails when the key has no `choices`.
 - `content`: one file of flag content, `home/.featureFlags/<namespace>/<name>/<file>`:

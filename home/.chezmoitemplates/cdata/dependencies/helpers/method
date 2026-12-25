@@ -3,8 +3,9 @@
   pipe to fromJson. A string: the method (an installer of the platform that the flag's
   spec.value.choices lists); "" while the flag is disabled. `true` resolves to the first
   installer of the platform (_definitions.platforms.<platform>.installers) that
-  spec.value.choices lists and does not exclude on the platform: the data of a method may be a map with `excludePlatforms` (a list of platforms where
-  the method does not work) and `excludeReason` (why; required with it). Fails the render when:
+  spec.value.choices lists and does not exclude on the platform: the data of a method may be a map
+  with `excludePlatforms` (a list of platforms where the method does not work) and
+  `excludeReason` (why; required with it). Fails the render when:
     - the flag is not in one of those namespaces
     - the method is not an installer of the platform, or `true` finds none the flag supports
       (that the method is in spec.value.choices is checked for every layer by

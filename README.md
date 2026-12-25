@@ -54,6 +54,10 @@ not a shorter word (a **dependencies installer**, never just "installer").
 - **Enabled flag**: a feature flag whose flag value is not `false`, `0` or `""`. Otherwise a
   **disabled flag**.
 - **Flag setting**: one extra field of a feature flag (`history.size`), under `settings`.
+- **Setting name**: the key of a flag setting, 1 to 3 parts joined by a dot (`history.size`), the
+  same in the flag spec, every data layer and the helpers.
+- **Setting group**: the flag settings whose setting names share the parts before the last
+  (`history` for `history.size` and `history.shared`). Not a flag setting itself.
 - **Flag spec**: the type, default and allowed values (`choices`) of the flag value and of each
   flag setting (`spec`).
 - **Flag content**: the files of a feature flag in `home/.featureFlags/<namespace>/<name>/`.
@@ -238,9 +242,9 @@ keeps only the personal project folder (linux `machine` and `docker`).
 #### Data layers
 
 Feature flags and settings resolve through the [data layers](#data): maps merge per key, scalars
-and lists are replaced. A misspelled feature flag, a wrong type or a value outside its flag spec
-fails the render with the feature flag and the data layer, so `apply`, `diff` and `status` stop
-before writing anything.
+and lists are replaced; a flag setting is replaced as a whole, a map too. A misspelled feature
+flag, a wrong type or a value outside its flag spec fails the render with the feature flag and the
+data layer, so `apply`, `diff` and `status` stop before writing anything.
 
 #### Host guard
 

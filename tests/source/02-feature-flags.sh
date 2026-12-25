@@ -57,19 +57,16 @@ _definitions:
         value: {type: bool, default: true}
         settings:
           flat: {type: int, default: 1}
-          group:
-            a: {type: str, default: default}
-            keep: {type: str, default: default}
-            inner:
-              b: {type: str, default: default}
-              items: {type: list, items: str, default: [x, y]}
+          group.a: {type: str, default: default}
+          group.keep: {type: str, default: default}
+          group.inner.b: {type: str, default: default}
+          group.inner.items: {type: list, items: str, default: [x, y]}
     test/map:
       spec:
         value: {type: bool, default: true}
         settings:
           labels: {type: map, items: int, default: {a: 1, b: 2}}
-          group:
-            names: {type: map, items: str, default: {}}
+          group.names: {type: map, items: str, default: {}}
     test/spec-list:
       spec:
         value: {type: str, default: false, choices: [one, two]}
@@ -77,9 +74,8 @@ _definitions:
           mode: {type: str, default: auto, choices: [auto, manual]}
           count: {type: int, default: 1}
           items: {type: list, items: str, default: [x]}
-          group:
-            kind: {type: str, default: a, choices: [a, b]}
-            other: {type: int, default: 1}
+          group.kind: {type: str, default: a, choices: [a, b]}
+          group.other: {type: int, default: 1}
     test/spec-int:
       spec:
         value: {type: int, default: 0, choices: [1, 3]}
@@ -102,8 +98,14 @@ _definitions:
               stable: {}
               beta: {suffix: -beta}
     ## a broken definition fails when the flag is read: one per check below
-    test/bad-group-deep: {spec: {value: {type: bool, default: false}, settings: {l1: {l2: {l3: {x: {type: int, default: 1}}}}}}}
-    test/bad-map-deep: {spec: {value: {type: bool, default: false}, settings: {l1: {l2: {m: {type: map, items: str, default: {}}}}}}}
+    test/bad-setting-deep: {spec: {value: {type: bool, default: false}, settings: {a.b.c.d: {type: int, default: 1}}}}
+    test/bad-setting-group-clash:
+      spec:
+        value: {type: bool, default: false}
+        settings:
+          title: {type: str, default: a}
+          title.mode: {type: str, default: a}
+    test/bad-setting-nested: {spec: {value: {type: bool, default: false}, settings: {group: {a: {type: int, default: 1}}}}}
     test/bad-no-spec: {description: x}
     test/bad-old-default: {default: {value: false}}
     test/bad-key: {spec: {value: {type: bool, default: false}}, requirse: []}
@@ -121,9 +123,8 @@ _definitions:
     test/bad-setting-type: {spec: {value: {type: bool, default: false}, settings: {mode: {type: float, default: 1}}}}
     test/bad-setting-no-default: {spec: {value: {type: bool, default: false}, settings: {mode: {type: str}}}}
     test/bad-setting-scalar: {spec: {value: {type: bool, default: false}, settings: {mode: a}}}
-    test/bad-setting-dot: {spec: {value: {type: bool, default: false}, settings: {"a.b": {type: str, default: a}}}}
+    test/bad-setting-empty-part: {spec: {value: {type: bool, default: false}, settings: {"a..b": {type: str, default: a}}}}
     test/bad-settings-empty: {spec: {value: {type: bool, default: false}, settings: {}}}
-    test/bad-group-empty: {spec: {value: {type: bool, default: false}, settings: {group: {}}}}
     test/bad-list-choices: {spec: {value: {type: bool, default: false}, settings: {names: {type: list, items: str, default: [], choices: [a]}}}}
     test/bad-list-no-items: {spec: {value: {type: bool, default: false}, settings: {names: {type: list, default: []}}}}
     test/bad-list-items-type: {spec: {value: {type: bool, default: false}, settings: {names: {type: list, items: list, default: []}}}}
@@ -161,7 +162,7 @@ _definitions:
 _base:
   featureFlags:
     test/layers: {value: base, settings: {from: base}}
-    test/nested: {settings: {group: {a: base, inner: {items: [z]}}}}
+    test/nested: {settings: {group.a: base, group.inner.items: [z]}}
 _dynamic:
   test/os:
     machine:
@@ -278,38 +279,39 @@ bad "setting: list with a list" 'setting "items" must be a list of string (_defi
 bad "setting: list item of another type" 'setting "items" must be a list of string (_definitions.featureFlags.test/plain.spec.settings.items.items str), got integer at index 0: 1' '{"settings":{"items":[1,"a"]}}'
 bad "setting: non-integer number" 'setting "count" must be integer (_definitions.featureFlags.test/plain.spec.settings.count.type int), got non-integer number' '{"settings":{"count":1.5}}'
 bad "setting: key not in the definition" 'setting "nope" is not defined in _definitions.featureFlags.test/plain.spec.settings (defined: count, from, items, on)' '{"settings":{"nope":1}}'
-bad "setting: key with a dot" 'setting "a.b": a key cannot contain a dot' '{"settings":{"a.b":1}}'
+bad "setting: dotted name not in the definition" 'setting "a.b" is not defined in _definitions.featureFlags.test/plain.spec.settings (defined: count, from, items, on)' '{"settings":{"a.b":1}}'
 nested() { check_fails "$1" "$2" "{{ $(call get test/nested) }}" --override-data "$(flag_override test/nested "$3")"; }
-check "nested: maps merge per key at every level, a list is replaced" \
-  '{"flat":1,"group":{"a":"base","inner":{"b":"override","items":["z"]},"keep":"default"}}' \
-  "$(render "{{ ($(call get test/nested) | fromJson).settings | toJson }}" --override-data "$(flag_override test/nested '{"settings":{"group":{"inner":{"b":"override"}}}}')")"
+check "nested: layers merge per setting name, each setting is replaced" \
+  '{"flat":1,"group.a":"base","group.inner.b":"override","group.inner.items":["z"],"group.keep":"default"}' \
+  "$(render "{{ ($(call get test/nested) | fromJson).settings | toJson }}" --override-data "$(flag_override test/nested '{"settings":{"group.inner.b":"override"}}')")"
 check "nested: setting helper takes a dotted key" 'base ["z"] 1' \
   "$(render "{{ $(call setting test/nested '"key" "group.a" "type" "string"') | fromJson }} {{ $(call setting test/nested '"key" "group.inner.items" "type" "list"') }} {{ $(call setting test/nested '"key" "flat"') }}")"
-check "nested: setting helper returns a map" '{"b":"default","items":["z"]}' \
-  "$(render "{{ $(call setting test/nested '"key" "group.inner" "type" "map"') }}")"
+check_fails "nested: a setting group is not a setting" 'feature flag "test/nested" has no setting "group.inner"' \
+  "{{ $(call setting test/nested '"key" "group.inner"') }}"
 check_fails "nested: setting helper, unknown nested key" 'feature flag "test/nested" has no setting "group.nope"' \
   "{{ $(call setting test/nested '"key" "group.nope"') }}"
-nested "nested: key not in the definition" 'setting "group.nope" is not defined in _definitions.featureFlags.test/nested.spec.settings (defined: group.a, group.inner, group.keep)' '{"settings":{"group":{"nope":1}}}'
-nested "nested: key not in the definition (level 2)" 'setting "group.inner.c" is not defined' '{"settings":{"group":{"inner":{"c":1}}}}'
-nested "nested: scalar where the definition has a group" 'setting "group" must be a map (a group of settings: a, inner, keep), got boolean: false' '{"settings":{"group":false}}'
-nested "nested: map where the definition has a str" 'setting "group.a" must be string (_definitions.featureFlags.test/nested.spec.settings.group.a.type str), got map' '{"settings":{"group":{"a":{"x":1}}}}'
-nested "nested: map at the third level" 'setting "group.inner.b" must be string (_definitions.featureFlags.test/nested.spec.settings.group.inner.b.type str), got map' '{"settings":{"group":{"inner":{"b":{"x":1}}}}}'
-nested "nested: list with a map" 'setting "group.inner.items" must be a list of string (_definitions.featureFlags.test/nested.spec.settings.group.inner.items.items str), got map at index 0' '{"settings":{"group":{"inner":{"items":[{"a":1}]}}}}'
+nested "nested: key not in the definition" 'setting "group.nope" is not defined in _definitions.featureFlags.test/nested.spec.settings (defined: flat, group.a, group.inner.b, group.inner.items, group.keep)' '{"settings":{"group.nope":1}}'
+nested "nested: key not in the definition (level 2)" 'setting "group.inner.c" is not defined' '{"settings":{"group.inner.c":1}}'
+nested "nested: a nested map in a layer is not a setting" 'setting "group" is not defined in _definitions.featureFlags.test/nested.spec.settings' '{"settings":{"group":{"a":"x"}}}'
+nested "nested: map where the definition has a str" 'setting "group.a" must be string (_definitions.featureFlags.test/nested.spec.settings.group.a.type str), got map' '{"settings":{"group.a":{"x":1}}}'
+nested "nested: map at the third level" 'setting "group.inner.b" must be string (_definitions.featureFlags.test/nested.spec.settings.group.inner.b.type str), got map' '{"settings":{"group.inner.b":{"x":1}}}'
+nested "nested: list with a map" 'setting "group.inner.items" must be a list of string (_definitions.featureFlags.test/nested.spec.settings.group.inner.items.items str), got map at index 0' '{"settings":{"group.inner.items":[{"a":1}]}}'
 bad "setting: type differs from its type" 'feature flag "test/plain" (_overrides.featureFlags.test/plain): setting "count" must be integer (_definitions.featureFlags.test/plain.spec.settings.count.type int), got string: "many"' '{"settings":{"count":"many"}}'
 bad "setting: list where the type is str" 'setting "from" must be string (_definitions.featureFlags.test/plain.spec.settings.from.type str), got list: ["a"]' '{"settings":{"from":["a"]}}'
 bad "setting: boolean where the type is str" 'setting "from" must be string (_definitions.featureFlags.test/plain.spec.settings.from.type str), got boolean: true' '{"settings":{"from":true}}'
 bad "setting: scalar where the type is list" 'setting "items" must be list (_definitions.featureFlags.test/plain.spec.settings.items.type list), got string: "a"' '{"settings":{"items":"a"}}'
 
 log ""
-log "-- map settings: keys are free, each value of the items type, merged per key"
-check "map: defaults" '{"group":{"names":{}},"labels":{"a":1,"b":2}}' \
+log "-- map settings: keys are free (no dot), each value of the items type, replaced as a whole"
+check "map: defaults" '{"group.names":{},"labels":{"a":1,"b":2}}' \
   "$(render "{{ ($(call get test/map) | fromJson).settings | toJson }}")"
-check "map: merged per key" '{"a":1,"b":3,"c":4}' \
+check "map: a layer replaces the whole map" '{"b":3,"c":4}' \
   "$(render "{{ $(call setting test/map '"key" "labels" "type" "map"') }}" --override-data "$(flag_override test/map '{"settings":{"labels":{"b":3,"c":4}}}')")"
-check "map: in a group" '{"x":"y"}' \
-  "$(render "{{ $(call setting test/map '"key" "group.names"') }}" --override-data "$(flag_override test/map '{"settings":{"group":{"names":{"x":"y"}}}}')")"
+check "map: in a setting group" '{"x":"y"}' \
+  "$(render "{{ $(call setting test/map '"key" "group.names"') }}" --override-data "$(flag_override test/map '{"settings":{"group.names":{"x":"y"}}}')")"
 map_bad() { check_fails "$1" "$2" "{{ $(call get test/map) }}" --override-data "$(flag_override test/map "$3")"; }
 map_bad "map: a value of another type" 'feature flag "test/map" (_overrides.featureFlags.test/map): setting "labels" must be a map of integer (_definitions.featureFlags.test/map.spec.settings.labels.items int), got string at key c: "4"' '{"settings":{"labels":{"c":"4"}}}'
+map_bad "map: a key with a dot" 'setting "labels": a map key cannot contain a dot, got "b.c"' '{"settings":{"labels":{"b.c":2}}}'
 map_bad "map: not a map" 'setting "labels" must be map (_definitions.featureFlags.test/map.spec.settings.labels.type map), got list' '{"settings":{"labels":[1]}}'
 bad "settings: not a map" 'settings must be a map' '{"settings":[1]}'
 bad "entry: unknown key" 'unknown key "valeu" (allowed: value, settings)' '{"valeu":true}'
@@ -346,8 +348,8 @@ check "choices: off value 0 is always allowed" "0" "$(spec_ok test/spec-list '{"
 check 'choices: off value "" is always allowed' '""' "$(spec_ok test/spec-list '{"value":""}')"
 check "choices: off value 0 of an int flag" "0" "$(spec_ok test/spec-int '{"value":0}')"
 check "choices: a map key passes" '"apk"' "$(spec_ok test/spec-map '{"value":"apk"}')"
-check "choices: a listed setting passes (nested)" '{"count":1,"group":{"kind":"b","other":1},"items":["x"],"mode":"manual"}' \
-  "$(render "{{ ($(call get test/spec-list) | fromJson).settings | toJson }}" --override-data "$(flag_override test/spec-list '{"settings":{"mode":"manual","group":{"kind":"b"}}}')")"
+check "choices: a listed setting passes (setting group)" '{"count":1,"group.kind":"b","group.other":1,"items":["x"],"mode":"manual"}' \
+  "$(render "{{ ($(call get test/spec-list) | fromJson).settings | toJson }}" --override-data "$(flag_override test/spec-list '{"settings":{"mode":"manual","group.kind":"b"}}')")"
 check "choices: a listed integer setting passes" "4" \
   "$(render "{{ $(call setting test/spec-int '"key" "level"') }}" --override-data "$(flag_override test/spec-int '{"settings":{"level":4}}')")"
 spec_bad "choices: value not listed" 'feature flag "test/spec-list" (_overrides.featureFlags.test/spec-list): value must be off (false, 0 or "") or one of "one", "two" (_definitions.featureFlags.test/spec-list.spec.value.choices), got "three"' \
@@ -363,8 +365,8 @@ spec_bad "choices: value not a key of the map" 'feature flag "test/spec-map" (_o
   test/spec-map '{"value":"apt"}'
 spec_bad "choices: setting not listed" 'feature flag "test/spec-list" (_overrides.featureFlags.test/spec-list): setting "mode" must be one of "auto", "manual" (_definitions.featureFlags.test/spec-list.spec.settings.mode.choices), got "other"' \
   test/spec-list '{"settings":{"mode":"other"}}'
-spec_bad "choices: nested setting not listed" 'setting "group.kind" must be one of "a", "b" (_definitions.featureFlags.test/spec-list.spec.settings.group.kind.choices), got "c"' \
-  test/spec-list '{"settings":{"group":{"kind":"c"}}}'
+spec_bad "choices: setting in a group not listed" 'setting "group.kind" must be one of "a", "b" (_definitions.featureFlags.test/spec-list.spec.settings.group.kind.choices), got "c"' \
+  test/spec-list '{"settings":{"group.kind":"c"}}'
 spec_bad "choices: setting not a key of the map" 'setting "channel" must be one of "beta", "stable" (_definitions.featureFlags.test/spec-map.spec.settings.channel.choices), got "nightly"' \
   test/spec-map '{"settings":{"channel":"nightly"}}'
 spec_bad "choices: integer setting not listed" 'setting "level" must be one of 2, 4 (_definitions.featureFlags.test/spec-int.spec.settings.level.choices), got 3' \
@@ -395,16 +397,16 @@ def_fails "default value of another type" test/bad-default-type '.spec (defaults
 def_fails "default setting outside the choices" test/bad-setting-default '.spec (defaults)): setting "mode" must be one of "x", "y" (_definitions.featureFlags.test/bad-setting-default.spec.settings.mode.choices), got "z"'
 def_fails "default setting of another type" test/bad-setting-default-type '.spec (defaults)): setting "count" must be integer (_definitions.featureFlags.test/bad-setting-default-type.spec.settings.count.type int), got string: "1"'
 def_fails "default list item of another type" test/bad-setting-items-default '.spec (defaults)): setting "ports" must be a list of integer (_definitions.featureFlags.test/bad-setting-items-default.spec.settings.ports.items int), got string at index 1: "2"'
-def_fails "unknown key of a setting" test/bad-setting-key '.spec.settings.mode): unknown key "choise" (allowed: type, default, choices, items; a group has no type)'
+def_fails "unknown key of a setting" test/bad-setting-key '.spec.settings.mode): unknown key "choise" (allowed: type, default, choices, items)'
 def_fails "setting type not known" test/bad-setting-type '.spec.settings.mode): type must be bool, int, str, list or map, got "float"'
 def_fails "setting without a default" test/bad-setting-no-default '.spec.settings.mode): default is required'
-def_fails "a setting is a map" test/bad-setting-scalar '.spec.settings.mode) must be a setting { type, default } or a group of settings, got string: "a"'
-def_fails "a setting key with a dot" test/bad-setting-dot '.spec.settings.a.b): a key cannot contain a dot'
+def_fails "a setting is a map" test/bad-setting-scalar '.spec.settings.mode) must be a setting { type, default }, got string: "a"'
+def_fails "a setting name with an empty part" test/bad-setting-empty-part '.spec.settings.a..b): a setting name is 1 to 3 parts joined by a dot ("keymap", "history.size")'
+def_fails "a setting name with more than 3 parts" test/bad-setting-deep '.spec.settings.a.b.c.d): a setting name is 1 to 3 parts joined by a dot'
+def_fails "a setting name is not also a setting group" test/bad-setting-group-clash '.spec.settings.title): a setting name cannot also be a setting group ("title.mode")'
+def_fails "a nested map is not a setting group" test/bad-setting-nested '.spec.settings.group): unknown key "a" (allowed: type, default, choices, items)'
 def_fails "empty settings" test/bad-settings-empty '.spec.settings) is empty: define at least one setting (or drop the key)'
-def_fails "empty group" test/bad-group-empty '.spec.settings.group) is empty: define at least one setting (or drop the key)'
-def_fails "group nested too deep" test/bad-group-deep '.spec.settings.l1.l2.l3): a group nested too deep; groups nest at most 2 levels below settings (a setting needs a type)'
-def_fails "map setting nested too deep" test/bad-map-deep '.spec.settings.l1.l2.m): a map setting nested too deep; maps nest at most 2 levels below settings'
-def_fails "a list setting has no choices" test/bad-list-choices '.spec.settings.names): a list setting has no choices (choices are for bool, int and str)'
+def_fails "a list setting has no choices" test/bad-list-choices '.spec.settings.names): a list setting has no choices (choices are for int and str)'
 def_fails "a list setting needs items" test/bad-list-no-items '.spec.settings.names): a list setting needs items, the type of each item: bool, int or str, got null'
 def_fails "items is a scalar type" test/bad-list-items-type '.spec.settings.names): a list setting needs items, the type of each item: bool, int or str, got "list"'
 def_fails "items only on a list or a map" test/bad-scalar-items '.spec.settings.mode): items is for a list or a map setting, not str'
@@ -442,10 +444,10 @@ check "spec helper: data of a setting choice" '{"suffix":"-beta"}' \
   "$(render "{{ $(spec_helper test/spec-map settings.channel) }}" --override-data "$(flag_override test/spec-map '{"settings":{"channel":"beta"}}')")"
 check "spec helper: nothing for list choices (value)" "[]" \
   "$(render "[{{ $(spec_helper test/spec-list value) }}]" --override-data "$(flag_override test/spec-list '{"value":"one"}')")"
-check "spec helper: nothing for list choices (nested setting)" "[]" "$(render "[{{ $(spec_helper test/spec-list settings.group.kind) }}]")"
+check "spec helper: nothing for list choices (setting group)" "[]" "$(render "[{{ $(spec_helper test/spec-list settings.group.kind) }}]")"
 check_fails "spec helper: a setting without choices" 'feature flag "test/spec-list" has no choices for "settings.count" (_definitions.featureFlags.test/spec-list.spec.settings.count.choices)' \
   "{{ $(spec_helper test/spec-list settings.count) }}"
-check_fails "spec helper: a group has no choices" 'feature flag "test/spec-list" has no choices for "settings.group"' \
+check_fails "spec helper: a setting group has no choices" 'feature flag "test/spec-list" has no choices for "settings.group"' \
   "{{ $(spec_helper test/spec-list settings.group) }}"
 check_fails "spec helper: an unknown setting" 'feature flag "test/spec-list" has no choices for "settings.nope"' \
   "{{ $(spec_helper test/spec-list settings.nope) }}"
@@ -542,7 +544,7 @@ validate_all='{{ includeTemplate "cdata/featureFlags/helpers/validateAll" (dict 
 check "validateAll: passes on this data" "[]" "$(render "[$validate_all]")"
 check_fails "validateAll: a spec is checked in an inactive layer" 'feature flag "shell/zsh" (_dynamic.test/other.machine.featureFlags.shell/zsh): setting "keymap" must be one of "auto", "emacs", "vi" (_definitions.featureFlags.shell/zsh.spec.settings.keymap.choices), got "nano"' \
   "$validate_all" --override-data '{"_dynamic":{"test/other":{"machine":{"featureFlags":{"shell/zsh":{"settings":{"keymap":"nano"}}}}}}}'
-check_fails "validateAll: the spec of a definition is checked" 'feature flag "test/a-off" (_definitions.featureFlags.test/a-off.spec.settings.nope) must be a setting { type, default } or a group of settings, got list' \
+check_fails "validateAll: the spec of a definition is checked" 'feature flag "test/a-off" (_definitions.featureFlags.test/a-off.spec.settings.nope) must be a setting { type, default }, got list' \
   "$validate_all" --override-data '{"_definitions":{"featureFlags":{"test/a-off":{"spec":{"settings":{"nope":[1]}}}}}}'
 check_fails "validateAll: the defaults are checked against the spec" 'feature flag "test/a-off" (_definitions.featureFlags.test/a-off.spec (defaults)): value must be off (false, 0 or "") or one of "x"' \
   "$validate_all" --override-data '{"_definitions":{"featureFlags":{"test/a-off":{"spec":{"value":{"type":"str","default":"y","choices":["x"]}}}}}}'

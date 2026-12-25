@@ -26,11 +26,11 @@ done <<<"$combinations"
 
 log ""
 log "-- naming: a list setting has a plural key"
-## a list setting is a node of spec.settings with type list; a node without a type is a group
-singular='{{ range $flag, $d := ._definitions.featureFlags }}{{ range $a, $x := (dig "spec" "settings" dict $d) }}{{ if hasKey $x "type" }}{{ if and (eq $x.type "list") (not (hasSuffix "s" $a)) }}{{ $flag }} {{ $a }}{{ "\n" }}{{ end }}{{ else }}{{ range $b, $y := $x }}{{ if hasKey $y "type" }}{{ if and (eq $y.type "list") (not (hasSuffix "s" $b)) }}{{ $flag }} {{ $a }}.{{ $b }}{{ "\n" }}{{ end }}{{ else }}{{ range $c, $z := $y }}{{ if and (eq $z.type "list") (not (hasSuffix "s" $c)) }}{{ $flag }} {{ $a }}.{{ $b }}.{{ $c }}{{ "\n" }}{{ end }}{{ end }}{{ end }}{{ end }}{{ end }}{{ end }}{{ end }}'
-check "every list setting key ends with s" "" "$(render "$singular")"
+## a list setting is a setting of spec.settings with type list; the last part of its name counts
+singular='{{ range $flag, $d := ._definitions.featureFlags }}{{ range $name, $s := (dig "spec" "settings" dict $d) }}{{ if and (eq $s.type "list") (not (hasSuffix "s" (splitList "." $name | last))) }}{{ $flag }} {{ $name }}{{ "\n" }}{{ end }}{{ end }}{{ end }}'
+check "every list setting name ends with s" "" "$(render "$singular")"
 check "the naming check sees a singular list setting" "shell/zsh title.pathPrefix" \
-  "$(render "$singular" --override-data '{"_definitions":{"featureFlags":{"shell/zsh":{"spec":{"settings":{"title":{"pathPrefix":{"type":"list","items":"str","default":[]}}}}}}}}' | sed '/^$/d')"
+  "$(render "$singular" --override-data '{"_definitions":{"featureFlags":{"shell/zsh":{"spec":{"settings":{"title.pathPrefix":{"type":"list","items":"str","default":[]}}}}}}}' | sed '/^$/d')"
 
 log ""
 log '-- style: no flow map except {}; a flow list only when short (one line, at most 100 columns)'
