@@ -4,13 +4,15 @@
   -> {"value": false, "settings": {"keymap": "auto", "history.size": 1000}}
     definition  { description?, requires?, spec: { value: <value spec>, settings?: { ... } } }
     platforms   the names of _definitions.platforms (sorted), for validateInstallSpec
+    flags       the names of _definitions.featureFlags: each name in `requires` must be one, and
+                not the flag itself
   spec.value is { type: bool | int | str, default, choices? }; spec.settings is checked by
   definitionSettings. The defaults are not checked against the spec here: resolve and validateAll
   check them as the first layer (internal/validate), like any other layer.
   A tools/*, apps/* or packages/* flag needs value.type str and value.choices, a map from each
   install method to its package (validateInstallSpec checks the data of each method).
 
-  {{ $defaults := includeTemplate "cdata/featureFlags/internal/definition" (dict "flag" "shell/zsh" "definition" $definition "platforms" $platforms) | fromJson }}
+  {{ $defaults := includeTemplate "cdata/featureFlags/internal/definition" (dict "flag" "shell/zsh" "definition" $definition "platforms" $platforms "flags" $flags) | fromJson }}
 */ -}}
 
 {{- $flag := .flag -}}
@@ -26,6 +28,24 @@
     {{- fail (printf "%s: default is not a key of a definition; put each default in the spec (spec.value.default, spec.settings.<key>.default)" $where) -}}
   {{- else if not (has $key (list "description" "requires" "spec")) -}}
     {{- fail (printf "%s: unknown key %q (allowed: description, requires, spec)" $where $key) -}}
+  {{- end -}}
+{{- end -}}
+
+{{- if hasKey $definition "requires" -}}
+  {{- $requires := get $definition "requires" -}}
+  {{- if not (kindIs "slice" $requires) -}}
+    {{- fail (printf "%s: requires must be a list of flag names, got %s: %s" $where (includeTemplate $typeOf $requires) ($requires | toJson)) -}}
+  {{- end -}}
+  {{- range $index, $name := $requires -}}
+    {{- if not (kindIs "string" $name) -}}
+      {{- fail (printf "%s: requires must be a list of flag names, got %s at index %d: %s" $where (includeTemplate $typeOf $name) $index ($name | toJson)) -}}
+    {{- end -}}
+    {{- if eq $name $flag -}}
+      {{- fail (printf "%s: requires lists the flag itself" $where) -}}
+    {{- end -}}
+    {{- if not (has $name $.flags) -}}
+      {{- fail (printf "%s: requires %q, which is not defined in _definitions.featureFlags" $where $name) -}}
+    {{- end -}}
   {{- end -}}
 {{- end -}}
 

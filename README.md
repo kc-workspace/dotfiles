@@ -242,9 +242,11 @@ keeps only the personal project folder (linux `machine` and `docker`).
 #### Data layers
 
 Feature flags and settings resolve through the [data layers](#data): maps merge per key, scalars
-and lists are replaced; a flag setting is replaced as a whole, a map too. A misspelled feature
-flag, a wrong type or a value outside its flag spec fails the render with the feature flag and the
-data layer, so `apply`, `diff` and `status` stop before writing anything.
+and lists are replaced; a later data layer replaces a flag setting as a whole, a map too (inside
+one data layer, such as `_overrides` in `chezmoi.yaml` plus `--override-data`, chezmoi merges maps
+first). A misspelled feature flag, a wrong type or a value outside its flag spec fails the render
+with the feature flag and the data layer, so `apply`, `diff` and `status` stop before writing
+anything.
 
 #### Host guard
 

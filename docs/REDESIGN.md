@@ -181,7 +181,10 @@ Resolution for flag `F` (built: `home/.chezmoitemplates/cdata/featureFlags/`, te
 2. Apply `_base.featureFlags.F`, then `_dynamic.<platform>.<name>.featureFlags.F`, then
    `_dynamic.<platform>.<name>/<variant>.featureFlags.F`, then `_overrides.featureFlags.F`; later
    wins. `value` is replaced. `settings` merges per setting name; each flag setting (a scalar, a
-   list or a map) is replaced as a whole.
+   list or a map) is replaced as a whole by a later layer. Inside one layer chezmoi has already
+   merged maps deep (several data files of the layer; `_overrides` in `chezmoi.yaml` and
+   `--override-data`), so a map setting set twice there is the union of both
+   (`tests/chezmoi/02-merge-maps-and-lists.sh`).
 3. **Value** is a scalar: boolean, integer or string. A number without a fraction is an integer
    however it was written (`2`, `2.0`, YAML or JSON) and comes out as `2`; any other number (`2.5`)
    is rejected.
@@ -208,7 +211,7 @@ all but `content` return JSON, so pipe to `fromJson`):
 | `cdata/featureFlags/helpers/isEnabled` | `true` / `false` |
 | `cdata/featureFlags/helpers/value` | the value |
 | `cdata/featureFlags/helpers/setting` (`"key" "<key>"`, optional `"type" "boolean\|integer\|string\|list\|map"`) | one setting by setting name (`history.size`); a list stays a list; fails on another type when `type` is given |
-| `cdata/featureFlags/helpers/spec` (`"key" "value"` or `"key" "settings.<setting name>"`) | fixed data of the current choice of a map spec; nothing for a list spec or an off value ([Flag spec](#flag-spec)) |
+| `cdata/featureFlags/helpers/spec` (`"key" "value"` or `"key" "settings.<setting name>"`) | fixed data of the current choice of map choices; nothing for list choices or an off value ([Flag spec](#flag-spec)) |
 | `cdata/featureFlags/helpers/content` (`"name" "<file without extension>"`) | plain text of a content file of the flag; nothing while the flag is disabled |
 
 Integers come back as `int64`; sprig functions that need `int` (`until`, `repeat`) take `(int $n)`.
@@ -480,7 +483,7 @@ never upgrade or remove.
 ```
 
 - `excludePlatforms` is a non-empty list of platform names, each a key of `_definitions.platforms`
-  (`linux/alpine`, not `alpine`; an empty list is malformed, like an empty spec leaf: drop both
+  (`linux/alpine`, not `alpine`; an empty list is malformed, like empty choices: drop both
   keys instead); `excludeReason` is a non-empty string. Each needs the other.
   Checked for every install flag, enabled or not, by `validateAll` (and whenever the flag is
   resolved); the error names the flag, the method and the known platforms.

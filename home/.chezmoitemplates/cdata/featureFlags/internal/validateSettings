@@ -17,6 +17,13 @@
 {{- range $name, $value := .settings -}}
   {{- $source := printf "_definitions.featureFlags.%s.spec.settings.%s" $flag $name -}}
   {{- if not (hasKey $spec $name) -}}
+    {{- if kindIs "map" $value -}}
+      {{- range $other := keys $spec | sortAlpha -}}
+        {{- if hasPrefix (printf "%s." $name) $other -}}
+          {{- fail (printf "%s: setting %q is a setting group, not a setting; write each setting with its dotted name (%s)" $where $name $other) -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
     {{- fail (printf "%s: setting %q is not defined in _definitions.featureFlags.%s.spec.settings (defined: %s)" $where $name $flag (keys $spec | sortAlpha | join ", " | default "none")) -}}
   {{- end -}}
   {{- $node := get $spec $name -}}

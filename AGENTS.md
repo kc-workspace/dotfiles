@@ -85,7 +85,10 @@ flag is enabled) and their cases to `tests/source/06-apply-verify.sh`.
 - Disabled when `value` is `false`, `0` or `""`; enabled otherwise.
 - Later layer wins: the `spec` defaults < `_base` < `_dynamic.<platform>.<name>` <
   `_dynamic.<platform>.<name>/<variant>` < `_overrides`. `settings` merges per setting name; each
-  setting (a scalar, a list or a map) is replaced as a whole.
+  setting (a scalar, a list or a map) is replaced as a whole by a later layer. Inside one layer
+  chezmoi has already merged maps deep (the data files of a layer; `_overrides` in `chezmoi.yaml`
+  and `--override-data`), so a map setting set twice there is the union of both
+  (`tests/chezmoi/02-merge-maps-and-lists.sh`).
 - A flag name is `<namespace>/<name>` (lowercase letters, digits, `-`). It is also a directory
   name, so it must work on Windows: never `:` or other characters outside that set.
 - The namespace is a topic for a generic flag (`shell/zsh`, `vcs/git`), and the group's name for a

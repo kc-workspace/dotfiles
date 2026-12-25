@@ -186,10 +186,12 @@ Change a saved init answer with `--prompt --promptString "variant=lite"` (behavi
 
 Later wins: flag spec defaults < `_base` < `_dynamic.<platform>.<profile name>` <
 `_dynamic.<platform>.<profile>` < `_overrides`. Maps merge per key, nested maps too; scalars and
-lists are replaced. Flag settings merge per setting name, and each flag setting is replaced as a
-whole, a map too. Every profile name and profile key of a platform stays in
-`dynamic/<platform>.yaml`, even when empty: `chezmoi init` fails for a profile without its data
-layer.
+lists are replaced. Flag settings merge per setting name, and a later data layer replaces each
+flag setting as a whole, a map too. Inside one data layer chezmoi has already merged maps deep
+(several data files of the layer; `_overrides` in `chezmoi.yaml` and `--override-data`), so a map
+flag setting set twice there is the union of both. Every profile name and profile key of a
+platform stays in `dynamic/<platform>.yaml`, even when empty: `chezmoi init` fails for a profile
+without its data layer.
 
 ### Feature flags
 
@@ -324,7 +326,9 @@ The render fails, naming the feature flag and the data layer, when:
 
 ### Feature flag template helpers
 
-- `get`: the resolved feature flag (`.enabled .value .settings .requires .spec`).
+- `get`: the resolved feature flag (`.enabled .value .settings .requires .spec`). `.settings` is
+  flat, keyed by setting name: `index $flag.settings "history.size"`, not `.settings.history.size`
+  (or use `setting`).
 - `isEnabled`, `value`: whether it is an enabled flag, its flag value.
 - `setting`: one flag setting by setting name (`history.size`); `type` makes it fail on another
   type.

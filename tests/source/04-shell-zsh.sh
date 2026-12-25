@@ -153,6 +153,7 @@ zshrc_fails "title.mode: unknown name (spec)" 'setting "title.mode" must be one 
 zshrc_fails "title.mode: not a string" 'setting "title.mode" must be string (_definitions.featureFlags.shell/zsh.spec.settings.title.mode.type str), got boolean: false' '{"title.mode":false}'
 zshrc_fails "title.pathPrefixes: not a list" 'setting "title.pathPrefixes" must be list (_definitions.featureFlags.shell/zsh.spec.settings.title.pathPrefixes.type list), got boolean' '{"title.pathPrefixes":true}'
 zshrc_fails "title: a setting group is not a setting" 'setting "title" is not defined in _definitions.featureFlags.shell/zsh.spec.settings (defined: history.shared, history.size, keymap, paths, title.mode, title.pathPrefixes)' '{"title":false}'
+zshrc_fails "title: a nested map gets a dotted-name hint" 'setting "title" is a setting group, not a setting; write each setting with its dotted name (title.mode)' '{"title":{"mode":"none"}}'
 zshrc_fails "old flat key" 'setting "historySize" is not defined' '{"historySize":10}'
 zshrc_fails "history.shared: not a boolean" 'setting "history.shared" must be boolean (_definitions.featureFlags.shell/zsh.spec.settings.history.shared.type bool), got string: "yes"' '{"history.shared":"yes"}'
 zshrc_fails "paths: not a list" 'setting "paths" must be list (_definitions.featureFlags.shell/zsh.spec.settings.paths.type list), got string' '{"paths":"/opt/bin"}'

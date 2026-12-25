@@ -107,6 +107,10 @@ _definitions:
           title.mode: {type: str, default: a}
     test/bad-setting-nested: {spec: {value: {type: bool, default: false}, settings: {group: {a: {type: int, default: 1}}}}}
     test/bad-no-spec: {description: x}
+    test/bad-requires-string: {requires: test/plain, spec: {value: {type: bool, default: false}}}
+    test/bad-requires-item: {requires: [1], spec: {value: {type: bool, default: false}}}
+    test/bad-requires-self: {requires: [test/bad-requires-self], spec: {value: {type: bool, default: false}}}
+    test/bad-requires-unknown: {requires: [test/plian], spec: {value: {type: bool, default: false}}}
     test/bad-old-default: {default: {value: false}}
     test/bad-key: {spec: {value: {type: bool, default: false}}, requirse: []}
     test/bad-spec-key: {spec: {values: {type: bool, default: false}}}
@@ -292,7 +296,7 @@ check_fails "nested: setting helper, unknown nested key" 'feature flag "test/nes
   "{{ $(call setting test/nested '"key" "group.nope"') }}"
 nested "nested: key not in the definition" 'setting "group.nope" is not defined in _definitions.featureFlags.test/nested.spec.settings (defined: flat, group.a, group.inner.b, group.inner.items, group.keep)' '{"settings":{"group.nope":1}}'
 nested "nested: key not in the definition (level 2)" 'setting "group.inner.c" is not defined' '{"settings":{"group.inner.c":1}}'
-nested "nested: a nested map in a layer is not a setting" 'setting "group" is not defined in _definitions.featureFlags.test/nested.spec.settings' '{"settings":{"group":{"a":"x"}}}'
+nested "nested: a nested map in a layer is not a setting" 'setting "group" is a setting group, not a setting; write each setting with its dotted name (group.a)' '{"settings":{"group":{"a":"x"}}}'
 nested "nested: map where the definition has a str" 'setting "group.a" must be string (_definitions.featureFlags.test/nested.spec.settings.group.a.type str), got map' '{"settings":{"group.a":{"x":1}}}'
 nested "nested: map at the third level" 'setting "group.inner.b" must be string (_definitions.featureFlags.test/nested.spec.settings.group.inner.b.type str), got map' '{"settings":{"group.inner.b":{"x":1}}}'
 nested "nested: list with a map" 'setting "group.inner.items" must be a list of string (_definitions.featureFlags.test/nested.spec.settings.group.inner.items.items str), got map at index 0' '{"settings":{"group.inner.items":[{"a":1}]}}'
@@ -387,6 +391,10 @@ def_fails() { check_fails "$1" "feature flag \"$2\" (_definitions.featureFlags.$
 def_fails "no spec" test/bad-no-spec '.spec) must be a map { value, settings } with a value, got null'
 def_fails "default is not a key (old syntax)" test/bad-old-default '): default is not a key of a definition; put each default in the spec (spec.value.default, spec.settings.<key>.default)'
 def_fails "unknown key of a definition" test/bad-key '): unknown key "requirse" (allowed: description, requires, spec)'
+def_fails "requires is a list" test/bad-requires-string '): requires must be a list of flag names, got string: "test/plain"'
+def_fails "requires holds flag names" test/bad-requires-item '): requires must be a list of flag names, got integer at index 0: 1'
+def_fails "requires does not list the flag itself" test/bad-requires-self '): requires lists the flag itself'
+def_fails "requires names a defined flag (even while disabled)" test/bad-requires-unknown '): requires "test/plian", which is not defined in _definitions.featureFlags'
 def_fails "unknown key of spec" test/bad-spec-key '.spec): unknown key "values" (allowed: value, settings)'
 def_fails "unknown key of spec.value" test/bad-value-key '.spec.value): unknown key "choice" (allowed: type, default, choices)'
 def_fails "value type not bool, int or str" test/bad-value-type '.spec.value): type must be bool, int or str, got "string"'
@@ -404,7 +412,7 @@ def_fails "a setting is a map" test/bad-setting-scalar '.spec.settings.mode) mus
 def_fails "a setting name with an empty part" test/bad-setting-empty-part '.spec.settings.a..b): a setting name is 1 to 3 parts joined by a dot ("keymap", "history.size")'
 def_fails "a setting name with more than 3 parts" test/bad-setting-deep '.spec.settings.a.b.c.d): a setting name is 1 to 3 parts joined by a dot'
 def_fails "a setting name is not also a setting group" test/bad-setting-group-clash '.spec.settings.title): a setting name cannot also be a setting group ("title.mode")'
-def_fails "a nested map is not a setting group" test/bad-setting-nested '.spec.settings.group): unknown key "a" (allowed: type, default, choices, items)'
+def_fails "a nested map is not a setting group" test/bad-setting-nested '.spec.settings.group) is a nested map; a setting group is not a map, write each setting with its dotted name (group.a)'
 def_fails "empty settings" test/bad-settings-empty '.spec.settings) is empty: define at least one setting (or drop the key)'
 def_fails "a list setting has no choices" test/bad-list-choices '.spec.settings.names): a list setting has no choices (choices are for int and str)'
 def_fails "a list setting needs items" test/bad-list-no-items '.spec.settings.names): a list setting needs items, the type of each item: bool, int or str, got null'

@@ -1,9 +1,11 @@
 {{- /*
   internal: resolve one flag. Starts from the defaults in _definitions.featureFlags.<flag>.spec
-  (spec.value.default, spec.settings.<key>.default), then applies
+  (spec.value.default, spec.settings.<setting name>.default), then applies
   _base, _dynamic.<platform>.<name>, _dynamic.<platform>.<name>/<variant> and _overrides
   (`featureFlags.<flag>` in each); later wins. `value` is replaced; `settings` merges per
-  setting name, and each setting (a scalar, a list or a map) is replaced as a whole.
+  setting name, and each setting (a scalar, a list or a map) is replaced as a whole. Inside one
+  layer chezmoi has already merged maps deep (several data files; _overrides in chezmoi.yaml and
+  --override-data): a map setting set twice there is the union of both.
   The definition is checked (see definition), then every layer, the defaults first (see validate).
   Fails when the flag is not defined, and when it is
   enabled while a flag in its `requires` is not (checked through the whole chain).
@@ -27,7 +29,7 @@
 {{- end -}}
 {{- $definition := get $definitions $flag | toJson | fromJson -}}
 {{- $platforms := keys (dig "_definitions" "platforms" dict $context) | sortAlpha -}}
-{{- $defaults := includeTemplate "cdata/featureFlags/internal/definition" (dict "flag" $flag "definition" $definition "platforms" $platforms) | fromJson -}}
+{{- $defaults := includeTemplate "cdata/featureFlags/internal/definition" (dict "flag" $flag "definition" $definition "platforms" $platforms "flags" (keys $definitions)) | fromJson -}}
 {{- $spec := get $definition "spec" -}}
 
 {{- $entries := list (dict "layer" (printf "_definitions.featureFlags.%s.spec (defaults)" $flag) "found" true "value" $defaults) -}}

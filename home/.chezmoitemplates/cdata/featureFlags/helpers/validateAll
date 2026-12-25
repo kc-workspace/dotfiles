@@ -48,7 +48,7 @@
       {{- fail (printf "feature flag %q (_definitions.featureFlags) is also the directory of flag %q: rename one of them" $flag $other) -}}
     {{- end -}}
   {{- end -}}
-  {{- $defaults := includeTemplate "cdata/featureFlags/internal/definition" (dict "flag" $flag "definition" $definition "platforms" $platforms) | fromJson -}}
+  {{- $defaults := includeTemplate "cdata/featureFlags/internal/definition" (dict "flag" $flag "definition" $definition "platforms" $platforms "flags" (keys $definitions)) | fromJson -}}
   {{- $spec := get $definition "spec" -}}
   {{- $_ := set $allowed $flag $spec -}}
   {{- includeTemplate "cdata/featureFlags/internal/validate" (dict "flag" $flag "layer" (printf "_definitions.featureFlags.%s.spec (defaults)" $flag) "entry" $defaults "spec" $spec) -}}
