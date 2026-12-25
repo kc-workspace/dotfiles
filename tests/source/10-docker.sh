@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 
-## Docker: the sandbox images in docker/ (one Dockerfile per OS family, the same after the OS
-## block, the marker only in the target sandbox) and how the sandbox tasks pick the Dockerfile.
-## Offline: nothing is built (mise run sandbox:start builds them).
+## Docker: the images in docker/ (one Dockerfile per OS family, the same after the OS block, the
+## marker only in the target sandbox, the target release of the dotfiles image with its apply
+## commented out while the host guard exists, docker-bake.hcl) and how the sandbox tasks pick the
+## Dockerfile. Offline: nothing is built (mise run sandbox:start, docker buildx bake build them).
 
 # shellcheck disable=SC2016 # Dockerfile and task text in single quotes is meant literally
 # shellcheck source=SCRIPTDIR/lib.sh
@@ -20,7 +21,7 @@ stages() { grep '^FROM ' "$docker_dir/$1.Dockerfile" | one_line; }
 log ""
 log "-- files"
 check "exactly these files in docker/" \
-  "alpine.Dockerfile alpine.Dockerfile.dockerignore debian.Dockerfile debian.Dockerfile.dockerignore" \
+  "alpine.Dockerfile alpine.Dockerfile.dockerignore debian.Dockerfile debian.Dockerfile.dockerignore docker-bake.hcl" \
   "$(cd "$docker_dir" && git ls-files --cached --others --exclude-standard . | LC_ALL=C sort | one_line)"
 check "no Dockerfile or .dockerignore at the repository root" "" \
   "$(cd "$REPO" && ls -d Dockerfile .dockerignore 2>/dev/null)"
@@ -31,10 +32,10 @@ done
 
 log ""
 log "-- the two Dockerfiles"
-check "debian: stages base (from IMAGE), sandbox" 'FROM ${IMAGE} AS base FROM base AS sandbox' \
-  "$(stages debian)"
-check "alpine: stages base (from IMAGE), sandbox" 'FROM ${IMAGE} AS base FROM base AS sandbox' \
-  "$(stages alpine)"
+check "debian: stages base (from IMAGE), sandbox, release" \
+  'FROM ${IMAGE} AS base FROM base AS sandbox FROM base AS release' "$(stages debian)"
+check "alpine: stages base (from IMAGE), sandbox, release" \
+  'FROM ${IMAGE} AS base FROM base AS sandbox FROM base AS release' "$(stages alpine)"
 check "debian: installs with apt, alpine with apk" "apt apk" \
   "$(grep -q 'apt-get install' "$docker_dir/debian.Dockerfile" && printf apt) $(
     grep -q 'apk add' "$docker_dir/alpine.Dockerfile" && printf apk)"
@@ -49,8 +50,14 @@ for family in $families; do
   file="$docker_dir/$family.Dockerfile"
   ## after <stage> - the lines of the stage <stage> (from its FROM to the next FROM)
   after() { awk -v stage="$1" '/^FROM / { on = ($NF == stage); next } on { print }' "$file"; }
-  check "$family: the marker only in the target sandbox" "0 1" \
-    "$(after base | grep -c 'kdf-sandbox') $(after sandbox | grep -c '^RUN sudo touch /etc/kdf-sandbox$')"
+  check "$family: the marker only in the target sandbox" "0 1 0" \
+    "$(after base | grep -c 'kdf-sandbox') $(after sandbox | grep -c '^RUN sudo touch /etc/kdf-sandbox$') $(
+      after release | grep -c 'kdf-sandbox')"
+  check "$family: release copies the source, its apply commented out (host guard), starts zsh" \
+    'COPY --chown=$USER . /home/$USER/.local/share/chezmoi # RUN DOCKER=true chezmoi init --apply --force --promptDefaults CMD ["zsh"]' \
+    "$(after release | grep -v -e '^##' -e '^$' -e '^ARG ' | one_line)"
+  check "$family: no uncommented chezmoi init or apply in any stage" "" \
+    "$(grep -nE '^RUN .*chezmoi (init|apply)' "$file")"
   check "$family: chezmoi at the version of .chezmoiversion" "yes" \
     "$(grep -q 'source=.chezmoiversion' "$file" && grep -q 'cat /tmp/.chezmoiversion' "$file" &&
       echo yes || echo no)"
@@ -80,5 +87,21 @@ check "alpine actions: alpine.Dockerfile" \
 check "start builds the target sandbox of that Dockerfile, the repository root as context" "3" \
   "$(grep -c -e '--file "$dockerfile" --target sandbox' -e '"IMAGE=$distro:latest"' \
     -e '^    "$sandbox_source" >/dev/null$' "$REPO/.mise/tasks/sandbox/start.sh")"
+
+log ""
+log "-- docker-bake.hcl: the dotfiles image of each distro"
+bake="$docker_dir/docker-bake.hcl"
+check "the default group: ubuntu, debian, alpine" 'targets = ["ubuntu", "debian", "alpine"]' \
+  "$(sed -n '/^group "default"/,/^}/p' "$bake" | grep 'targets' | sed 's/^ *//')"
+check "the matrix: the same distros" 'matrix = { distro = ["ubuntu", "debian", "alpine"] }' \
+  "$(grep 'matrix' "$bake" | sed 's/^ *//;s/  */ /g')"
+check "target release, linux/amd64 and linux/arm64, IMAGE from the distro" "3" \
+  "$(grep -c -e '^  target *= "release"$' -e '^  platforms *= \["linux/amd64", "linux/arm64"\]$' \
+    -e '^    IMAGE = "${distro}:latest"$' "$bake")"
+check "alpine.Dockerfile for alpine, debian.Dockerfile for the others" \
+  'dockerfile = distro == "alpine" ? "docker/alpine.Dockerfile" : "docker/debian.Dockerfile"' \
+  "$(grep 'dockerfile' "$bake" | sed 's/^ *//;s/  */ /g')"
+check "metadata placeholder target inherited" "2" \
+  "$(grep -c -e '^target "docker-metadata-action" {}$' -e 'inherits *= \["docker-metadata-action"\]' "$bake")"
 
 finish

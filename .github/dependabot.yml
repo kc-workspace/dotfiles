@@ -6,7 +6,7 @@
 version: 2
 updates:
   - package-ecosystem: docker
-    directory: /sandbox
+    directory: /docker
     schedule:
       interval: weekly
   - package-ecosystem: github-actions

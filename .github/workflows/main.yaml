@@ -1,21 +1,18 @@
 name: Main
 
 ## lite: a pull request, profile actions/lite (docs/REDESIGN.md, scenario 6).
-## full: a push to main or feat/v2-redesign, profile actions/full (scenario 7).
+## full: a push to main, profile actions/full (scenario 7).
 ## Both jobs report on every run; the one that does not match the event is skipped, and a
 ## skipped job counts as passed for the required status checks `lite` and `full`.
 ## lint: MegaLinter with the linters enabled in .mega-linter.yml, on every run.
 on:
-  ## Only pull requests into these branches, for now: until v2 is on main, feat/v2-redesign is
-  ## where v2 pull requests go.
+  ## main only: the legacy v1 branch keeps its own workflows.
   pull_request:
     branches:
       - main
-      - feat/v2-redesign
   push:
     branches:
       - main
-      - feat/v2-redesign
 
 ## One group per pull request: a new commit cancels the run of the previous one.
 ## One group per pushed commit, so every push gets its run: in a shared group only one run can

@@ -6,6 +6,7 @@
 ## Stages:
 ##   base     OS, user kamontat with sudo, chezmoi; nothing applied
 ##   sandbox  base + host guard marker; sandbox:start mounts the repo and applies it at runtime
+##   release  base + the source, the dotfiles image (docker/docker-bake.hcl); no marker
 ##
 ## alpine.Dockerfile is the same after its OS block; keep the two in step.
 
@@ -53,3 +54,15 @@ FROM base AS sandbox
 ## No DOCKER=true here: sandbox:start sets the profile env (docker | machine | actions) per
 ## container.
 RUN sudo touch /etc/kdf-sandbox
+
+FROM base AS release
+
+## The dotfiles image: pushed to ghcr.io/kc-workspace/dotfiles and kamontat/dotfiles by
+## .github/workflows/release.yaml, built through docker/docker-bake.hcl. No host guard marker
+## here, so `chezmoi init` would fail: the apply stays commented out until the host guard is
+## removed, and until then the image holds the source only. DOCKER=true is given to the apply
+## alone, so it picks the profile name docker without setting it for the containers.
+ARG USER=kamontat
+COPY --chown=$USER . /home/$USER/.local/share/chezmoi
+# RUN DOCKER=true chezmoi init --apply --force --promptDefaults
+CMD ["zsh"]

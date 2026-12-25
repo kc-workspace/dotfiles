@@ -1,7 +1,8 @@
 # Agent guide
 
 Personal dotfiles managed with [chezmoi](https://www.chezmoi.io). Read [README.md](README.md) for
-the layout, the data model and the helpers; [docs/REDESIGN.md](docs/REDESIGN.md) for the design.
+the features and known issues, [CONTRIBUTING.md](CONTRIBUTING.md) for the layout, the data model
+and the helpers, [docs/REDESIGN.md](docs/REDESIGN.md) for the design.
 
 ## Safety
 
@@ -33,8 +34,9 @@ Run both suites and `mise run linters` on the host after every change. Run the s
 sandbox container when the change touches data, templates or anything `chezmoi apply` writes; the
 host skips the apply path.
 
-CI (`.github/workflows/main.yaml`, pull requests into `main` or `feat/v2-redesign`, pushes to
-both) runs both suites, a real `chezmoi init --apply` on the runner (no `--purge-binary`),
+CI (`.github/workflows/main.yaml`, pull requests into `main` and pushes to it; the legacy v1
+dotfiles live on the branch `v1`, with their own workflows) runs both suites, a real
+`chezmoi init --apply` on the runner (no `--purge-binary`),
 `chezmoi verify --exclude scripts` (every managed file equals the source; what a script does is
 checked by kdf-verify.sh) and `~/.local/bin/kdf-verify.sh`
 (installed by that apply). Keep its job names `lite` and `full`: they are the required status
@@ -51,6 +53,12 @@ Fix what a linter reports. Turn a rule off for the whole repository in its confi
 reason above it. An inline directive (`# shellcheck disable=...`, `# yamllint disable-line ...`)
 is allowed for one line or one file, with the reason in a comment next to it (on the same line,
 or on the line above when the tool reads the whole comment).
+
+The release workflow (`.github/workflows/release.yaml`, jobs `prepare`, `image`, `release`) builds
+the dotfiles image (target `release` of `docker/*.Dockerfile`, through `docker/docker-bake.hcl`)
+on every pull request. Its publish switch (`enabled=false` in `prepare`) stays off until the host
+guard is removed: the `release` target never gets the marker, and its apply stays commented out;
+`tests/source/10-docker.sh` and `12-release.sh` fail otherwise.
 
 When a flag starts to manage a new target, add its checks to a verify file in the flag directory
 (`home/.featureFlags/<namespace>/<name>/verify.tmpl`, read by the kdf-verify.sh template while the
@@ -88,7 +96,7 @@ flag is enabled) and their cases to `tests/source/06-apply-verify.sh`.
   is read with `cdata/featureFlags/helpers/content`. `home/.chezmoitemplates/` holds logic only.
   The flag directory is flat: `<file>.<ext>` only, grouped by a name prefix (`general-alias.tmpl`,
   `cleanup-compinit.tmpl`), never sub-directories.
-- Steps to add one are in [README.md](README.md#add-a-flag).
+- Steps to add one are in [CONTRIBUTING.md](CONTRIBUTING.md#add-a-feature-flag).
 
 ## Data files (`home/.chezmoidata`)
 
@@ -146,5 +154,8 @@ flag is enabled) and their cases to `tests/source/06-apply-verify.sh`.
   indent; no trailing comment on the field's line.
 - Every behavior change comes with a test under `tests/source/` (real source) or `tests/chezmoi/`
   (chezmoi behavior the design relies on).
-- Update README.md when the layout, a helper or a flag changes.
+- Update README.md when a flag or a known issue changes, CONTRIBUTING.md when the layout or a
+  helper changes.
+- In docs, use the terms of README.md (Terminology) as written there, one meaning each
+  (`dependencies installer`, not `installer`). A new term goes there first.
 - Commit messages follow conventional commits. Commit and push only when the owner asks.
