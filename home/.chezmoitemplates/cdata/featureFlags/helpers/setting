@@ -1,0 +1,31 @@
+{{- /*
+  One setting of a feature flag, with its type kept: boolean, integer, string, a list of them, or
+  a map. `key` is the setting name; a dot goes into a nested map ("history.size").
+  Returns JSON: pipe to fromJson. Fails when the definition has no such setting.
+  An integer comes back as int64: use (int $n) for functions that need int (until, repeat).
+  Optional `type` (boolean | integer | string | list | map) fails the render when the value is another type.
+
+  {{ $size := includeTemplate "cdata/featureFlags/helpers/setting" (dict "context" . "flag" "shell/zsh" "key" "history.size" "type" "integer") | fromJson }}
+  {{ range includeTemplate "cdata/featureFlags/helpers/setting" (dict "context" . "flag" "shell/zsh" "key" "paths") | fromJson }}...{{ end }}
+*/ -}}
+
+{{- $flag := includeTemplate "cdata/featureFlags/internal/resolve" . | fromJson -}}
+{{- $key := get . "key" -}}
+{{- if or (not (kindIs "string" $key)) (not $key) -}}
+  {{- fail (printf "cdata/featureFlags/helpers/setting: key is required (a setting name of feature flag %q: %s)" $flag.name (keys $flag.settings | sortAlpha | join ", " | default "none")) -}}
+{{- end -}}
+{{- $hit := includeTemplate "cdata/settings/internal/lookup" (dict "root" $flag.settings "path" (splitList "." $key)) | fromJson -}}
+{{- if not $hit.found -}}
+  {{- fail (printf "feature flag %q has no setting %q (defined: %s)" $flag.name $key (keys $flag.settings | sortAlpha | join ", " | default "none")) -}}
+{{- end -}}
+{{- $value := $hit.value -}}
+{{- with get . "type" -}}
+  {{- if not (has . (list "boolean" "integer" "string" "list" "map")) -}}
+    {{- fail (printf "cdata/featureFlags/helpers/setting: type must be boolean, integer, string, list or map, got %q" .) -}}
+  {{- end -}}
+  {{- $actual := includeTemplate "cdata/featureFlags/internal/typeOf" $value -}}
+  {{- if ne $actual . -}}
+    {{- fail (printf "feature flag %q: setting %q must be %s here, got %s: %s" $flag.name $key . $actual ($value | toJson)) -}}
+  {{- end -}}
+{{- end -}}
+{{- $value | toJson -}}

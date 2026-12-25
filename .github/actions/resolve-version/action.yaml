@@ -1,5 +1,8 @@
+## The next calendar version of this repository, from its git tags (see resolve-version.sh).
+## Needs the tags: actions/checkout with fetch-depth: 0 and fetch-tags: true.
+
 name: Resolve version
-description: Resolve next calendar version (v<yyyy>.<m>.<n>) from existing git tags
+description: Resolve the next calendar version (v<yyyy>.<m>.<n>) from the existing git tags
 
 outputs:
   version:
@@ -12,6 +15,6 @@ outputs:
 runs:
   using: composite
   steps:
-    - run: ${{ github.action_path }}/resolve-version.sh
-      id: resolve
+    - id: resolve
       shell: bash
+      run: ${{ github.action_path }}/resolve-version.sh

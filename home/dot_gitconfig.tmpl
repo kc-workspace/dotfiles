@@ -1,111 +1,19 @@
-[core]
-	editor = vim
-	fsmonitor = false
+## ~/.gitconfig: git settings, one block per enabled feature flag. Managed by chezmoi, do not edit.
+## Prerequisites:
+##   - git
+{{- /*
+  Not managed while no flag below is enabled (.chezmoiignore). Each flag adds its own block,
+  rendered only while it is enabled; its parts live in .featureFlags/<flag>/. A flag of any
+  namespace can write here: a later group flag such as kamontat/git (a user identity) adds its
+  block like vcs/git, works alone or next to it, and joins the .gitconfig condition of
+  .chezmoiignore.
+*/}}
+{{- $config := dict "context" . "flag" "vcs/git" }}
+{{- if includeTemplate "cdata/featureFlags/helpers/isEnabled" $config | fromJson }}
 
-[init]
-	defaultBranch = main
+## --- vcs/git: plain settings ------------------------------------------------
+{{- range list "core" "init" "log" "blame" "color" "alias" "push" "pull" "column" "rerere" "branch" }}
 
-[log]
-	decorate = short
-
-[blame]
-	coloring = repeatedLines
-
-{{- includeTemplate "featureFlags/helpers/include" (dict
-  "flag" "git::sign:config"
-  "beforeLine" 2
-  "context" $
-) }}
-
-[color]
-	diff = auto
-	status = auto
-	branch = auto
-	ui = auto
-
-[color "diff"]
-	meta = blue
-	frag = black
-	old = red
-	new = green
-
-[color "status"]
-	added = green
-	changed = yellow
-	untracked = cyan
-
-[color "branch"]
-	current = yellow reverse
-	local = yellow
-	remote = green
-
-[color "blame"]
-	repeatedLines = gray
-
-[color "interactive"]
-	help = brightmagenta
-
-[alias]
-	b = branch
-	c = commit
-	cm = commit -m
-	ca = commit --amend
-	co = checkout
-	st = status
-	up = pull --rebase origin
-	pm = push --set-upstream origin main
-
-{{- includeTemplate "featureFlags/helpers/include" (dict
-  "flag" "git::onepassword:config"
-  "beforeLine" 2
-  "context" $
-) }}
-
-[push]
-	autoSetupRemote = true
-
-[pull]
-	rebase = false
-
-[credential "https://github.com"]
-	useHttpPath = true
-	helper      =
-	helper      = !gh auth git-credential
-
-[credential "https://gist.github.com"]
-	useHttpPath = true
-	helper      =
-	helper      = !gh auth git-credential
-
-[column]
-	ui = auto
-
-[rerere]
-	enabled = true
-
-[branch]
-	sort = -committerdate
-
-[filter "lfs"]
-	smudge = git-lfs smudge -- %f
-	process = git-lfs filter-process
-	required = true
-	clean = git-lfs clean -- %f
-
-## ~/Personal directory, use gitconfig.kc
-[includeIf "gitdir{{ .chezmoi.pathListSeparator }}~{{ .chezmoi.pathSeparator }}Personal{{ .chezmoi.pathSeparator }}"]
-  path = ~{{ .chezmoi.pathSeparator }}.git{{ .chezmoi.pathSeparator }}personal{{ .chezmoi.pathSeparator }}.gitconfig.kc
-
-## ~/.local/share/chezmoi directory, use gitconfig.kc
-[includeIf "gitdir{{ .chezmoi.pathListSeparator }}~{{ .chezmoi.pathSeparator }}.local{{ .chezmoi.pathSeparator }}share{{ .chezmoi.pathSeparator }}chezmoi{{ .chezmoi.pathSeparator }}"]
-  path = ~{{ .chezmoi.pathSeparator }}.git{{ .chezmoi.pathSeparator }}personal{{ .chezmoi.pathSeparator }}.gitconfig.kc
-
-## /tmp directory, use gitconfig.kc
-[includeIf "gitdir{{ .chezmoi.pathListSeparator }}{{ .chezmoi.pathSeparator }}tmp{{ .chezmoi.pathSeparator }}"]
-  path = ~{{ .chezmoi.pathSeparator }}.git{{ .chezmoi.pathSeparator }}personal{{ .chezmoi.pathSeparator }}.gitconfig.kc
-
-{{- includeTemplate "featureFlags/helpers/include" (dict
-  "flag" "git::stm:config"
-  "beforeLine" 2
-  "context" $
-) }}
+{{ includeTemplate "cdata/featureFlags/helpers/content" (merge (dict "name" (printf "general-%s" .)) $config) | trim }}
+{{- end }}
+{{- end }}

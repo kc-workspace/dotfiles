@@ -1,0 +1,36 @@
+_definitions:
+  featureFlags:
+    ## --- shell --------------------------------------------------------------
+    shell/zsh:
+      description: Core zsh config (~/.zshrc); no plugin manager, plugins or tool integrations
+      ## allowed values of the settings below (see docs/REDESIGN.md, Flag spec)
+      spec:
+        settings:
+          ## <keymap>: the option of `bindkey` that selects it (auto: none, zsh decides)
+          keymap:
+            auto: {}
+            emacs:
+              bindkey: -e
+            vi:
+              bindkey: -v
+          title:
+            mode: [none, path]
+      default:
+        value: false
+        settings:
+          ## auto (zsh decides, from $EDITOR / $VISUAL) | emacs | vi
+          keymap: auto
+          history:
+            ## share history between running shells
+            shared: true
+            ## lines kept in memory and in ~/.zsh_history (integer >= 1)
+            size: 1000
+          ## extra PATH entries, first one wins; expanded by zsh ("$HOME/bin")
+          paths: []
+          title:
+            ## none: zsh does not set the terminal title (the terminal or a zsh framework does)
+            ## path: the current path
+            mode: path
+            ## for mode path: "<label>:<directory>" shows `<label> <path below directory>`;
+            ## expanded by zsh, an empty directory is skipped
+            pathPrefixes: ["[TMP]:/tmp", "[TMP]:${TMPDIR%/}"]

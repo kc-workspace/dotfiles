@@ -1,19 +1,13 @@
-# Build dotfiles images for each base image.
-#   docker buildx bake --file docker/docker-bake.hcl            # all images
-#   docker buildx bake --file docker/docker-bake.hcl alpine     # single image
-# https://docs.docker.com/build/bake/
+## The dotfiles image of each distro: target release of docker/*.Dockerfile, for linux/amd64 and
+## linux/arm64. .github/workflows/release.yaml builds one target per distro and adds the tags,
+## labels and annotations of docker/metadata-action. Build context: the repository root.
+##
+##   docker buildx bake --file docker/docker-bake.hcl          # every distro
+##   docker buildx bake --file docker/docker-bake.hcl alpine   # one distro
+##
+## https://docs.docker.com/build/bake/
 
-variable "KCDF_REPO" {
-  default = "kc-workspace/dotfiles"
-}
-variable "KCDF_REF" {
-  default = "branch/main"
-}
-variable "KCDF_SHA" {
-  default = "latest"
-}
-
-## Placeholder target; tags, labels and annotations are injected by docker/metadata-action in CI
+## Placeholder: docker/metadata-action fills it in CI
 target "docker-metadata-action" {}
 
 group "default" {
@@ -25,12 +19,10 @@ target "image" {
   matrix     = { distro = ["ubuntu", "debian", "alpine"] }
   inherits   = ["docker-metadata-action"]
   context    = "."
-  dockerfile = distro == "alpine" ? "docker/Dockerfile.alpine" : "docker/Dockerfile"
+  dockerfile = distro == "alpine" ? "docker/alpine.Dockerfile" : "docker/debian.Dockerfile"
+  target     = "release"
   platforms  = ["linux/amd64", "linux/arm64"]
   args = {
-    IMAGE     = "${distro}:latest"
-    KCDF_REPO = KCDF_REPO
-    KCDF_REF  = KCDF_REF
-    KCDF_SHA  = KCDF_SHA
+    IMAGE = "${distro}:latest"
   }
 }

@@ -1,0 +1,22 @@
+## markdownlint: the style of the existing docs. Read by MegaLinter (MARKDOWN_MARKDOWNLINT, through
+## MARKDOWN_MARKDOWNLINT_CONFIG_FILE in .mega-linter.yml) and by `mise run linters:markdownlint`
+## (same markdownlint-cli version, pinned in .mise/config.toml). Files left out:
+## .markdownlintignore at the repository root.
+## Rules: https://github.com/DavidAnson/markdownlint#rules--aliases
+
+default: true
+
+## Prose wraps at 100 columns, like the YAML files. Tables and code blocks hold commands, paths and
+## templates that cannot wrap.
+MD013:
+  line_length: 100
+  tables: false
+  code_blocks: false
+
+## The same heading may repeat under different parents (a `### Usage` per section).
+MD024:
+  siblings_only: true
+
+## Off: the tables use spaced cells with an unspaced delimiter row (`| a | b |` over `|---|---|`),
+## which none of the MD060 styles accepts; the rule would rewrite every table of the docs.
+MD060: false

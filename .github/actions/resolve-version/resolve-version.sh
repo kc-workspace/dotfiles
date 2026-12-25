@@ -1,16 +1,20 @@
 #!/usr/bin/env bash
-## Resolve next calendar version: v<yyyy>.<m>.<n>
-##   yyyy = year, m = month (no leading zero, keep it valid semver for docker tags)
-##   n    = release counter within that month, starting from 0
-## Require git tags to be fetched (actions/checkout with fetch-depth: 0 and fetch-tags: true)
+
+## Resolve the next calendar version: v<yyyy>.<m>.<n>
+##   yyyy  year (UTC)
+##   m     month, no leading zero (keeps it valid semver for the docker tags)
+##   n     release counter within that month, from 0
+## Reads the git tags of the current directory; writes version= and tag= to $GITHUB_OUTPUT.
+## KDF_RESOLVE_DATE (YYYY-M, for tests) replaces the current date.
 
 set -euo pipefail
 
 main() {
   local prefix tags last version
-  prefix="$(date -u +%Y).$(date -u +%-m)"
-  echo "[info] current date (UTC): $(date -u +%Y-%m-%d), version prefix: $prefix"
-  echo "[info] total tags: $(git tag --list | wc -l | tr -d ' '), latest tag: $(git describe --tags --abbrev=0 2>/dev/null || echo '<none>')"
+  prefix="${KDF_RESOLVE_DATE:-$(date -u +%Y-%-m)}"
+  prefix="${prefix/-/.}"
+  echo "[info] version prefix: $prefix"
+  echo "[info] total tags: $(git tag --list | wc -l | tr -d ' ')"
 
   tags="$(git tag --list "v${prefix}.*" | sed "s/^v${prefix}\.//" | { grep -E '^[0-9]+$' || true; } | sort -n)"
   echo "[info] tags in this month: $(tr '\n' ' ' <<<"${tags:-<none>}")"

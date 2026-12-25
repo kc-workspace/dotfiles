@@ -1,0 +1,55 @@
+## tools/neovim checks of kdf-verify.sh (home/dot_local/bin/executable_kdf-verify.sh.tmpl):
+## included while the flag is enabled; report helpers from ~/.local/bin/.kdf-utils/report.sh.
+## The install method was filled in at apply time (cdata/dependencies/helpers/method); the apply
+## script of that installer installs nvim (home/.chezmoiscripts/run_onchange_after_dependencies-*).
+
+{{ $method := includeTemplate "cdata/dependencies/helpers/method" (dict "context" . "flag" "tools/neovim") | fromJson -}}
+{{- $file := printf "dependencies-%s.%s" $method (get (dict "brew" "Brewfile" "mise" "toml") $method | default "txt") -}}
+nvim_method={{ $method | squote }}
+nvim_state="$HOME/.local/share/kdf/{{ $file }}"
+
+kdf_note "install method: $nvim_method"
+{{ if eq $method "mise" -}}
+## mise: PATH first, then where an installer puts it (like the apply script dependencies-mise)
+nvim_mise="$(command -v mise || true)"
+for nvim_candidate in {{ includeTemplate "cdata/dependencies/helpers/locations" (dict "command" "mise") }}; do
+  [ -n "$nvim_mise" ] || [ ! -x "$nvim_candidate" ] || nvim_mise="$nvim_candidate"
+done
+## nvim_mise_run <args...> - mise from / : only the global config, not the mise config of a
+## project the caller happens to be in (one that pins another neovim hides the global one); with
+## the XDG directories ~/.zshrc sets, like the install script (~/.config/mise, ~/.local/share/mise)
+nvim_mise_run() {
+  [ -n "$nvim_mise" ] && (cd / && XDG_CONFIG_HOME="$HOME/.config" XDG_DATA_HOME="$HOME/.local/share" \
+    XDG_CACHE_HOME="$HOME/.cache" "$nvim_mise" "$@")
+}
+## nvim_run <args...> - nvim through mise (its install directory is on PATH only once mise is active)
+nvim_run() {
+  nvim_mise_run exec -- nvim "$@"
+}
+kdf_check "nvim (mise which nvim)" "yes" "$(nvim_mise_run which nvim >/dev/null 2>&1 && echo yes || echo no)"
+{{- if includeTemplate "cdata/featureFlags/helpers/isEnabled" (dict "context" . "flag" "shell/zsh") | fromJson }}
+## shell/zsh: ~/.zshrc activates mise, so a fresh interactive zsh finds the nvim of mise first;
+## both from / like nvim_mise_run. The fresh zsh gets the caller's PATH without what a mise
+## activation put there (its shims and install directories): run from a zsh where mise is already
+## active, env -i drops the __MISE_* state, and the fresh mise would not move them to the front.
+nvim_base_path=""
+while IFS= read -r -d : nvim_entry; do
+  case "$nvim_entry" in
+  */mise/shims | */mise/installs/*) ;;
+  *) nvim_base_path="${nvim_base_path:+$nvim_base_path:}$nvim_entry" ;;
+  esac
+done <<<"$PATH:"
+nvim_which="$(nvim_mise_run which nvim 2>/dev/null || true)"
+nvim_zsh="$(cd / && env -i HOME="$HOME" PATH="$nvim_base_path" TERM=dumb zsh -ic 'command -v nvim' </dev/null 2>/dev/null || true)"
+kdf_check "interactive zsh: nvim is the one of mise" "${nvim_which:-mise has no nvim}" "${nvim_zsh:-not found}"
+{{- end }}
+{{- else -}}
+## nvim_run <args...> - nvim from PATH
+nvim_run() {
+  nvim "$@"
+}
+kdf_check "nvim is on PATH" "yes" "$(command -v nvim >/dev/null 2>&1 && echo yes || echo no)"
+{{- end }}
+kdf_check "nvim --version" "status=0" "$(nvim_run --version >/dev/null 2>&1 && echo status=0 || echo "status=$?")"
+kdf_check "~/.local/share/kdf/{{ $file }} lists tools/neovim" "yes" \
+  "$(grep -qE '# flag: tools/neovim( |$)' "$nvim_state" 2>/dev/null && echo yes || echo no)"

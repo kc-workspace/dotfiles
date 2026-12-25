@@ -1,0 +1,12 @@
+## ~/.local/share/kdf/dependencies-brew.Brewfile: what the enabled tools/* feature flags install
+## with brew, as a Brewfile for `brew bundle`: one `brew "<formula>" # flag: <flag>` per package.
+## Managed by chezmoi, do not edit.
+## A record of what the apply script (run_onchange_after_dependencies-brew) installs; it only
+## installs what is missing, never upgrades or removes. Not written while no enabled flag uses brew.
+{{- /*
+  State file of home/.chezmoiscripts/run_onchange_after_dependencies-brew.sh.tmpl (one per script,
+  AGENTS.md "Scripts"): chezmoi diff shows a change here as +/- lines. .chezmoiignore ignores it
+  while cdata/dependencies/helpers/brew renders nothing (no file for an unused installer).
+*/}}
+
+{{ includeTemplate "cdata/dependencies/helpers/brew" (dict "context" .) | trimSuffix "\n" }}

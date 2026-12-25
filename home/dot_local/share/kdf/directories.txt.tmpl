@@ -1,0 +1,15 @@
+## ~/.local/share/kdf/directories.txt: the folders of the enabled <group>/directory feature flags,
+## one per line, relative to $HOME: "<folder>  # flag: <flag>". Managed by chezmoi, do not edit.
+## A record of what the apply script (run_onchange_after_directories) creates; it never removes a
+## folder. Only this header while no group flag is enabled.
+{{- /*
+  State file of home/.chezmoiscripts/run_onchange_after_directories.sh.tmpl (one per script,
+  AGENTS.md "Scripts"): chezmoi diff shows a change here as +/- lines. Kept managed (header only)
+  while no group flag is enabled, so the diff shows the last folder line as removed instead of
+  the whole file disappearing.
+*/ -}}
+{{- $lines := includeTemplate "cdata/directories/helpers/render" (dict "context" .) -}}
+{{- if $lines }}
+
+{{ trimSuffix "\n" $lines }}
+{{- end }}

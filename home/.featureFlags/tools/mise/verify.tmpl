@@ -1,0 +1,21 @@
+## tools/mise checks of kdf-verify.sh (home/dot_local/bin/executable_kdf-verify.sh.tmpl): included
+## while the flag is enabled; report helpers from ~/.local/bin/.kdf-utils/report.sh.
+## The install method was filled in at apply time (cdata/dependencies/helpers/method); the apply
+## script of that installer installs mise (home/.chezmoiscripts/run_onchange_after_dependencies-*).
+
+{{ $method := includeTemplate "cdata/dependencies/helpers/method" (dict "context" . "flag" "tools/mise") | fromJson -}}
+{{- $file := printf "dependencies-%s.%s" $method (get (dict "brew" "Brewfile" "mise" "toml") $method | default "txt") -}}
+mise_method={{ $method | squote }}
+mise_state="$HOME/.local/share/kdf/{{ $file }}"
+
+## PATH first, then where an installer puts it (like the apply script dependencies-mise)
+mise_bin="$(command -v mise || true)"
+for mise_candidate in {{ includeTemplate "cdata/dependencies/helpers/locations" (dict "command" "mise") }}; do
+  [ -n "$mise_bin" ] || [ ! -x "$mise_candidate" ] || mise_bin="$mise_candidate"
+done
+
+kdf_note "install method: $mise_method"
+kdf_check "mise is installed (PATH or a known location)" "yes" "$([ -n "$mise_bin" ] && echo yes || echo no)"
+kdf_check "mise --version" "status=0" "$([ -n "$mise_bin" ] && "$mise_bin" --version >/dev/null 2>&1 && echo status=0 || echo "status=$?")"
+kdf_check "~/.local/share/kdf/{{ $file }} lists tools/mise" "yes" \
+  "$(grep -qE '# flag: tools/mise( |$)' "$mise_state" 2>/dev/null && echo yes || echo no)"

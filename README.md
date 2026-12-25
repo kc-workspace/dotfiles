@@ -1,463 +1,488 @@
 # kc's dotfiles
 
-Personal dotfiles configuration for [kamontat][gh:home].
+Personal dotfiles of [kamontat](https://github.com/kamontat), managed with
+[chezmoi](https://www.chezmoi.io). This is v2, built one feature flag at a time; the design is in
+[`docs/REDESIGN.md`](docs/REDESIGN.md).
 
-- [Terminology](#terminology)
-  - [Target/Destination](#targetdestination)
-  - [Source](#source)
-  - [Local Repository](#local-repository)
-  - [Remote Repository](#remote-repository)
-  - [Lite Setup](#lite-setup)
-  - [Full Setup](#full-setup)
-- [Usage](#usage)
-  - [Prerequisites](#prerequisites)
-  - [Getting Started](#getting-started)
-  - [Actions](#actions)
-  - [Update Target Directory](#update-target-directory)
-  - [Uninstall Dotfiles](#uninstall-dotfiles)
-  - [Docker Image](#docker-image)
-    - [Image Tags](#image-tags)
-    - [Run Container](#run-container)
-    - [Full Setup in Container](#full-setup-in-container)
-- [Features](#features)
-  - [Zinit](#zinit)
-    - [Upgrade Zinit](#upgrade-zinit)
-    - [Upgrade Plugins](#upgrade-plugins)
-  - [LazyVim (Neovim)](#lazyvim-neovim)
-    - [Upgrade Plugins](#upgrade-plugins-1)
-  - [Homebrew](#homebrew)
-    - [Upgrade Packages](#upgrade-packages)
-  - [Mise](#mise)
-  - [1Password](#1password)
-  - [Alfred](#alfred)
-    - [Setup](#setup)
-  - [TablePlus](#tableplus)
-  - [Okta Verify](#okta-verify)
-  - [Keybase](#keybase)
-  - [Docker](#docker)
-    - [Verify Docker Image](#verify-docker-image)
-      - [Verify Docker Hub Image](#verify-docker-hub-image)
-      - [Verify GitHub Container Registry Image](#verify-github-container-registry-image)
-  - [KDF Helper Scripts](#kdf-helper-scripts)
-- [Known Gaps](#known-gaps)
-  - [macOS](#macos)
-- [Contributing](#contributing)
+> **Sandbox-only for now.** A temporary [host guard](#host-guard) stops this repository on any
+> system without the sandbox marker. It goes away once v2 is ready for real machines.
 
 ## Terminology
 
-> For additional terminology, see [chezmoi reference][cz:reference].
+Each term below means one thing in every document of this repository. The docs use the full term,
+not a shorter word (a **dependencies installer**, never just "installer").
 
-### Target/Destination
+### chezmoi
 
-- `Destination Directory`: The directory being managed (typically `~`).
-- `Target`: Individual files, directories, or symlinks inside the destination directory.
-- `Target State`: The computed desired state for your destination directory.
+- **Source directory**: `home/`, the folder chezmoi reads (set by `.chezmoiroot`).
+- **Managed target**: a file, folder or script chezmoi manages in the home directory.
+- **Init answers**: the platform, profile name and profile variant `chezmoi init` asks once and
+  saves in `~/.config/chezmoi/chezmoi.yaml`.
 
-### Source
+### Safety
 
-- `Source Directory`: Where chezmoi stores source state (`~/.local/share/chezmoi` by default).
-- `Source State`: The desired state definition (including templates and machine-specific data).
+- **Sandbox marker**: the file `/etc/kdf-sandbox`. It says "this system may be changed".
+- **Host guard**: the temporary check that makes chezmoi do nothing without the sandbox marker.
+- **Sandbox container**: a docker container started by `mise run sandbox:start`. It has the
+  sandbox marker.
+- **CI runner**: the throwaway GitHub machine of a CI job. It creates the sandbox marker.
+- **Release workflow**: `.github/workflows/release.yaml`. Builds the dotfiles image, pushes it and
+  makes the release (git tag, GitHub release, `CHANGELOG.md`).
+- **Publish switch**: `enabled` in the job `prepare` of the release workflow. Off until the host
+  guard is removed: the release workflow then builds without pushing or releasing.
+- **Dotfiles image**: a docker image with this repository applied (profile name `docker`), pushed
+  to `ghcr.io/kc-workspace/dotfiles` and `kamontat/dotfiles` for others to run or build on. Not
+  published yet. Not a sandbox container image.
 
-### Local Repository
+### Systems
 
-The Git repository on your local machine (usually your [Source Directory](#source)),
-which contains your source state and configuration.
+- **Platform**: the OS: `darwin`, `linux/ubuntu`, `linux/debian`, `linux/alpine`.
+- **Profile name**: the kind of system: `machine`, `docker` or `actions` (GitHub Actions).
+- **Profile variant**: how much a profile name gets: `none`, `minimal`, `lite` or `full`.
+- **Profile**: a profile name with a profile variant, written `<profile name>/<profile variant>`
+  (`docker/lite`).
 
-### Remote Repository
+### Data
 
-An external Git repository (for example, GitHub) that you push local changes to and pull updates from.
-This is how you sync your dotfiles across multiple machines.
+- **Data layer**: one place that sets feature flags and settings. Later wins: `default` <
+  `_base` < `_dynamic.<platform>.<profile name>` < `_dynamic.<platform>.<profile>` <
+  `_overrides`.
+- **Feature flag**: one optional behavior, named `<namespace>/<name>` (`shell/zsh`).
+- **Flag definition**: a feature flag's entry in `_definitions.featureFlags`: description,
+  `requires`, flag spec and defaults.
+- **Flag value**: the main field of a feature flag (`value`).
+- **Enabled flag**: a feature flag whose flag value is not `false`, `0` or `""`. Otherwise a
+  **disabled flag**.
+- **Flag setting**: one extra field of a feature flag (`history.size`), under `settings`.
+- **Flag spec**: the allowed values of a flag value or flag setting (`spec`).
+- **Flag content**: the files of a feature flag in `home/.featureFlags/<namespace>/<name>/`.
+- **Flag verify file**: `home/.featureFlags/<namespace>/<name>/verify.tmpl`, the checks of one
+  feature flag that `kdf-verify.sh` runs.
 
-### Lite Setup
+### Installs
 
-Install only non-encrypted data based on data flags.
+- **Install flag**: a `tools/*` feature flag (later also `apps/*`, `packages/*`). It installs one
+  package.
+- **Dependencies installer**: a tool that installs packages: `brew`, `apt`, `apk`, `mise` or
+  `zinit`.
+- **System dependencies installer**: the platform's own dependencies installer: `brew` (darwin),
+  `apt` (ubuntu, debian) or `apk` (alpine).
+- **Install method**: the flag value of an install flag: `true` (the first dependencies installer
+  the platform has) or the name of one dependencies installer.
+- **Dependencies script**: `run_onchange_after_dependencies-<dependencies installer>.sh`, the
+  chezmoi script of one dependencies installer.
 
-```shell
-chezmoi init kc-workspace --apply --force --purge-binary --promptDefaults
-```
+### Project folders
 
-### Full Setup
+- **Project root**: the folder under `$HOME` that holds the project folders (flag setting `root`
+  of `config/directories`, `Projects`).
+- **Project folder**: `~/<project root>/<name>`, created by a project folder flag.
+- **Project folder flag**: a `<group>/directory` feature flag (`kamontat/directory`).
+- **Directories script**: `run_onchange_after_directories.sh`, the chezmoi script that creates
+  the project folders.
 
-Install all configured data based on data flags.
+### Scripts and commands
 
-Requirement:
-- `$HOME/.config/chezmoi/key.txt` (otherwise, setup scripts will prompt for the encryption password).
+- **Chezmoi script**: a `run_*` script in `home/.chezmoiscripts/`.
+- **Script state file**: the file under `~/.local/share/kdf/` that records what one chezmoi script
+  was given (`directories.txt`, `dependencies-apk.txt`).
+- **kdf command**: a `kdf-*` command in `~/.local/bin` (`kdf-verify.sh`).
 
-```shell
-chezmoi init kc-workspace --apply --force --purge-binary \
-  --promptDefaults --promptBool "Enable 1Password=true,Enable age=true"
-```
+### Templates and tests
+
+- **Template helper**: a template in `home/.chezmoitemplates/cdata/*/helpers/`, the only way
+  templates read feature flags and settings.
+- **Internal template**: a template in `home/.chezmoitemplates/cdata/*/internal/`, the only kind
+  that reads data layers directly.
+- **Behavior suite**: `tests/chezmoi/`, the chezmoi behavior this repository relies on.
+- **Source suite**: `tests/source/`, the checks on the source directory.
+- **Apply path**: the part of the source suite that runs only with the sandbox marker.
 
 ## Usage
 
-### Prerequisites
+You need [mise](https://mise.jdx.dev) and [docker](https://www.docker.com) to run a sandbox
+container. A real install needs git and zsh (and Homebrew on macOS) before chezmoi runs.
 
-1. Sign in to the App Store.
+### Sandbox container
 
-### Getting Started
-
-1. Open the `Terminal` app.
-2. Install Homebrew (macOS only).
-
-```shell
-/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
-```
-
-3. Install prerequisite dependencies.
+Try this repository in a throwaway sandbox container, from the repository root. Edits on the host
+sync into the sandbox container within a second.
 
 ```shell
-## macOS (you will see <path> from step 2 output)
-eval "$("/<path>/brew" shellenv)"
-brew install git
-
-## Debian-based
-apt install -y git curl
-
-## Alpine-based
-apk add -y git curl
+mise run sandbox:start alpine --apply   # init + apply, then a shell in the sandbox container
+mise run sandbox:stop                   # throw it away
 ```
 
-4. Install chezmoi temporarily via direct download.
+The distro is `ubuntu` (default), `debian` or `alpine`; the profile name is `docker` (default),
+`machine` or `actions`. Init only, raw start and other options are in
+[`docs/SANDBOX.md`](docs/SANDBOX.md).
+
+### Machine
+
+Blocked by the host guard for now. Once it is lifted, a Mac or Linux machine installs with:
 
 ```shell
-sh -c "$(curl -fsSL get.chezmoi.io)" -- -b "$HOME/.local/bin" -t "v2.74.0"
+chezmoi init kc-workspace --apply --force --purge-binary --promptDefaults
+chezmoi init kc-workspace --apply --force --purge-binary --prompt   # choose every init answer
+chezmoi update --init --apply                                       # daily update
 ```
 
-5. Initialize the chezmoi repository.
+### Dotfiles image
 
-```shell
-## Add --dry-run to check the expected result first
-"$HOME/.local/bin/chezmoi" init kc-workspace \
-  --apply --force --purge-binary --promptDefaults
-```
+Not published yet. The release workflow builds the dotfiles image on every pull request, but
+pushes nothing until the host guard is removed (see
+[CONTRIBUTING, release workflow](CONTRIBUTING.md#release-workflow)). Once published, the dotfiles
+image has user `kamontat` with zsh as the login shell, chezmoi, and this repository applied with
+profile name `docker`, for `linux/amd64` and `linux/arm64`. The same image goes to two
+registries:
 
-6. Sign in to your account in the 1Password app.
-7. Enable Developer mode in 1Password ([learn more][1p:cli]).
-   - Enable `Show 1Password Developer experience`.
-   - Enable `Integrate with 1Password CLI`.
-   - Enable `Integrate with other apps`.
-   - Enable `Check for developer credentials on disk`.
-8. Open a new terminal window or tab. Zinit should start downloading dependencies.
-9. Validate `op` status (optional).
-
-```shell
-## Validate account status
-op whoami
-# URL:        https://my.1password.com/
-# Email:      <your-email>
-# User ID:    <your-user-id>
-```
-
-10. Get the full-setup encryption password from 1Password (optional).
-
-```shell
-## Use app search bar
-# 7qxsqxktd3qziyp2m2hzw7bpp4
-
-## Use 1Password CLI
-op read --account my "op://h75rks2xxgluyljikha4oforri/7qxsqxktd3qziyp2m2hzw7bpp4/password"
-```
-
-11. Run full setup.
-
-```shell
-## This prompts for the encryption password from step 10
-kdf-setup-full.sh
-```
-
-12. Restart your computer at least once to apply all changes.
-
-### Actions
-
-- https://www.chezmoi.io/user-guide/daily-operations/
-- https://www.chezmoi.io/user-guide/command-overview/
-
-Common actions you might perform with this repository:
-
-### Update Target Directory
-
-```shell
-chezmoi update --init --apply
-```
-
-### Uninstall Dotfiles
-
-```shell
-chezmoi purge
-```
-
-### Docker Image
-
-Prebuilt images are published to both registries on every release:
-
-- Docker Hub: `kamontat/dotfiles`
 - GitHub Container Registry: `ghcr.io/kc-workspace/dotfiles`
+- Docker Hub: `kamontat/dotfiles`
 
-Each image runs as user `kamontat` (UID `1000`) with passwordless `sudo`,
-starts `zsh` by default, and comes with [Lite Setup](#lite-setup) already applied.
+A release runs every Monday (and by hand) from `main`. Its tags are the default tags of
+[docker/metadata-action](https://github.com/docker/metadata-action#tags-input) plus the release
+version, with the distro (`ubuntu`, `debian` or `alpine`) as suffix on every tag, `latest`
+included:
 
-#### Image Tags
+- `latest-<distro>`: the newest release.
+- `<YYYY.M.MICRO>-<distro>`: one release, its version without the `v` of the git tag
+  (`2026.12.3-ubuntu` for `v2026.12.3`).
+- `main-<distro>`: the release from the branch `main`.
+- `nightly-<distro>`: the weekly release (the action's default name for a scheduled build).
 
-Base image is selected by tag suffix:
+The examples use GitHub Container Registry and `latest-ubuntu`; `kamontat/dotfiles` and the other
+tags work the same.
 
-| Base image      | Suffix    | Example         |
-| --------------- | --------- | --------------- |
-| `ubuntu:latest` | (none)    | `latest`        |
-| `debian:latest` | `-debian` | `latest-debian` |
-| `alpine:latest` | `-alpine` | `latest-alpine` |
-
-Available tag names (combine with suffix above):
-
-- `latest`: latest release
-- `<yyyy>`, `<yyyy>.<m>`, `<version>`: specific release (e.g. `2026`, `2026.12`, `2026.12.0`)
-- `edge`: latest release built from default branch
-- `sha-<short-sha>`: specific commit
-
-Releases use calendar versioning `<yyyy>.<m>.<n>`, where `<n>` counts releases
-within the month starting from `0`. A release is cut weekly to pick up base
-image (OS) updates.
-
-#### Run Container
+Run it for a shell with the dotfiles ready:
 
 ```shell
-## Start an interactive shell session (removed on exit)
-docker run -it --rm kamontat/dotfiles:latest
-
-## Use other base image or registry
-docker run -it --rm kamontat/dotfiles:latest-alpine
-docker run -it --rm ghcr.io/kc-workspace/dotfiles:latest-debian
-
-## Mount current directory as workspace
-docker run -it --rm -v "$PWD:/home/kamontat/workspace" \
-  -w /home/kamontat/workspace kamontat/dotfiles:latest
-
-## Run a single command instead of interactive shell
-## (-i loads .zshrc, which sets up PATH)
-docker run -it --rm kamontat/dotfiles:latest -ic 'chezmoi status'
+docker pull ghcr.io/kc-workspace/dotfiles:latest-ubuntu
+docker run --rm -it ghcr.io/kc-workspace/dotfiles:latest-ubuntu
+docker run --rm -it -v "$PWD:/home/kamontat/work" -w /home/kamontat/work ghcr.io/kc-workspace/dotfiles:latest-ubuntu
 ```
 
-To build image locally, see [CONTRIBUTING][local:contributing].
-To verify image integrity, see [Verify Docker Image](#verify-docker-image).
+Or build on top of it:
 
-#### Full Setup in Container
+```dockerfile
+FROM ghcr.io/kc-workspace/dotfiles:latest-ubuntu
+RUN chezmoi init --apply --prompt --promptString "variant=full"
+```
 
-Run [Full Setup](#full-setup) inside a running container.
-It prompts for the encryption password unless `$HOME/.config/chezmoi/key.txt` exists.
+Inside a running container, change the profile variant (saved in the init answers) or pull the
+latest dotfiles:
 
 ```shell
-## Mount age key from host to skip password prompt (optional)
-docker run -it --rm \
-  -v "$HOME/.config/chezmoi/key.txt:/home/kamontat/.config/chezmoi/key.txt:ro" \
-  kamontat/dotfiles:latest
-
-## Inside container
-kdf-setup-full.sh
+chezmoi init --apply --prompt --promptString "variant=full"
+chezmoi update --init --apply
+kdf-verify.sh
 ```
+
+Profile variant `none` installs and creates nothing; `minimal` keeps the personal project folder
+only; `lite` is the default; `full` adds everything the profile name `docker` allows.
+
+### GitHub Actions
+
+A job gets the profile name `actions` from `GITHUB_ACTIONS=true`. CI applies this repository on
+its CI runner: profile `actions/lite` on a pull request, `actions/full` on a push (see
+[CONTRIBUTING, CI](CONTRIBUTING.md#ci)).
+
+### Choose the init answers
+
+`chezmoi init` asks three questions once and saves the init answers:
+
+1. `platform`: detected from the OS.
+2. `profile`: the profile name, `actions` with `GITHUB_ACTIONS=true`, `docker` with
+   `DOCKER=true`, else `machine`.
+3. `variant`: the profile variant, `full` for `machine`, `lite` for `docker` and `actions`.
+
+```shell
+chezmoi init --promptDefaults                                   # take the defaults, no prompts
+chezmoi init --promptDefaults --promptString "variant=minimal"  # set one init answer
+chezmoi init --prompt --promptString "variant=lite"             # change a saved init answer
+```
+
+### Change a feature flag for one run
+
+```shell
+chezmoi apply --override-data '{"_overrides":{"featureFlags":{"shell/zsh":{"settings":{"keymap":"vi"}}}}}'
+```
+
+### Check the applied home
+
+```shell
+kdf-verify.sh                                         # in ~/.local/bin
+KDF_VERIFY_EXPECT_PROFILE_VARIANT=lite kdf-verify.sh  # also check a saved init answer
+```
+
+See [kdf-verify.sh](#kdf-verifysh) for what it checks.
 
 ## Features
 
-- [Zsh][zsh:home] configuration: [here][local:zshrc]
-  - [Zinit](#zinit) as the Zsh plugin manager
-- [Git][git:home] configuration: [here][local:gitconfig]
-- Applications and packages (via [Homebrew][hb:home] or [apt][apt:home])
-  - [Homebrew](#homebrew) as package manager
-  - Installed applications list: [here][local:packages]
-- Command-line tools (via [mise][mi:home])
-  - Installed tools: [here][local:mise]
-- Working directory layout
-  - [Personal][local:personal] for personal projects
-  - [Works][local:works] for work projects, organized by workplace
-- Encrypted files via [age][cz:age]
-- Password manager via [1Password][1p:home]
+### Built-in features
 
-### Zinit
+These work on every system, without a feature flag.
 
-**Installation method**: [chezmoi/external][cz:external]
+#### Profiles
 
-#### Upgrade Zinit
+One source directory serves every system. The init answers pick the data layers, and the data
+layers enable or disable feature flags. Each profile name has its own profile variants:
+
+- `machine`: `minimal`, `lite`, `full` (default).
+- `docker`: `none`, `minimal`, `lite` (default), `full`.
+- `actions`: `lite` (default), `full`.
+
+Profile variant `none` disables project folders and install flags. Profile variant `minimal`
+keeps only the personal project folder (linux `machine` and `docker`).
+
+#### Data layers
+
+Feature flags and settings resolve through the [data layers](#data): maps merge per key, scalars
+and lists are replaced. A misspelled feature flag, a wrong type or a value outside its flag spec
+fails the render with the feature flag and the data layer, so `apply`, `diff` and `status` stop
+before writing anything.
+
+#### Host guard
+
+Temporary, until v2 is ready for real machines. Without the sandbox marker, `chezmoi init` fails
+and every managed target is ignored, so `apply`, `diff`, `status` and `managed` see nothing. Only
+the sandbox container image and the CI runner create the sandbox marker, both thrown away.
+
+#### kdf-verify.sh
+
+A kdf command installed by every apply. Checks the applied home and prints four parts:
+
+1. Information: platform, profile, host, user, chezmoi.
+2. Expected data: the saved init answers, and each `KDF_VERIFY_EXPECT_PLATFORM`,
+   `KDF_VERIFY_EXPECT_PROFILE_NAME`, `KDF_VERIFY_EXPECT_PROFILE_VARIANT` that is set.
+3. Feature flags: the checks of each enabled flag's flag verify file.
+4. Summary: exit `0` verified, `1` a check failed, `2` bad usage or no sandbox marker.
+
+Its report helpers live in `~/.local/bin/.kdf-utils/`, shared with later kdf commands.
+
+#### Script state files
+
+Each chezmoi script records what it was given in its script state file under
+`~/.local/share/kdf/` (`directories.txt`, `dependencies-<dependencies installer>.<ext>`), so
+`chezmoi diff` shows a real `+`/`-` diff when it changes.
+
+#### Dependencies scripts
+
+One dependencies script per dependencies installer, run in order: the system dependencies
+installer first, then `mise`. A dependencies script installs only what is missing, never upgrades
+or removes, and uses `sudo` unless already root.
+
+### Feature flags
+
+Each feature flag lists what it does, where it is enabled by default, and its flag settings.
+
+#### shell/zsh
+
+Core zsh config: writes `~/.zshrc` with env, `PATH`, history, aliases, key bindings, completion
+and the terminal title. No plugin manager or plugins. Runs `mise activate zsh` while `tools/mise`
+is enabled. Enabled on every profile.
+
+Flag settings:
+
+- `keymap`: `auto` (default, zsh decides), `emacs` or `vi`.
+- `history.shared`: share history between running shells (default `true`).
+- `history.size`: lines kept (default `1000`).
+- `paths`: extra `PATH` entries, first wins (default empty).
+- `title.mode`: `path` (default) shows the current path; `none` leaves the title alone.
+- `title.pathPrefixes`: `"<label>:<directory>"` labels in the title (default `[TMP]` for `/tmp`
+  and `$TMPDIR`).
+
+#### vcs/git
+
+Plain git config: writes `~/.gitconfig` with core, init, log, blame, colors, aliases, push, pull,
+column, rerere and branch settings. No identity, signing, credentials, git-lfs or `includeIf`.
+Enabled on every profile.
+
+Flag settings:
+
+- `editor`: `core.editor` (default `vim`).
+- `defaultBranch`: `init.defaultBranch` (default `main`).
+
+#### config/directories
+
+Holds the project root of the project folder flags; creates nothing alone. Enabled on every
+profile except `docker/none`.
+
+Flag settings:
+
+- `root`: the project root, a folder under `$HOME` (default `Projects`).
+
+#### kamontat/directory
+
+Personal project folder flag: creates the project folder `~/Projects/Personal` on apply, never
+removes it, and adds the `[PS]` terminal title prefix. Enabled on every profile except
+`docker/none`.
+
+Flag settings:
+
+- `name`: the project folder under the project root (default `Personal`).
+- `shortName`: the title prefix id (default `ps`).
+
+#### smartertravel/directory
+
+Work project folder flag: creates the project folder `~/Projects/Smartertravel` on apply, never
+removes it, and adds the `[ST]` terminal title prefix. Disabled on profile variant `minimal`
+(linux `machine`, `docker`) and on `docker/none`.
+
+Flag settings:
+
+- `name`: the project folder under the project root (default `Smartertravel`).
+- `shortName`: the title prefix id (default `st`).
+
+#### tools/mise
+
+Install flag for [mise](https://mise.jdx.dev), the tool version manager; it also provides the
+`mise` dependencies installer for other install flags. Enabled on every profile except
+`docker/none`.
+
+Install methods: `true`, `brew` (darwin), `apt` (ubuntu, debian, through `extrepo`) or `apk`
+(alpine). No flag settings.
+
+#### tools/neovim
+
+Install flag for [Neovim](https://neovim.io) (`nvim`). Enabled on every profile except
+`docker/none`.
+
+Install methods: `true`, `brew`, `apt`, `apk` or `mise` (not on alpine). No flag settings.
+
+#### Not built yet
+
+`apps/*` and `packages/*` install flags, the `zinit` dependencies installer, flag `conflicts` and
+secrets.
+
+## Known issues
+
+### Project folder deleted by hand is not created again
+
+The directories script is `run_onchange_`, so a plain `apply` does not run it again;
+`kdf-verify.sh` reports the project folder as failed.
+
+Workaround: forget the chezmoi script's state, then apply.
 
 ```shell
-zinit self-update
+chezmoi state delete --bucket=entryState --key="$HOME/.chezmoiscripts/directories.sh" && chezmoi apply
+chezmoi state delete-bucket --bucket=entryState   # every run_onchange_ chezmoi script
 ```
 
-#### Upgrade Plugins
+Reference: <https://www.chezmoi.io/user-guide/use-scripts-to-perform-actions/>
+
+### Disabling a feature flag leaves its managed targets
+
+A disabled flag's managed targets are ignored, not removed: applied files and folders stay.
+
+Workaround: delete them by hand.
+
+Reference: <https://www.chezmoi.io/reference/special-files/chezmoiignore/>
+
+### Unused dependencies installer uninstalls nothing
+
+When no enabled flag uses a dependencies installer any more, its packages stay installed and its
+script state file stays as the last record.
+
+Workaround: delete the script state file, then remove each package it lists.
 
 ```shell
-zinit update --all
+rm ~/.local/share/kdf/dependencies-mise.toml
+mise unuse -g <tool>            # or: mise uninstall <tool>
+sudo apt-get remove <package>
+sudo apk del <package>
+brew uninstall <formula>
 ```
 
-### LazyVim (Neovim)
+Reference: [CONTRIBUTING, installs](CONTRIBUTING.md#installs)
 
-**Installation method**: [mise](#mise)
+### chezmoi diff shows a changed chezmoi script as a whole new file
 
-Used to manage Neovim plugins and configuration.
+chezmoi does not diff a `run_onchange_` chezmoi script against what last ran.
 
-#### Upgrade Plugins
+Workaround: read the diff of its script state file under `~/.local/share/kdf/`.
 
-```shell
-nvim --headless -c '+Lazy! sync' +qa
-```
+Reference: [`tests/chezmoi/README.md`](tests/chezmoi/README.md) (test 13)
 
-### Homebrew
+### Host guard gaps
 
-**Installation method**: [chezmoi/external][cz:external]
+The host guard does not cover everything:
 
-#### Upgrade Packages
+- `chezmoi update` still pulls the repository.
+- Templates of `.chezmoiexternal.*` and `.chezmoiremove` still run; such a template must check
+  the sandbox marker itself.
+- With an existing config, `status` and `diff` print "config file template has changed, run
+  chezmoi init"; that `init` fails on the host guard and keeps the config.
 
-`--greedy` also upgrades casks with `:latest` or `:auto-upgrade`.
+Workaround: none needed while the host guard is temporary.
 
-```shell
-brew upgrade --greedy
-```
+Reference: [Host guard](#host-guard)
 
-### Mise
+### Dotfiles image not published
 
-<!-- TODO: Add mise-related documents -->
+The dotfiles image cannot apply this repository while the host guard exists, so the publish
+switch is off and nothing is pushed or released.
 
-Main config:
-- `$HOME/.config/mise/config.toml`
+Workaround: use a sandbox container.
 
-Additional configs:
-- `~/Works/<name>/mise.toml` for work-related config
-- `~/Personal/mise.toml` for personal-related config
+Reference: [CONTRIBUTING, release workflow](CONTRIBUTING.md#release-workflow)
 
-### 1Password
+### A misspelled init answer key is ignored
 
-**Installation method**: [Homebrew](#homebrew) ([mise](#mise) for CLI)
+`--promptString "varient=full"` applies the default profile variant without an error.
 
-This is the core app that ties the configuration together.
-All secrets and private documents are stored in 1Password.
+Workaround: run `kdf-verify.sh` with the `KDF_VERIFY_EXPECT_*` variables.
 
-### Alfred
+Reference: <https://www.chezmoi.io/reference/commands/init/>
 
-**Installation method**: [Homebrew](#homebrew)
+### The strings "false" and "0" make an enabled flag
 
-- License location: [1Password](#1password)
-- Preference location: iCloud
+Only `false`, `0` and `""` make a disabled flag; the quoted strings count as enabled.
 
-#### Setup
+Workaround: write the flag value unquoted.
 
-1. Enter your license (if any).
-2. Enable the permissions requested by the app.
-3. Go to `Preferences > Advanced > Reveal in Finder`.
-4. Copy your existing configuration and replace the current one.
+Reference: [CONTRIBUTING, feature flags](CONTRIBUTING.md#feature-flags)
 
-### TablePlus
+### tools/neovim with install method mise fails on alpine
 
-**Installation method**: Setapp
+mise installs the glibc build of neovim, and there is no musl build.
 
-- Connections file: iCloud
-- Connection passwords: 1Password
+Workaround: use install method `true` or `apk`.
 
-### Okta Verify
+Reference: <https://github.com/neovim/neovim/releases>
 
-**Installation method**: [Homebrew](#homebrew)
+### tools/mise on debian and ubuntu needs extrepo
 
-> Important: You need your previous device to transfer an account.
-> If your device was reset or sold, use the account recovery method.
+mise is not in the Debian or Ubuntu archive. It needs Debian 11+ or Ubuntu 22.04+.
 
-### Keybase
+Workaround: none needed; the `apt` dependencies script enables the mise repository with
+`extrepo`.
 
-**Installation method**: [Homebrew](#homebrew)
+Reference: <https://mise.jdx.dev/installing-mise.html>
 
-> Important: You need your previous device to transfer an account.
-> If your device was reset or sold, use the account recovery method.
+### mise tools only in interactive zsh
 
-### Docker
+`~/.zshrc` uses `mise activate`, not shims, so scripts do not see mise tools.
 
-Dotfiles in Docker have a two-stage setup.
-By default, only [Lite Setup](#lite-setup) is applied.
-To use full setup, run `kdf-setup-full.sh` in the Docker instance.
-See [Docker Image](#docker-image) for usage.
+Workaround: in scripts, run `mise exec -- <tool>`.
 
-#### Verify Docker Image
+Reference: <https://mise.jdx.dev/dev-tools/shims.html>
 
-All Docker images include attestations. You can verify integrity and provenance
-using the associated cryptographically signed attestations.
+### compinit aborts on the CI runner
 
-Verification output should include:
+The GitHub Ubuntu image has a world-writable `/usr/share/zsh`.
 
-- Status: `✓ Verification succeeded!`
-- The **repository** where the image was created
-- The **workflow** and **Git reference** used to create the image
+Workaround: `sudo chmod -R go-w /usr/share/zsh` (the CI jobs do this).
 
-##### Verify Docker Hub Image
+Reference: <https://zsh.sourceforge.io/Doc/Release/Completion-System.html>
 
-```shell
-# gh attestation verify oci://kamontat/dotfiles:latest --owner kc-workspace
-$ gh attestation verify "oci://kamontat/dotfiles:<tag-name>" --owner kc-workspace
+### macOS cannot run in a sandbox container
 
-...
-✓ Verification succeeded!
-...
-```
+A sandbox container is Linux, with no systemd, GUI or 1Password app either.
 
-##### Verify GitHub Container Registry Image
+Workaround: a macOS VM, such as [tart](https://tart.run) on Apple Silicon.
 
-```shell
-## Add read:packages scope to read images from GHCR
-## You may need to log in first: https://cli.github.com/manual/gh_auth_login
-$ gh auth refresh --scopes "read:packages"
-
-# gh auth token | docker login "ghcr.io" --username "kamontat" --password-stdin
-$ gh auth token | docker login "ghcr.io" --username "<username>" --password-stdin
-
-# gh attestation verify "oci://ghcr.io/kc-workspace/dotfiles:latest" --owner kc-workspace
-$ gh attestation verify "oci://ghcr.io/kc-workspace/dotfiles:<tag-name>" --owner kc-workspace
-
-...
-✓ Verification succeeded!
-...
-```
-
-### KDF Helper Scripts
-
-The repository provides helper scripts named `kdf-*.sh` that should be available to everyone.
-If you cannot run `kdf-*.sh`, check your `~/.local/bin` directory.
-
-## Known Gaps
-
-There are still a few things we cannot automate.
-
-### macOS
-
-- Menu bar items: `System Settings > Menu Bar > Menu Bar Controls`
+Reference: [`docs/SANDBOX.md`](docs/SANDBOX.md#limits)
 
 ## Contributing
 
-Please refer to the [CONTRIBUTING][local:contributing] guide.
-
-<!-- LINKS SECTION -->
-
-[gh:home]: https://github.com/kamontat/
-[cz:external]: https://www.chezmoi.io/reference/special-files/chezmoiexternal-format/
-[cz:reference]: https://www.chezmoi.io/reference/
-[cz:age]: https://www.chezmoi.io/user-guide/encryption/age/
-[hb:home]: https://brew.sh/
-[mi:home]: https://mise.jdx.dev/
-[zsh:home]: https://www.zsh.org/
-[git:home]: https://git-scm.com/
-[1p:home]: https://1password.com/
-[1p:cli]: https://www.1password.dev/cli/get-started
-[apt:home]: https://manpages.ubuntu.com/manpages/xenial/man8/apt.8.html
-
-[local:zshrc]: ./home/dot_zshrc.tmpl
-[local:gitconfig]: ./home/dot_gitconfig.tmpl
-[local:personal]: ./home/Personal
-[local:works]: ./home/Works
-[local:packages]: ./home/.chezmoidata/machine.darwin.yaml
-[local:mise]: ./home/dot_config/mise/config.toml.tmpl
-[local:contributing]: ./CONTRIBUTING.md
-
-<!-- START Actions
-- Deploy files: unencrypted files | all files
-  - use settings.age and settings.onepassword data flag with prompt* helper
-- mise: all tools | selected tools | no tools
-  - use dependencies.mise data flag with chezmoiscript
-- zinit: lazy plugins | preinstall plugins
-  - use dependencies.zinit data flag with chezmoiscript
-- nvim: lazy plugins | preinstall plugins
-  - use dependencies.nvim data flag with chezmoiscript
-- github, onepassword
-  - use kdf-setup.sh script to set up secret value
-END Actions -->
+See [CONTRIBUTING.md](CONTRIBUTING.md).

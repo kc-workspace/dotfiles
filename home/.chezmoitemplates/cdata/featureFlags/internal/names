@@ -1,0 +1,11 @@
+{{- /*
+  internal: names of every flag defined in _definitions.featureFlags, sorted. Returns JSON: pipe
+  to fromJson.
+
+  {{ $names := includeTemplate "cdata/featureFlags/internal/names" (dict "context" .) | fromJson }}
+*/ -}}
+
+{{- if or (not (kindIs "map" .)) (not (kindIs "map" (get . "context"))) -}}
+  {{- fail "cdata helpers need the root data: pass (dict \"context\" . ...)" -}}
+{{- end -}}
+{{- keys (dig "_definitions" "featureFlags" dict .context) | sortAlpha | toJson -}}

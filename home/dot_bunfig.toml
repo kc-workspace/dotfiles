@@ -1,7 +1,0 @@
-## https://bun.com/docs/runtime/bunfig#bunfig-toml
-
-telemetry = false
-
-[install]
-exact  = true
-linker = "isolated"

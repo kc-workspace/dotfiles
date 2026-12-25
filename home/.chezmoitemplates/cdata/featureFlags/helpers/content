@@ -1,0 +1,40 @@
+{{- /*
+  Content file of a feature flag: home/.featureFlags/<flag>/<name>, where the flag name is the
+  directory (shell/zsh -> .featureFlags/shell/zsh/). Returns the text as is (no fromJson).
+  Renders nothing while the flag is disabled. `name` has no extension; the first match wins:
+    <name>.tmpl   rendered as a template with the root data as `.`
+    <name>.txt    included as is
+    <name>        included as is
+  The flag directory is flat: group files with a name prefix (general-alias, cleanup-env), not
+  with directories. Fails when the flag is not defined, when `name` has a directory or an
+  extension, and when no file matches (with "optional" true: renders nothing instead).
+
+  {{ includeTemplate "cdata/featureFlags/helpers/content" (dict "context" . "flag" "shell/zsh" "name" "general-history") }}
+  {{ includeTemplate "cdata/featureFlags/helpers/content" (dict "context" . "flag" "shell/zsh" "name" "verify" "optional" true) }}
+*/ -}}
+
+{{- $flag := includeTemplate "cdata/featureFlags/internal/resolve" . | fromJson -}}
+{{- $context := .context -}}
+{{- $optional := get . "optional" | default false -}}
+{{- $name := get . "name" -}}
+{{- if or (not (kindIs "string" $name)) (not $name) -}}
+  {{- fail (printf "cdata/featureFlags/helpers/content: name is required (a file of feature flag %q under .featureFlags/%s/, without extension)" $flag.name $flag.name) -}}
+{{- end -}}
+{{- if not (regexMatch "^[A-Za-z0-9_-]+$" $name) -}}
+  {{- fail (printf "feature flag %q: content name %q must be a file name of letters, digits, `-` and `_` (no extension, no directory)" $flag.name $name) -}}
+{{- end -}}
+{{- if $flag.enabled -}}
+  {{- $file := joinPath $context.chezmoi.sourceDir ".featureFlags" $flag.name $name -}}
+  {{- $template := printf "%s.tmpl" $file -}}
+  {{- $text := printf "%s.txt" $file -}}
+  {{- $plain := stat $file -}}
+  {{- if stat $template -}}
+    {{- includeTemplate $template $context -}}
+  {{- else if stat $text -}}
+    {{- include $text -}}
+  {{- else if and $plain (not $plain.isDir) -}}
+    {{- include $file -}}
+  {{- else if not $optional -}}
+    {{- fail (printf "feature flag %q has no content %q (looked for .featureFlags/%s/%s.tmpl, .txt and without extension)" $flag.name $name $flag.name $name) -}}
+  {{- end -}}
+{{- end -}}

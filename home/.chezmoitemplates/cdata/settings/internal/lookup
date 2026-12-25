@@ -1,0 +1,18 @@
+{{- /*
+  internal: value at `path` (list of keys) under `root`.
+
+  {{ $hit := includeTemplate "cdata/settings/internal/lookup" (dict "root" ._base "path" (list "settings" "x")) | fromJson }}
+  -> {"found": true, "value": ...}
+*/ -}}
+
+{{- $value := .root -}}
+{{- $found := true -}}
+{{- range .path -}}
+  {{- if and $found (kindIs "map" $value) (hasKey $value .) -}}
+    {{- $value = get $value . -}}
+  {{- else -}}
+    {{- $found = false -}}
+  {{- end -}}
+{{- end -}}
+{{- if not $found -}}{{- $value = "" -}}{{- end -}}
+{{- dict "found" $found "value" $value | toJson -}}

@@ -1,5 +1,6 @@
-# git-cliff config, based on built-in `github-keepachangelog` template
-# https://git-cliff.org/docs/configuration
+## git-cliff config of .github/workflows/release.yaml (release notes, CHANGELOG.md), based on
+## the built-in `github-keepachangelog` template
+## https://git-cliff.org/docs/configuration
 
 [remote.github]
 owner = "kc-workspace"
@@ -59,7 +60,7 @@ trim = true
 conventional_commits = true
 filter_unconventional = true
 commit_preprocessors = [
-  # Remove issue numbers.
+  ## Remove issue numbers.
   { pattern = '\((\w+\s)?#([0-9]+)\)', replace = "" },
 ]
 ## Map conventional commit types to Keep a Changelog groups; others (chore, docs, ci, ...) are skipped

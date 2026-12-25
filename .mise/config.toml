@@ -1,0 +1,19 @@
+## mise config of this repository: the tools and their versions. Tasks are file tasks in
+## .mise/tasks/ (mise run sandbox:start, linters, ...), *.sh so shellcheck lints them; code they
+## share is in .mise/lib/.
+
+[tools]
+chezmoi = "2.74.0"
+claude  = "2.1.337"
+## Linters of the CI job `lint`: the versions in the MegaLinter image it runs, megalinter v10.2.0
+## flavor documentation (ghcr.io/oxsecurity/megalinter-documentation:v10.2.0). When the action in
+## .github/workflows/main.yaml moves to another release, set that tag here and the four versions
+## from the image (see CONTRIBUTING.md, Linters). tests/source/08-ci-linters.sh fails until the tags
+## match; the CI job lint (.mise/tasks/linters/pins.sh) fails until the versions match too.
+actionlint             = "1.7.12"
+## 0.11.0 is the shellcheck of MegaLinter v10.2.0 (0.12.0 is out): move to 0.12.0 with the first
+## MegaLinter release that ships it.
+shellcheck             = "0.11.0"
+"pypi:yamllint"        = "1.38.0"
+"npm:markdownlint-cli" = "0.49.1"
+

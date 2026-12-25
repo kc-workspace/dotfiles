@@ -1,0 +1,9 @@
+{{- /*
+  Value of the feature flag: boolean, integer or string. Returns JSON: pipe to fromJson
+  (an integer comes back as an integer: 2, not 2.0; its Go type is int64, so use (int $n) for
+  functions that need int, e.g. until).
+
+  {{ $value := includeTemplate "cdata/featureFlags/helpers/value" (dict "context" . "flag" "shell/zsh") | fromJson }}
+*/ -}}
+
+{{- (includeTemplate "cdata/featureFlags/internal/resolve" . | fromJson).value | toJson -}}

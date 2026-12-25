@@ -1,0 +1,64 @@
+{{- $flag := dict "context" . "flag" "shell/zsh" -}}
+{{- $mode := includeTemplate "cdata/featureFlags/helpers/setting" (merge (dict "key" "title.mode" "type" "string") $flag) | fromJson -}}
+{{- $prefixes := includeTemplate "cdata/featureFlags/helpers/setting" (merge (dict "key" "title.pathPrefixes" "type" "list") $flag) | fromJson -}}
+{{- $kamontat := dict "context" . "flag" "kamontat/directory" -}}
+{{- $smartertravel := dict "context" . "flag" "smartertravel/directory" -}}
+{{- /* the spec of title.mode (_definitions) allows none and path */ -}}
+{{- /* mode none: the terminal or a zsh framework sets the title, the section is not rendered */ -}}
+{{- if eq $mode "path" -}}
+{{- includeTemplate "zshrc/helpers/h2" "Zsh title" }}
+
+## "<label>:<directory>", first match wins: the folder of each enabled <group>/directory flag
+## ([<SHORTNAME>]), then shell/zsh settings.title.pathPrefixes
+__ztitle_mapping=(
+{{- /*
+  One explicit block per <group>/directory flag; a new group flag adds its own. Only "$HOME" is
+  expanded: the folder goes in shell single quotes (each ' becomes '\''), so a backtick or a quote
+  in a setting stays literal. title.pathPrefixes entries are expanded by zsh, as documented.
+*/ -}}
+{{- if includeTemplate "cdata/featureFlags/helpers/isEnabled" $kamontat | fromJson }}
+{{- $dir := includeTemplate "cdata/directories/helpers/path" $kamontat | fromJson }}
+  "[{{ upper $dir.shortName }}]:$HOME"{{ printf "/%s" $dir.path | replace "'" "'\\''" | printf "'%s'" }}
+{{- end }}
+{{- if includeTemplate "cdata/featureFlags/helpers/isEnabled" $smartertravel | fromJson }}
+{{- $dir := includeTemplate "cdata/directories/helpers/path" $smartertravel | fromJson }}
+  "[{{ upper $dir.shortName }}]:$HOME"{{ printf "/%s" $dir.path | replace "'" "'\\''" | printf "'%s'" }}
+{{- end }}
+{{- range $prefixes }}
+  {{ . | toString | quote }}
+{{- end }}
+)
+
+function __ztitle_set() {
+  local title="$1"
+  echo -ne "\033]0;$title\007"
+}
+
+function __ztitle() {
+  local raw prefix prefix_path
+  for raw in "${__ztitle_mapping[@]}"; do
+    prefix="${raw%:*}"
+    prefix_path="${raw##*:}"
+    [[ -n "$prefix_path" ]] || continue
+    if [[ $PWD =~ ^"$prefix_path"$ ]]; then
+      __ztitle_set "$prefix ~"
+      return 0
+    fi
+    if [[ $PWD =~ ^"$prefix_path/" ]]; then
+      __ztitle_set "$prefix ${PWD#$prefix_path/}"
+      return 0
+    fi
+  done
+
+  if [[ $PWD == $HOME ]]; then
+    __ztitle_set "~"
+  elif [[ $PWD =~ ^$HOME ]]; then
+    __ztitle_set "~/${PWD#$HOME/}"
+  else
+    __ztitle_set "$PWD"
+  fi
+}
+
+precmd_functions+=(__ztitle)
+
+{{ end -}}

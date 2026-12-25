@@ -1,0 +1,291 @@
+#!/usr/bin/env bash
+
+## shell/zsh: ~/.zshrc (home/dot_zshrc.tmpl) rendered from the flag's settings, and managed only
+## while the flag is enabled.
+## Rendering runs everywhere (execute-template on a temp copy of home/). The apply path needs the
+## sandbox marker, so it runs only in the sandbox; on the host every target is ignored (01).
+
+# shellcheck disable=SC2016 # template and zsh text in single quotes is meant literally
+# shellcheck source=SCRIPTDIR/lib.sh
+source "$(dirname "$0")/lib.sh"
+title "04 shell/zsh"
+
+use_source
+use_config "linux/alpine" "docker" "lite"
+
+off="$(flag_override shell/zsh '{"value":false}')"
+
+## zshrc [chezmoi args...] - render the real dot_zshrc.tmpl
+zshrc() {
+  cz execute-template "$@" <"$EXP_SRC/dot_zshrc.tmpl"
+}
+## setting <json> - --override-data value that sets shell/zsh settings
+setting() {
+  flag_override shell/zsh "{\"settings\":$1}"
+}
+## zshrc_fails <name> <expected message part> <settings json>
+zshrc_fails() {
+  local status=0 output
+  output="$(zshrc --override-data "$(setting "$3")" 2>&1)" || status=$?
+  if [ "$status" -ne 0 ] && [[ "$output" == *"$2"* ]]; then
+    check "$1" "fails: $2" "fails: $2"
+  else
+    check "$1" "fails: $2" "status $status: $output"
+  fi
+}
+## zsh_run <home> <command> - interactive zsh with <home>/.zshrc; stdout + stderr, then the status
+zsh_run() {
+  local status=0
+  env -i HOME="$1" ZDOTDIR="$1" PATH="$PATH" TERM=dumb zsh -ic "$2" </dev/null 2>&1 || status=$?
+  printf 'status=%s' "$status"
+}
+
+log ""
+log "-- flag and settings (defaults)"
+check "enabled in _base" "true" \
+  "$(render '{{ includeTemplate "cdata/featureFlags/helpers/isEnabled" (dict "context" . "flag" "shell/zsh") }}')"
+check "disabled by _overrides" "false" \
+  "$(render '{{ includeTemplate "cdata/featureFlags/helpers/isEnabled" (dict "context" . "flag" "shell/zsh") }}' --override-data "$off")"
+rendered="$(zshrc)"
+check_contains "integer setting: history.size" "$rendered" 'export HISTSIZE=1000'
+check_contains "integer setting: history.size (SAVEHIST)" "$rendered" 'export SAVEHIST=1000'
+check_contains "boolean setting: history.shared" "$rendered" 'setopt HIST_IGNORE_ALL_DUPS SHARE_HISTORY'
+check "string setting: keymap auto sets no keymap" "0" "$(grep -cE '^bindkey -[ev]$' <<<"$rendered")"
+keymap_spec='{{ includeTemplate "cdata/featureFlags/helpers/spec" (dict "context" . "flag" "shell/zsh" "key" "settings.keymap") }}'
+check "keymap spec: auto has no data" "{}" "$(render "$keymap_spec")"
+check "keymap spec: emacs selects bindkey -e" '{"bindkey":"-e"}' "$(render "$keymap_spec" --override-data "$(setting '{"keymap":"emacs"}')")"
+check "keymap spec: vi selects bindkey -v" '{"bindkey":"-v"}' "$(render "$keymap_spec" --override-data "$(setting '{"keymap":"vi"}')")"
+check_contains "string setting: keymap emacs sets bindkey -e" "$(zshrc --override-data "$(setting '{"keymap":"emacs"}')")" 'bindkey -e'
+check "title.mode spec is a list: no data" "[]" \
+  "$(render '[{{ includeTemplate "cdata/featureFlags/helpers/spec" (dict "context" . "flag" "shell/zsh" "key" "settings.title.mode") }}]')"
+check_contains "string setting: title.mode path sets the title" "$rendered" 'precmd_functions+=(__ztitle)'
+check_contains "list setting: title.pathPrefixes" "$rendered" '  "[TMP]:/tmp"'
+check "list setting: paths is empty, nothing added" "0" "$(grep -c 'settings.paths' <<<"$rendered")"
+check "no template text left" "0" "$(grep -c -e '{{' -e '<no value>' <<<"$rendered")"
+
+log ""
+log "-- settings from a later layer"
+rendered="$(zshrc --override-data "$(setting '{"history":{"size":50000,"shared":false},"keymap":"vi","paths":["$HOME/bin","/opt/tools/bin"]}')")"
+check_contains "integer" "$rendered" 'export HISTSIZE=50000'
+check_contains "boolean" "$rendered" 'unsetopt SHARE_HISTORY'
+check_contains "string" "$rendered" 'bindkey -v'
+check "list: every entry, the first one prepended last" \
+  '__zrc_path_prepend "/opt/tools/bin" __zrc_path_prepend "$HOME/bin" ' \
+  "$(grep -A2 'settings.paths' <<<"$rendered" | grep '^__zrc_path_prepend' | tr '\n' ' ')"
+
+log ""
+log "-- title: the <group>/directory folders first, then title.pathPrefixes"
+## mapping [chezmoi args...] - the entries of __ztitle_mapping as zsh reads them (HOME=/h,
+## TMPDIR=/t/), each followed by "|"
+mapping() {
+  local block
+  block="$(zshrc "$@" | sed -n '/^__ztitle_mapping=($/,/^)$/p')"
+  [ -n "$block" ] || return 0
+  env -i HOME=/h TMPDIR=/t/ PATH="$PATH" zsh -fc "$block"$'\n''for e in "${__ztitle_mapping[@]}"; do print -rn -- "$e|"; done'
+}
+use_config "darwin" "machine" "full"
+check "darwin machine: [PS] and [ST], then the default title.pathPrefixes" \
+  '[PS]:/h/Projects/Personal|[ST]:/h/Projects/Smartertravel|[TMP]:/tmp|[TMP]:/t|' "$(mapping)"
+check "darwin machine/minimal: [PS] and [ST]" '[PS]:/h/Projects/Personal|[ST]:/h/Projects/Smartertravel|[TMP]:/tmp|[TMP]:/t|' \
+  "$(mapping --override-data "$(profile_override darwin machine minimal)")"
+use_config "linux/alpine" "docker" "lite"
+check "linux/alpine docker/lite: [PS] and [ST]" '[PS]:/h/Projects/Personal|[ST]:/h/Projects/Smartertravel|[TMP]:/tmp|[TMP]:/t|' "$(mapping)"
+for combination in "linux/ubuntu machine lite" "linux/ubuntu machine full" "linux/debian docker full" \
+  "linux/ubuntu docker lite" "linux/ubuntu actions lite" "linux/ubuntu actions full"; do
+  # shellcheck disable=SC2086 # split into the three arguments
+  check "$combination: [PS] and [ST]" '[PS]:/h/Projects/Personal|[ST]:/h/Projects/Smartertravel|[TMP]:/tmp|[TMP]:/t|' "$(mapping --override-data "$(profile_override $combination)")"
+done
+for combination in "linux/ubuntu machine minimal" "linux/alpine docker minimal" "linux/debian docker minimal" \
+  "linux/ubuntu docker minimal"; do
+  # shellcheck disable=SC2086 # split into the three arguments
+  check "$combination: [PS], no [ST]" '[PS]:/h/Projects/Personal|[TMP]:/tmp|[TMP]:/t|' "$(mapping --override-data "$(profile_override $combination)")"
+done
+for platform in linux/alpine linux/debian linux/ubuntu; do
+  check "$platform docker/none: neither" '[TMP]:/tmp|[TMP]:/t|' \
+    "$(mapping --override-data "$(profile_override "$platform" docker none)")"
+done
+## the cases below change one flag or setting on top of docker/minimal (kamontat/directory only)
+use_config "linux/alpine" "docker" "minimal"
+check "shortName and name from a later layer change the label and the folder" \
+  '[ME]:/h/Projects/home|[TMP]:/tmp|[TMP]:/t|' \
+  "$(mapping --override-data "$(flag_override kamontat/directory '{"settings":{"shortName":"me","name":"home"}}')")"
+check "config/directories root from a later layer" '[PS]:/h/src/kc/Personal|[TMP]:/tmp|[TMP]:/t|' \
+  "$(mapping --override-data "$(flag_override config/directories '{"settings":{"root":"src/kc"}}')")"
+check "kamontat/directory off: no [PS]" '[TMP]:/tmp|[TMP]:/t|' \
+  "$(mapping --override-data "$(flag_override kamontat/directory '{"value":false}')")"
+check "smartertravel/directory on: [ST] after [PS]" \
+  '[PS]:/h/Projects/Personal|[ST]:/h/Projects/Smartertravel|[TMP]:/tmp|[TMP]:/t|' \
+  "$(mapping --override-data "$(flag_override smartertravel/directory '{"value":true}')")"
+check "title.pathPrefixes after the folders" '[PS]:/h/Projects/Personal|[X]:/x|' \
+  "$(mapping --override-data "$(setting '{"title":{"pathPrefixes":["[X]:/x"]}}')")"
+## dir_mapping <root> - the entries for a config/directories root from a later layer
+dir_mapping() {
+  mapping --override-data "$(flag_override config/directories "{\"settings\":{\"root\":$(printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g; s/^/"/; s/$/"/')}}")"
+}
+## root and name accept only letters, digits, . _ - and / (09-directories.sh rejects every other
+## character, backticks and quotes included); the folder is still written in single quotes after
+## "$HOME", so only $HOME is expanded
+check_contains "entry: only \$HOME expanded, the folder in single quotes" "$(zshrc)" \
+  '  "[PS]:$HOME"'"'/Projects/Personal'"
+check "root with every accepted punctuation: literal" \
+  '[PS]:/h/src/kc.v2_x-y/Personal|[TMP]:/tmp|[TMP]:/t|' "$(dir_mapping 'src/kc.v2_x-y')"
+check "title.pathPrefixes stay expanded by zsh" '[PS]:/h/Projects/Personal|[H]:/h/x|[T]:/t|' \
+  "$(mapping --override-data "$(setting '{"title":{"pathPrefixes":["[H]:$HOME/x","[T]:${TMPDIR%/}"]}}')")"
+rendered="$(zshrc --override-data "$(flag_override kamontat/directory '{"settings":{"shortName":"PS"}}')" 2>&1 || true)"
+check "a bad directory setting fails the title render" "yes" \
+  "$([[ "$rendered" == *'setting "shortName" must be lowercase letters and digits; got "PS"'* ]] && echo yes || echo no)"
+use_config "linux/alpine" "docker" "lite"
+
+log ""
+log "-- settings the flag or the template rejects"
+zshrc_fails "keymap: unknown name (spec)" 'feature flag "shell/zsh" (_overrides.featureFlags.shell/zsh): setting "keymap" must be one of "auto", "emacs", "vi" (_definitions.featureFlags.shell/zsh.spec.settings.keymap), got "nano"' '{"keymap":"nano"}'
+zshrc_fails "keymap: not a string (spec)" 'setting "keymap" must be one of "auto", "emacs", "vi" (_definitions.featureFlags.shell/zsh.spec.settings.keymap), got true' '{"keymap":true}'
+zshrc_fails "history.size: not an integer" 'setting "history.size" must be integer like its default (1000), got string: "big"' '{"history":{"size":"big"}}'
+zshrc_fails "history.size: below 1" 'setting "history.size" must be an integer >= 1, got 0' '{"history":{"size":0}}'
+rendered="$(zshrc --override-data "$(setting '{"title":{"mode":"none"}}')")"
+check "title.mode: none renders no title section" "0" "$(grep -c -e 'Zsh title' -e '__ztitle' <<<"$rendered")"
+check_contains "title.mode: none keeps the next section" "$rendered" '### Cleanup'
+rendered="$(zshrc --override-data "$(setting '{"title":{"pathPrefixes":[]}}')")"
+check_contains "title.pathPrefixes: [] still sets the title" "$rendered" 'precmd_functions+=(__ztitle)'
+check "title.pathPrefixes: [] leaves only the folders" '[PS]:/h/Projects/Personal|[ST]:/h/Projects/Smartertravel|' \
+  "$(mapping --override-data "$(setting '{"title":{"pathPrefixes":[]}}')")"
+zshrc_fails "title.mode: unknown name (spec)" 'setting "title.mode" must be one of "none", "path" (_definitions.featureFlags.shell/zsh.spec.settings.title.mode), got "off"' '{"title":{"mode":"off"}}'
+zshrc_fails "title.mode: not a string (spec)" 'setting "title.mode" must be one of "none", "path" (_definitions.featureFlags.shell/zsh.spec.settings.title.mode), got false' '{"title":{"mode":false}}'
+zshrc_fails "title.pathPrefixes: not a list" 'setting "title.pathPrefixes" must be list here, got boolean' '{"title":{"pathPrefixes":true}}'
+zshrc_fails "title: not a map" 'setting "title" must be a map (it is a map in the definition; keys: mode, pathPrefixes), got boolean: false' '{"title":false}'
+zshrc_fails "old flat key" 'setting "historySize" is not defined' '{"historySize":10}'
+zshrc_fails "history.shared: not a boolean" 'setting "history.shared" must be boolean like its default (true), got string: "yes"' '{"history":{"shared":"yes"}}'
+zshrc_fails "paths: not a list" 'setting "paths" must be list here, got string' '{"paths":"/opt/bin"}'
+
+log ""
+log "-- tools/mise: mise activate zsh (tools-mise.tmpl)"
+mise_off="$(flag_override tools/mise '{"value":false}')"
+## the lookup of the install script dependencies-mise: PATH first, then these
+mise_lookup="for __zrc_mise in \${^path}/mise '/opt/homebrew/bin/mise' '/usr/local/bin/mise' '/home/linuxbrew/.linuxbrew/bin/mise' \"\$HOME\"/'.local/bin/mise' ''; do"
+rendered="$(zshrc)"
+check_contains "tools/mise on: its section" "$rendered" '### mise (feature flag tools/mise)'
+check_contains "tools/mise on: PATH first, then the known locations" "$rendered" "$mise_lookup"
+check_contains "tools/mise on: only an executable file" "$rendered" '  [[ -f "$__zrc_mise" && -x "$__zrc_mise" ]] && break'
+check_contains "tools/mise on: activates mise" "$rendered" '  eval "$("$__zrc_mise" activate zsh)"'
+check "tools/mise on: after PATH, before Cleanup" "### Zsh PATH|### mise (feature flag tools/mise)|### Cleanup|" \
+  "$(grep -x -e '### Zsh PATH' -e '### mise (feature flag tools/mise)' -e '### Cleanup' <<<"$rendered" | tr '\n' '|')"
+check "tools/mise on: no --shims (interactive shells only)" "0" "$(grep -c -e '--shims' <<<"$rendered")"
+check "tools/mise off: no mise line" "0" "$(zshrc --override-data "$mise_off" | grep -ci 'mise')"
+check "docker/none (tools/mise off there): no mise line" "0" \
+  "$(zshrc --override-data "$(profile_override linux/alpine docker none)" | grep -ci 'mise')"
+for combination in "darwin machine full" "linux/ubuntu machine lite" "linux/debian docker lite" \
+  "linux/alpine docker minimal" "linux/ubuntu actions lite"; do
+  # shellcheck disable=SC2086 # split into the three arguments
+  check_contains "$combination: the same lookup as the install script" \
+    "$(zshrc --override-data "$(profile_override $combination)")" "$mise_lookup"
+done
+script_lookup="$(grep -F 'cdata/dependencies/helpers/locations' "$EXP_SRC/.chezmoiscripts/run_onchange_after_dependencies-mise.sh.tmpl" | sed -e 's/^ *for [a-z_]* in //' -e 's/; do$//')"
+check "the lookup comes from the helper the install script uses" "yes" \
+  "$(grep -qF "for __zrc_mise in \${^path}/mise $script_lookup ''; do" "$EXP_SRC/.featureFlags/shell/zsh/tools-mise.tmpl" && echo yes || echo no)"
+
+if command -v zsh >/dev/null; then
+  ## a fake mise prints what `mise activate zsh` would; a PATH with every command of the usual
+  ## directories but mise
+  mhome="$EXP_DIR/mhome"
+  mbin="$EXP_DIR/nomise"
+  fbin="$EXP_DIR/fakemise"
+  mkdir -p "$mhome" "$mbin" "$fbin"
+  for dir in /usr/local/sbin /usr/local/bin /usr/sbin /usr/bin /sbin /bin; do
+    for command in "$dir"/*; do
+      [ -e "$command" ] || continue
+      name="${command##*/}"
+      [ "$name" = mise ] || [ -e "$mbin/$name" ] || ln -s "$command" "$mbin/$name"
+    done
+  done
+  printf '#!/bin/sh\n[ "$1 $2" = "activate zsh" ] && echo "export MISE_SHELL=zsh KDF_FAKE_MISE=\\"$0\\""\n' >"$fbin/mise"
+  chmod +x "$fbin/mise"
+  zshrc >"$mhome/.zshrc"
+  zsh_bin="$(command -v zsh)"
+  ## mise_run <path> - interactive zsh with that PATH: the mise it activated, then the status
+  mise_run() {
+    local status=0
+    env -i HOME="$mhome" ZDOTDIR="$mhome" PATH="$1" TERM=dumb "$zsh_bin" -ic 'print -rn -- "${KDF_FAKE_MISE:-none} $+__zrc_mise "' </dev/null 2>&1 || status=$?
+    printf 'status=%s' "$status"
+  }
+  check "mise on PATH: activated, variables removed" "$fbin/mise 0 status=0" "$(mise_run "$fbin:$mbin")"
+  ## a mise file that is not executable is skipped (like command -v), silently
+  nbin="$EXP_DIR/noexec"
+  mkdir -p "$nbin" && cp "$fbin/mise" "$nbin/mise" && chmod -x "$nbin/mise"
+  check "a mise on PATH that is not executable: skipped, the next one activated, no output" \
+    "$fbin/mise 0 status=0" "$(mise_run "$nbin:$fbin:$mbin")"
+  mkdir -p "$mhome/.local/bin" && cp "$fbin/mise" "$mhome/.local/bin/mise"
+  check "mise only in ~/.local/bin: activated" "$mhome/.local/bin/mise 0 status=0" "$(mise_run "$mbin")"
+  ## the known locations off PATH: the section alone (zsh -f, so ~/.local/bin is not put on PATH
+  ## first), with only a fake mise in ~/.local/bin. Where a mise of this machine sits at an
+  ## earlier location (Homebrew), that one is activated instead.
+  found=""
+  for candidate in /opt/homebrew/bin/mise /usr/local/bin/mise /home/linuxbrew/.linuxbrew/bin/mise; do
+    [ -z "$found" ] && [ -f "$candidate" ] && [ -x "$candidate" ] && found="$candidate"
+  done
+  section="$(sed -n '/^### mise (feature flag tools\/mise)$/,/^### H/p' "$mhome/.zshrc")"
+  # shellcheck disable=SC2016 # zsh expands it
+  known="$(env -i HOME="$mhome" PATH="$mbin" TERM=dumb "$zsh_bin" -fc "$section"$'\n''print -rn -- "$MISE_SHELL|$KDF_FAKE_MISE|$+__zrc_mise"' </dev/null 2>/dev/null)"
+  if [ -z "$found" ]; then
+    check "mise not on PATH, only in ~/.local/bin: found by the known locations, activated" "zsh|$mhome/.local/bin/mise|0" "$known"
+  else
+    check "mise not on PATH: found by the known locations ($found here), activated" "zsh||0" "$known"
+  fi
+  rm "$mhome/.local/bin/mise"
+  if [ -z "$found" ]; then
+    check "mise not installed: nothing, no output, status 0" "none 0 status=0" "$(mise_run "$mbin")"
+  else
+    log "   mise not installed: skipped, $found exists here"
+  fi
+  check "tools/mise off: the fake mise on PATH is not run" "none 0 status=0" \
+    "$(zshrc --override-data "$mise_off" >"$mhome/.zshrc" && mise_run "$fbin:$mbin")"
+else
+  log "   zsh is not installed: skipped the zsh runs"
+fi
+
+log ""
+log "-- the rendered file in zsh"
+if command -v zsh >/dev/null; then
+  zhome="$EXP_DIR/zhome"
+  mkdir -p "$zhome"
+  ## tools/mise off: a mise of this machine would change PATH (its section above covers it)
+  zshrc --override-data '{"_overrides":{"featureFlags":{"tools/mise":{"value":false},"shell/zsh":{"settings":{"history":{"size":2000},"keymap":"vi","paths":["/opt/kdf-first","/opt/kdf-second"]}}}}}' >"$zhome/.zshrc"
+  check "zsh -n" "status=0" "$(zsh -n "$zhome/.zshrc" 2>&1 && echo status=0)"
+  check "zsh -ic exit: no output, status 0" "status=0" "$(zsh_run "$zhome" exit)"
+  check "settings reach the shell" "2000 /opt/kdf-first /opt/kdf-second bindkey -A viins main status=0" \
+    "$(zsh_run "$zhome" 'print -rn -- "$HISTSIZE ${path[1]} ${path[2]} $(bindkey -lL main) "')"
+  check "helpers are removed, compinit ran" "0 1 status=0" \
+    "$(zsh_run "$zhome" 'print -rn -- "$+functions[__zrc_path_prepend] $+functions[compdef] "')"
+else
+  log "   zsh is not installed: skipped"
+fi
+
+log ""
+if [ ! -e "$MARKER" ]; then
+  log "-- apply path: skipped, $MARKER is missing (run this in the sandbox)"
+  finish
+fi
+
+log "-- apply path ($MARKER exists)"
+## ignore [chezmoi args...] - the patterns of .chezmoiignore, less the install scripts and state
+## files of the installers no flag uses (11)
+ignore() {
+  cz execute-template "$@" <"$EXP_SRC/.chezmoiignore" | grep -v -e '^[[:space:]]*$' -e '/dependencies-' | tr '\n' ' '
+}
+init_detected >/dev/null
+check "flag off: .chezmoiignore ignores .zshrc" ".zshrc " "$(ignore --override-data "$off")"
+check "flag off: not managed" "" "$(run managed --override-data "$off" | grep -x '.zshrc')"
+run apply --force --override-data "$off" >/dev/null
+check "flag off: apply does not write it" "no" "$([ -e "$EXP_DIR/dst/.zshrc" ] && echo yes || echo no)"
+
+check "flag on: .chezmoiignore has no pattern" "" "$(ignore)"
+check "flag on: managed" ".zshrc" "$(run managed | grep -x '.zshrc')"
+run apply --force >/dev/null
+check "flag on: apply writes it" "yes" "$([ -s "$EXP_DIR/dst/.zshrc" ] && echo yes || echo no)"
+check "applied file is the rendered template" "same" \
+  "$(zshrc | cmp -s - "$EXP_DIR/dst/.zshrc" && echo same || echo different)"
+check "applied file: zsh -n" "status=0" "$(zsh -n "$EXP_DIR/dst/.zshrc" 2>&1 && echo status=0)"
+check "applied file: zsh -ic exit, no output, status 0" "status=0" "$(zsh_run "$EXP_DIR/dst" exit)"
+check "flag off later: the file is ignored, not removed" "yes" \
+  "$(run apply --force --override-data "$off" >/dev/null && [ -e "$EXP_DIR/dst/.zshrc" ] && echo yes || echo no)"
+
+finish

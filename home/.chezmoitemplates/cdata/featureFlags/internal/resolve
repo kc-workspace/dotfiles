@@ -1,0 +1,99 @@
+{{- /*
+  internal: resolve one flag. Starts from _definitions.featureFlags.<flag>.default, then applies
+  _base, _dynamic.<platform>.<name>, _dynamic.<platform>.<name>/<variant> and _overrides
+  (`featureFlags.<flag>` in each); later wins. `value` is replaced; `settings` merges per key
+  (nested maps too), and a scalar or a list is replaced as a whole.
+  The spec of the definition is validated (see validateSpec), then every layer (see validate). Fails when the flag is not defined, and when it is
+  enabled while a flag in its `requires` is not (checked through the whole chain).
+  Enabled: value is not false, 0 or "".
+
+  {{ $flag := includeTemplate "cdata/featureFlags/internal/resolve" (dict "context" . "flag" "shell/zsh") | fromJson }}
+  -> {"name": "shell/zsh", "description": "...", "enabled": true, "value": true,
+      "settings": {...}, "requires": [...], "spec": {...}}
+*/ -}}
+
+{{- $usage := "cdata/featureFlags helpers need (dict \"context\" . \"flag\" \"<namespace>/<name>\")" -}}
+{{- if not (kindIs "map" .) -}}{{- fail $usage -}}{{- end -}}
+{{- $context := get . "context" -}}
+{{- $flag := get . "flag" -}}
+{{- $seen := get . "seen" | default list -}}
+{{- if or (not (kindIs "map" $context)) (not (kindIs "string" $flag)) (not $flag) -}}{{- fail $usage -}}{{- end -}}
+
+{{- $definitions := dig "_definitions" "featureFlags" dict $context -}}
+{{- if not (hasKey $definitions $flag) -}}
+  {{- fail (printf "feature flag %q is not defined: add it to _definitions.featureFlags (home/.chezmoidata/_definitions/featureFlags/<namespace>.yaml)" $flag) -}}
+{{- end -}}
+{{- $definition := get $definitions $flag | toJson | fromJson -}}
+{{- $defaultLayer := printf "_definitions.featureFlags.%s.default" $flag -}}
+{{- if not (kindIs "map" $definition) -}}
+  {{- fail (printf "feature flag %q: _definitions.featureFlags.%s must be a map { description, default, requires }" $flag $flag) -}}
+{{- end -}}
+{{- $default := get $definition "default" -}}
+{{- if or (not (kindIs "map" $default)) (not (hasKey $default "value")) -}}
+  {{- fail (printf "feature flag %q (%s) must be a map { value, settings } with a value (boolean, integer or string)" $flag $defaultLayer) -}}
+{{- end -}}
+{{- $shape := dict -}}
+{{- if kindIs "map" (get $default "settings") -}}
+  {{- $shape = get $default "settings" -}}
+{{- end -}}
+{{- $spec := dict -}}
+{{- if hasKey $definition "spec" -}}
+  {{- $spec = get $definition "spec" -}}
+  {{- includeTemplate "cdata/featureFlags/internal/validateSpec" (dict "flag" $flag "spec" $spec "shape" $shape) -}}
+  {{- includeTemplate "cdata/featureFlags/internal/validateInstallSpec" (dict "flag" $flag "spec" $spec "platforms" (keys (dig "_definitions" "platforms" dict $context) | sortAlpha)) -}}
+{{- end -}}
+
+{{- $entries := list (dict "layer" $defaultLayer "found" true "value" $default) -}}
+{{- range includeTemplate "cdata/settings/internal/layers" (dict "context" $context "path" (list "featureFlags" $flag)) | fromJson -}}
+  {{- $entries = append $entries (dict "layer" (printf "%s.featureFlags.%s" .name $flag) "found" .found "value" .value) -}}
+{{- end -}}
+
+{{- $value := false -}}
+{{- $settings := dict -}}
+{{- range $entries -}}
+  {{- if .found -}}
+    {{- includeTemplate "cdata/featureFlags/internal/validate" (dict "flag" $flag "layer" .layer "entry" .value "shape" $shape "spec" $spec) -}}
+    {{- if hasKey .value "value" -}}
+      {{- $value = get .value "value" -}}
+    {{- end -}}
+    {{- if hasKey .value "settings" -}}
+      {{- $settings = includeTemplate "cdata/settings/internal/merge" (dict "dst" $settings "src" (get .value "settings")) | fromJson -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+
+{{- $enabled := true -}}
+{{- if kindIs "bool" $value -}}
+  {{- $enabled = $value -}}
+{{- else if kindIs "string" $value -}}
+  {{- $enabled = ne $value "" -}}
+{{- else -}}
+  {{- $enabled = ne (int64 $value) 0 -}}
+{{- end -}}
+
+{{- $requires := get $definition "requires" | default list -}}
+{{- if not (kindIs "slice" $requires) -}}
+  {{- fail (printf "feature flag %q: _definitions.featureFlags.%s.requires must be a list of flag names" $flag $flag) -}}
+{{- end -}}
+{{- if $enabled -}}
+  {{- $chain := append $seen $flag -}}
+  {{- range $requires -}}
+    {{- if has . $chain -}}
+      {{- fail (printf "feature flag %q: requires is circular (%s)" $flag (join " -> " (append $chain .))) -}}
+    {{- end -}}
+    {{- $required := includeTemplate "cdata/featureFlags/internal/resolve" (dict "context" $context "flag" . "seen" $chain) | fromJson -}}
+    {{- if not $required.enabled -}}
+      {{- fail (printf "feature flag %q is enabled but requires %q, which is disabled (value: %s); enable %q or disable %q" $flag . ($required.value | toJson) . $flag) -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+
+{{- dict
+  "name" $flag
+  "description" (get $definition "description")
+  "enabled" $enabled
+  "value" $value
+  "settings" $settings
+  "requires" $requires
+  "spec" $spec
+| toJson -}}

@@ -1,0 +1,23 @@
+{{- /*
+  internal: platform, profile name and variant, as saved by `chezmoi init` in _overrides.settings.
+  They select the _dynamic layers, so they are read from _overrides only (no layer lookup).
+
+  {{ $s := includeTemplate "cdata/settings/internal/selectors" (dict "context" .) | fromJson }}
+  -> {"platform": "linux/alpine", "name": "docker", "variant": "lite"}
+*/ -}}
+
+{{- if or (not (kindIs "map" .)) (not (kindIs "map" (get . "context"))) -}}
+  {{- fail "cdata helpers need the root data: pass (dict \"context\" . ...)" -}}
+{{- end -}}
+{{- $settings := dig "_overrides" "settings" dict .context -}}
+{{- $profile := get $settings "profile" -}}
+{{- if not (kindIs "map" $profile) -}}{{- $profile = dict -}}{{- end -}}
+{{- $result := dict "platform" (get $settings "platform") "name" (get $profile "name") "variant" (get $profile "variant") -}}
+{{- $paths := dict "platform" "platform" "name" "profile.name" "variant" "profile.variant" -}}
+{{- range $key := list "platform" "name" "variant" -}}
+  {{- $value := get $result $key -}}
+  {{- if or (not (kindIs "string" $value)) (eq (toString $value) "") -}}
+    {{- fail (printf "_overrides.settings.%s is not set: run `chezmoi init` (it saves platform, profile.name and profile.variant in chezmoi.yaml)" (get $paths $key)) -}}
+  {{- end -}}
+{{- end -}}
+{{- $result | toJson -}}

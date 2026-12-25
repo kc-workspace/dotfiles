@@ -1,0 +1,6 @@
+_dynamic:
+  darwin:
+    machine: {}
+    machine/minimal: {}
+    machine/lite: {}
+    machine/full: {}

@@ -1,0 +1,25 @@
+{{- /*
+  Every defined feature flag, resolved (as helpers/get returns it), sorted by name. Returns JSON:
+  pipe to fromJson. With "enabled" true or false, only the flags in that state.
+  -> [{"name", "description", "enabled", "value", "settings": {...}, "requires": [...]}, ...]
+
+  {{ range includeTemplate "cdata/featureFlags/helpers/list" (dict "context" . "enabled" true) | fromJson }}{{ .name }}: {{ .description }}{{ end }}
+*/ -}}
+
+{{- if or (not (kindIs "map" .)) (not (kindIs "map" (get . "context"))) -}}
+  {{- fail "cdata helpers need the root data: pass (dict \"context\" . ...)" -}}
+{{- end -}}
+{{- $context := .context -}}
+{{- $filter := hasKey . "enabled" -}}
+{{- $state := get . "enabled" -}}
+{{- if and $filter (not (kindIs "bool" $state)) -}}
+  {{- fail "cdata/featureFlags/helpers/list: enabled must be true or false when given" -}}
+{{- end -}}
+{{- $flags := list -}}
+{{- range includeTemplate "cdata/featureFlags/internal/names" . | fromJson -}}
+  {{- $flag := includeTemplate "cdata/featureFlags/internal/resolve" (dict "context" $context "flag" .) | fromJson -}}
+  {{- if or (not $filter) (eq $flag.enabled $state) -}}
+    {{- $flags = append $flags $flag -}}
+  {{- end -}}
+{{- end -}}
+{{- $flags | toJson -}}
