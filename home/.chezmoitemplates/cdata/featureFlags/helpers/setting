@@ -1,13 +1,19 @@
 {{- /*
-  One setting of a feature flag, with its type kept: boolean, integer, string, a list of them, or
-  a map. `key` is the setting name, as in spec.settings ("history.size").
-  Returns JSON: pipe to fromJson. Fails when the definition has no such setting.
-  An integer comes back as int64: use (int $n) for functions that need int (until, repeat).
-  Optional `type` (boolean | integer | string | list | map, or the spec names bool | int | str)
-  fails the render when the value is another type.
+  One setting of a feature flag, with its type kept: boolean, integer, string, a list of them, or a map.
 
-  {{ $size := includeTemplate "cdata/featureFlags/helpers/setting" (dict "context" . "flag" "shell/zsh" "key" "history.size" "type" "integer") | fromJson }}
-  {{ range includeTemplate "cdata/featureFlags/helpers/setting" (dict "context" . "flag" "shell/zsh" "key" "paths") | fromJson }}...{{ end }}
+  @param {map} context - the chezmoi template data (`.`)
+  @param {string} flag - flag name, `<namespace>/<name>` ("shell/zsh")
+  @param {string} key - setting name, as in spec.settings ("history.size")
+  @param {string} [type] - expected type: boolean | integer | string | list | map (or the spec names bool | int | str)
+  @returns {json} the setting value: pipe to fromJson. An integer comes back as int64: use (int $n) for functions that
+    need int (until, repeat).
+  @throws when `key` is missing, the definition has no such setting, or the value is not `type`
+  @example
+    {{ $size := includeTemplate "cdata/featureFlags/helpers/setting"
+      (dict "context" . "flag" "shell/zsh" "key" "history.size" "type" "integer") | fromJson }}
+  @example
+    {{ range includeTemplate "cdata/featureFlags/helpers/setting" (dict "context" . "flag" "shell/zsh" "key" "paths")
+      | fromJson }}...{{ end }}
 */ -}}
 
 {{- $flag := includeTemplate "cdata/featureFlags/internal/resolve" . | fromJson -}}

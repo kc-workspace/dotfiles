@@ -1,3 +1,12 @@
+{{- /*
+  A level-2 heading comment block for a generated zshrc: two `###` lines.
+
+  @param {string} . - the heading text
+  @returns {text} the heading lines
+  @example
+    {{ includeTemplate "zshrc/helpers/h2" "mise (feature flag tools/mise)" }}
+*/ -}}
+
 ### H2-----------------------------------
 ### {{ . }}
 ### -------------------------------------

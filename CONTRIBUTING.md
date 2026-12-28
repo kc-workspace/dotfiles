@@ -292,8 +292,25 @@ The render fails, naming the feature flag and the data layer, when:
 - No hard-coded platform, profile name or profile variant checks: use `cdata/settings/helpers/`.
 - One explicit `if` block per feature flag; never loop over the feature flag list.
 - Every template helper takes `(dict "context" . ...)`.
-- A template helper starts with a doc comment (what it returns, one example), a blank line, then
-  code.
+- A template helper starts with a TSDoc-style doc comment (a summary, then `@internal`,
+  `@remarks`, `@param`, `@returns`, `@throws`, `@see`, `@example` in that order), a blank line,
+  then code. The full format is in [AGENTS.md](AGENTS.md#templates), checked by
+  `tests/source/13-helper-docs.sh`:
+
+  ```gotemplate
+  {{- /*
+    Is the feature flag enabled? Disabled when its value is false, 0 or "".
+
+    @param {map} context - the chezmoi template data (`.`)
+    @param {string} flag - flag name, `<namespace>/<name>` ("shell/zsh")
+    @returns {json} `true` / `false`: pipe to fromJson
+    @example
+      {{ if includeTemplate "cdata/featureFlags/helpers/isEnabled" (dict "context" . "flag" "shell/zsh") | fromJson }}
+        ...
+      {{ end }}
+  */ -}}
+  ```
+
 - Template helpers that return JSON are piped to `fromJson`. Integers come back as `int64`
   (`until`, `repeat` need `(int $n)`).
 
@@ -509,6 +526,8 @@ Each test, and what to do when one fails, is in
   dependencies scripts.
 - `12-release.sh`: the release workflow (triggers, publish switch, registries, tags), the next
   calendar version on temp git repositories, the dependabot docker folder.
+- `13-helper-docs.sh`: the doc comment of every template helper (summary, tags and their order,
+  width).
 
 ### kdf-verify.sh
 

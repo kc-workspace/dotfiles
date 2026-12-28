@@ -1,8 +1,10 @@
 {{- /*
-  Platform chosen at `chezmoi init`: darwin | linux/ubuntu | linux/debian | linux/alpine.
-  Returns the plain string (no fromJson).
+  Platform chosen at `chezmoi init`.
 
-  {{ if eq (includeTemplate "cdata/settings/helpers/platform" (dict "context" .)) "darwin" }}...{{ end }}
+  @param {map} context - the chezmoi template data (`.`)
+  @returns {text} darwin | linux/ubuntu | linux/debian | linux/alpine (no fromJson)
+  @example
+    {{ if eq (includeTemplate "cdata/settings/helpers/platform" (dict "context" .)) "darwin" }}...{{ end }}
 */ -}}
 
 {{- (includeTemplate "cdata/settings/internal/selectors" . | fromJson).platform -}}

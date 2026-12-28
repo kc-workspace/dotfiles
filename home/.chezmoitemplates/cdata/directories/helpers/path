@@ -1,18 +1,22 @@
 {{- /*
-  Folder of one <group>/directory flag: the config/directories setting `root` joined with the
-  flag's setting `name`, relative to $HOME, and the flag's `shortName` (terminal title prefix).
-  Returns JSON {"path": "<root>/<name>", "shortName": "<shortName>"}: pipe to fromJson. Does not
-  check whether the flag is enabled (call isEnabled first). Fails the render when:
-    root       (config/directories) is not folder names joined by one `/`, each by the rule of
-               `name` (an allowlist): so no empty segment (a leading, trailing or double `/`),
-               no `.` or `..` segment, and nothing but letters, digits, `.`, `_` and `-` (the zsh
-               title splits its entry at `:` and matches the folder with `=~`, the state file has
-               one folder per line)
+  Folder of one <group>/directory flag: the config/directories setting `root` joined with the flag's setting `name`,
+  relative to $HOME, and the flag's `shortName` (terminal title prefix). Does not check whether the flag is enabled
+  (call isEnabled first).
+
+  @param {map} context - the chezmoi template data (`.`)
+  @param {string} flag - flag name, `<group>/directory` ("kamontat/directory")
+  @returns {json} {"path": "<root>/<name>", "shortName": "<shortName>"}: pipe to fromJson
+  @throws when:
+    root       (config/directories) is not folder names joined by one `/`, each by the rule of `name` (an allowlist):
+               so no empty segment (a leading, trailing or double `/`), no `.` or `..` segment, and nothing but
+               letters, digits, `.`, `_` and `-` (the zsh title splits its entry at `:` and matches the folder with
+               `=~`, the state file has one folder per line)
     name       is not letters, digits, `.`, `_` and `-` only, or is `.` / `..`
     shortName  is not lowercase letters and digits only
-
-  {{ $dir := includeTemplate "cdata/directories/helpers/path" (dict "context" . "flag" "kamontat/directory") | fromJson }}
-  mkdir -p "$HOME"/{{ $dir.path | squote }}
+  @example
+    {{ $dir := includeTemplate "cdata/directories/helpers/path" (dict "context" . "flag" "kamontat/directory")
+      | fromJson }}
+    mkdir -p "$HOME"/{{ $dir.path | squote }}
 */ -}}
 
 {{- $context := .context -}}

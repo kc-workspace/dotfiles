@@ -1,12 +1,16 @@
 {{- /*
-  The data lines of ~/.local/share/kdf/dependencies-apt.txt: one package per entry of
-  cdata/dependencies/helpers/list for apt, "<package>  # flag: <flag>" (with " (extrepo: <repo>)"
-  when the package comes from an extrepo repository), each ending with a newline. Nothing while no
-  enabled flag installs with apt. The state file shows these lines;
-  run_onchange_after_dependencies-apt.sh.tmpl keeps their sha256sum, so the script runs again
-  exactly when they change. Returns plain text (no fromJson).
+  The data lines of ~/.local/share/kdf/dependencies-apt.txt: one line per entry of cdata/dependencies/helpers/list for
+  apt.
 
-  ## dependencies hash: {{ includeTemplate "cdata/dependencies/helpers/apt" (dict "context" .) | sha256sum }}
+  @remarks
+    The state file shows these lines; run_onchange_after_dependencies-apt.sh.tmpl keeps their sha256sum, so the script
+    runs again exactly when they change.
+  @param {map} context - the chezmoi template data (`.`)
+  @returns {text} "<package>  # flag: <flag>" lines (with " (extrepo: <repo>)" when the package comes from an extrepo
+    repository), each ending with a newline; nothing while no enabled flag installs with apt
+  @see cdata/dependencies/helpers/list
+  @example
+    ## dependencies hash: {{ includeTemplate "cdata/dependencies/helpers/apt" (dict "context" .) | sha256sum }}
 */ -}}
 
 {{- range includeTemplate "cdata/dependencies/helpers/list" (dict "context" .context "installer" "apt") | fromJson -}}

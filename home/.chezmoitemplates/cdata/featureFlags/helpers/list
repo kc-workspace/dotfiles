@@ -1,9 +1,15 @@
 {{- /*
-  Every defined feature flag, resolved (as helpers/get returns it), sorted by name. Returns JSON:
-  pipe to fromJson. With "enabled" true or false, only the flags in that state.
-  -> [{"name", "description", "enabled", "value", "settings": {...}, "requires": [...]}, ...]
+  Every defined feature flag, resolved (as helpers/get returns it), sorted by name.
 
-  {{ range includeTemplate "cdata/featureFlags/helpers/list" (dict "context" . "enabled" true) | fromJson }}{{ .name }}: {{ .description }}{{ end }}
+  @param {map} context - the chezmoi template data (`.`)
+  @param {bool} [enabled] - true or false: only the flags in that state
+  @returns {json} [{"name", "description", "enabled", "value", "settings": {...}, "requires": [...]}, ...]: pipe to
+    fromJson
+  @see cdata/featureFlags/helpers/get
+  @example
+    {{ range includeTemplate "cdata/featureFlags/helpers/list" (dict "context" . "enabled" true) | fromJson }}
+      {{ .name }}: {{ .description }}
+    {{ end }}
 */ -}}
 
 {{- if or (not (kindIs "map" .)) (not (kindIs "map" (get . "context"))) -}}

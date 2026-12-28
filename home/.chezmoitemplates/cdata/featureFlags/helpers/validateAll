@@ -1,14 +1,19 @@
 {{- /*
-  Check every flag name in _definitions (<namespace>/<name>, usable as a directory) and every
-  `featureFlags` entry of every layer, active or not: _definitions (each definition,
-  internal/definition, and its defaults), _base, every _dynamic.<platform>.<layer> and
-  _overrides. Each flag name must be defined in _definitions.featureFlags and each entry must
-  pass the spec of the definition (internal/validate). Fails the render naming the flag and the
-  layer; renders nothing.
-  Called once from .chezmoiignore (marker-present branch), so apply / diff / status / managed
-  all run it; a single template does not need to call it.
+  Check every flag name in _definitions (<namespace>/<name>, usable as a directory) and every `featureFlags` entry of
+  every layer, active or not.
 
-  {{ includeTemplate "cdata/featureFlags/helpers/validateAll" (dict "context" .) }}
+  @remarks
+    The layers: _definitions (each definition, internal/definition, and its defaults), _base, every
+    _dynamic.<platform>.<layer> and _overrides. Each flag name must be defined in _definitions.featureFlags and each
+    entry must pass the spec of the definition (internal/validate). Called once from .chezmoiignore (marker-present
+    branch), so apply / diff / status / managed all run it; a single template does not need to call it.
+  @param {map} context - the chezmoi template data (`.`)
+  @returns {none}
+  @throws naming the flag and the layer, on the first entry that does not pass
+  @see cdata/featureFlags/internal/definition
+  @see cdata/featureFlags/internal/validate
+  @example
+    {{ includeTemplate "cdata/featureFlags/helpers/validateAll" (dict "context" .) }}
 */ -}}
 
 {{- if or (not (kindIs "map" .)) (not (kindIs "map" (get . "context"))) -}}

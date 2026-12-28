@@ -1,13 +1,19 @@
 {{- /*
   Global setting `settings.<key>`, resolved through the layers
   (_base < _dynamic.<platform>.<name> < _dynamic.<platform>.<name>/<variant> < _overrides).
-  Maps merge per key; scalars and lists are replaced by the later layer.
-  `key` is a dotted string ("profile.name") or a list of keys. Returns JSON: pipe to fromJson.
-  Fails when no layer sets the key, unless `default` is given.
-  An integer comes back as int64: use (int $n) for functions that need int (until, repeat).
 
-  {{ $name := includeTemplate "cdata/settings/helpers/get" (dict "context" . "key" "profile.name") | fromJson }}
-  {{ $x := includeTemplate "cdata/settings/helpers/get" (dict "context" . "key" "some.key" "default" 10) | fromJson }}
+  @remarks
+    Maps merge per key; scalars and lists are replaced by the later layer.
+  @param {map} context - the chezmoi template data (`.`)
+  @param {string|list} key - a dotted string ("profile.name") or a list of keys
+  @param {any} [default] - the value when no layer sets the key
+  @returns {json} the value: pipe to fromJson. An integer comes back as int64: use (int $n) for functions that need int
+    (until, repeat).
+  @throws when no layer sets the key and `default` is not given
+  @example
+    {{ $name := includeTemplate "cdata/settings/helpers/get" (dict "context" . "key" "profile.name") | fromJson }}
+  @example
+    {{ $x := includeTemplate "cdata/settings/helpers/get" (dict "context" . "key" "some.key" "default" 10) | fromJson }}
 */ -}}
 
 {{- if not (kindIs "map" .) -}}{{- fail "cdata helpers need the root data: pass (dict \"context\" . ...)" -}}{{- end -}}

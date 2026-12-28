@@ -1,8 +1,11 @@
 {{- /*
-  internal: names of every flag defined in _definitions.featureFlags, sorted. Returns JSON: pipe
-  to fromJson.
+  Names of every flag defined in _definitions.featureFlags, sorted.
 
-  {{ $names := includeTemplate "cdata/featureFlags/internal/names" (dict "context" .) | fromJson }}
+  @internal
+  @param {map} context - the chezmoi template data (`.`)
+  @returns {json} a list of flag names: pipe to fromJson
+  @example
+    {{ $names := includeTemplate "cdata/featureFlags/internal/names" (dict "context" .) | fromJson }}
 */ -}}
 
 {{- if or (not (kindIs "map" .)) (not (kindIs "map" (get . "context"))) -}}

@@ -1,19 +1,28 @@
 {{- /*
-  internal: resolve one flag. Starts from the defaults in _definitions.featureFlags.<flag>.spec
-  (spec.value.default, spec.settings.<setting name>.default), then applies
-  _base, _dynamic.<platform>.<name>, _dynamic.<platform>.<name>/<variant> and _overrides
-  (`featureFlags.<flag>` in each); later wins. `value` is replaced; `settings` merges per
-  setting name, and each setting (a scalar, a list or a map) is replaced as a whole. Inside one
-  layer chezmoi has already merged maps deep (several data files; _overrides in chezmoi.yaml and
-  --override-data): a map setting set twice there is the union of both.
-  The definition is checked (see definition), then every layer, the defaults first (see validate).
-  Fails when the flag is not defined, and when it is
-  enabled while a flag in its `requires` is not (checked through the whole chain).
-  Enabled: value is not false, 0 or "".
+  Resolve one feature flag: its merged value and settings, and whether it is enabled (value is not false, 0 or "").
 
-  {{ $flag := includeTemplate "cdata/featureFlags/internal/resolve" (dict "context" . "flag" "shell/zsh") | fromJson }}
-  -> {"name": "shell/zsh", "description": "...", "enabled": true, "value": true,
-      "settings": {...}, "requires": [...], "spec": {...}}
+  @internal
+  @remarks
+    Starts from the defaults in _definitions.featureFlags.<flag>.spec (spec.value.default,
+    spec.settings.<setting name>.default), then applies _base, _dynamic.<platform>.<name>,
+    _dynamic.<platform>.<name>/<variant> and _overrides (`featureFlags.<flag>` in each); later wins. `value` is
+    replaced; `settings` merges per setting name, and each setting (a scalar, a list or a map) is replaced as a whole.
+    Inside one layer chezmoi has already merged maps deep (several data files; _overrides in chezmoi.yaml and
+    --override-data): a map setting set twice there is the union of both.
+    The definition is checked (see definition), then every layer, the defaults first (see validate).
+  @param {map} context - the chezmoi template data (`.`)
+  @param {string} flag - flag name, `<namespace>/<name>` ("shell/zsh")
+  @param {list} [seen] - the flags already on the `requires` chain (set by the recursive call)
+  @returns {json} {"name", "description", "enabled", "value", "settings", "requires", "spec"}: pipe to fromJson
+  @throws when the flag is not defined, a layer does not pass, or the flag is enabled while a flag in its `requires` is
+    not (checked through the whole chain)
+  @see cdata/featureFlags/internal/definition
+  @see cdata/featureFlags/internal/validate
+  @example
+    {{ $flag := includeTemplate "cdata/featureFlags/internal/resolve" (dict "context" . "flag" "shell/zsh")
+      | fromJson }}
+    -> {"name": "shell/zsh", "description": "...", "enabled": true, "value": true,
+        "settings": {...}, "requires": [...], "spec": {...}}
 */ -}}
 
 {{- $usage := "cdata/featureFlags helpers need (dict \"context\" . \"flag\" \"<namespace>/<name>\")" -}}

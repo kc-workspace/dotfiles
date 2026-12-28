@@ -1,16 +1,26 @@
 {{- /*
-  Content file of a feature flag: home/.featureFlags/<flag>/<name>, where the flag name is the
-  directory (shell/zsh -> .featureFlags/shell/zsh/). Returns the text as is (no fromJson).
-  Renders nothing while the flag is disabled. `name` has no extension; the first match wins:
-    <name>.tmpl   rendered as a template with the root data as `.`
-    <name>.txt    included as is
-    <name>        included as is
-  The flag directory is flat: group files with a name prefix (general-alias, cleanup-env), not
-  with directories. Fails when the flag is not defined, when `name` has a directory or an
-  extension, and when no file matches (with "optional" true: renders nothing instead).
+  Content file of a feature flag: home/.featureFlags/<flag>/<name>, where the flag name is the directory (shell/zsh ->
+  .featureFlags/shell/zsh/). Renders nothing while the flag is disabled.
 
-  {{ includeTemplate "cdata/featureFlags/helpers/content" (dict "context" . "flag" "shell/zsh" "name" "general-history") }}
-  {{ includeTemplate "cdata/featureFlags/helpers/content" (dict "context" . "flag" "shell/zsh" "name" "verify" "optional" true) }}
+  @remarks
+    `name` has no extension; the first match wins:
+      <name>.tmpl   rendered as a template with the root data as `.`
+      <name>.txt    included as is
+      <name>        included as is
+    The flag directory is flat: group files with a name prefix (general-alias, cleanup-env), not with directories.
+  @param {map} context - the chezmoi template data (`.`)
+  @param {string} flag - flag name, `<namespace>/<name>` ("shell/zsh")
+  @param {string} name - file name, without directory or extension ("general-history")
+  @param {bool} [optional] - true: render nothing instead of failing when no file matches
+  @returns {text} the file text as is (no fromJson)
+  @throws when the flag is not defined, when `name` has a directory or an extension, and when no file matches (unless
+    `optional`)
+  @example
+    {{ includeTemplate "cdata/featureFlags/helpers/content"
+      (dict "context" . "flag" "shell/zsh" "name" "general-history") }}
+  @example
+    {{ includeTemplate "cdata/featureFlags/helpers/content"
+      (dict "context" . "flag" "shell/zsh" "name" "verify" "optional" true) }}
 */ -}}
 
 {{- $flag := includeTemplate "cdata/featureFlags/internal/resolve" . | fromJson -}}

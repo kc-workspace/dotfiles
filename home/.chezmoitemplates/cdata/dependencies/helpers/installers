@@ -1,10 +1,15 @@
 {{- /*
-  The installers of the current platform, in the order `true` tries them
-  (_definitions.platforms.<platform>.installers). With "used" true: only those that at least one
-  enabled flag installs with (cdata/dependencies/helpers/list), same order. Returns JSON: pipe to
-  fromJson.
+  The installers of the current platform, in the order `true` tries them (_definitions.platforms.<platform>.installers).
 
-  {{ range includeTemplate "cdata/dependencies/helpers/installers" (dict "context" . "used" true) | fromJson }}{{ . }}{{ end }}
+  @param {map} context - the chezmoi template data (`.`)
+  @param {bool} [used] - true: only the installers that at least one enabled flag installs with
+    (cdata/dependencies/helpers/list), in the same order
+  @returns {json} a list of installer names: pipe to fromJson
+  @see cdata/dependencies/internal/installers
+  @example
+    {{ range includeTemplate "cdata/dependencies/helpers/installers" (dict "context" . "used" true) | fromJson }}
+      {{ . }}
+    {{ end }}
 */ -}}
 
 {{- $installers := includeTemplate "cdata/dependencies/internal/installers" . | fromJson -}}

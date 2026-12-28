@@ -1,19 +1,25 @@
 {{- /*
-  internal: check spec.settings of a definition and return the default of each setting, by the
-  same keys. Fails the render with the flag and the key; returns JSON: pipe to fromJson.
-    path  dotted path of spec.settings in the data (_definitions.featureFlags.<flag>.spec.settings)
-    spec  the map to check: <key>: a setting { type, default, choices?, items? }
-  A key is a setting name: 1 to 3 parts joined by a dot ("keymap", "history.size"); the parts
-  before the last one name the setting group. A setting name cannot also be a setting group
-  ("title" and "title.mode").
-  A setting is { type, default, choices?, items? }:
-    type     bool | int | str | list | map
-    choices  int, str only: a list of the allowed values, or a map from allowed value to its fixed
-             data (needs type str); see validateChoices
-    items    list and map only (required): bool | int | str, the type of each item (a map's keys
-             are free strings without a dot)
+  Check spec.settings of a definition and return the default of each setting, by the same keys.
 
-  {{ $defaults := includeTemplate "cdata/featureFlags/internal/definitionSettings" (dict "flag" "shell/zsh" "path" $path "spec" $spec) | fromJson }}
+  @internal
+  @remarks
+    A key is a setting name: 1 to 3 parts joined by a dot ("keymap", "history.size"); the parts before the last one
+    name the setting group. A setting name cannot also be a setting group ("title" and "title.mode").
+    A setting is { type, default, choices?, items? }:
+      type     bool | int | str | list | map
+      choices  int, str only: a list of the allowed values, or a map from allowed value to its fixed data (needs type
+               str); see validateChoices
+      items    list and map only (required): bool | int | str, the type of each item (a map's keys are free strings
+               without a dot)
+  @param {string} flag - flag name, `<namespace>/<name>`
+  @param {string} path - dotted path of spec.settings in the data (_definitions.featureFlags.<flag>.spec.settings)
+  @param {map} spec - the map to check: <key>: a setting { type, default, choices?, items? }
+  @returns {json} {"<setting name>": <default>, ...}: pipe to fromJson
+  @throws with the flag and the key, on the first setting that does not pass
+  @see cdata/featureFlags/internal/validateChoices
+  @example
+    {{ $defaults := includeTemplate "cdata/featureFlags/internal/definitionSettings"
+      (dict "flag" "shell/zsh" "path" $path "spec" $spec) | fromJson }}
 */ -}}
 
 {{- $flag := .flag -}}

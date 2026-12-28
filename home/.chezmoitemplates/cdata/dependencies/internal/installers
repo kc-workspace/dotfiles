@@ -1,9 +1,12 @@
 {{- /*
-  internal: the installers of the current platform, in order
-  (_definitions.platforms.<platform>.installers). Fails when the platform has no list.
-  Returns JSON: pipe to fromJson.
+  The installers of the current platform, in order (_definitions.platforms.<platform>.installers).
 
-  {{ $installers := includeTemplate "cdata/dependencies/internal/installers" (dict "context" .) | fromJson }}
+  @internal
+  @param {map} context - the chezmoi template data (`.`)
+  @returns {json} a list of installer names: pipe to fromJson
+  @throws when the platform has no list
+  @example
+    {{ $installers := includeTemplate "cdata/dependencies/internal/installers" (dict "context" .) | fromJson }}
 */ -}}
 
 {{- if or (not (kindIs "map" .)) (not (kindIs "map" (get . "context"))) -}}
