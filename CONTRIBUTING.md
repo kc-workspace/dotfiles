@@ -330,7 +330,8 @@ The render fails, naming the feature flag and the data layer, when:
   flat, keyed by setting name: `index $flag.settings "history.size"`, not `.settings.history.size`
   (or use `setting`).
 - `isEnabled`, `value`: whether it is an enabled flag, its flag value.
-- `setting`: one flag setting by setting name (`history.size`); `type` makes it fail on another
+- `setting`: one flag setting by setting name (`history.size`); `type` (`boolean`, `integer`,
+  `string`, `list`, `map`, or the flag spec names `bool`, `int`, `str`) makes it fail on another
   type.
 - `spec`: fixed data of the current choice from map `choices` in the flag spec. Empty for list
   `choices` or a disabled flag. Fails when the key has no `choices`.

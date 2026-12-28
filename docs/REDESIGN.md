@@ -138,7 +138,12 @@ _definitions:
           keymap:
             type: str
             default: auto
-            choices: [auto, emacs, vi]
+            choices:          # a list, or a map from each choice to its fixed data
+              auto: {}
+              emacs:
+                bindkey: -e
+              vi:
+                bindkey: -v
           history.shared:     # setting name history.shared, in the setting group history
             type: bool
             default: true
@@ -210,7 +215,7 @@ all but `content` return JSON, so pipe to `fromJson`):
 | `cdata/featureFlags/helpers/get` | `{name, description, enabled, value, settings, requires, spec}` |
 | `cdata/featureFlags/helpers/isEnabled` | `true` / `false` |
 | `cdata/featureFlags/helpers/value` | the value |
-| `cdata/featureFlags/helpers/setting` (`"key" "<key>"`, optional `"type" "boolean\|integer\|string\|list\|map"`) | one setting by setting name (`history.size`); a list stays a list; fails on another type when `type` is given |
+| `cdata/featureFlags/helpers/setting` (`"key" "<key>"`, optional `"type" "boolean\|integer\|string\|list\|map"`, or `bool\|int\|str`) | one setting by setting name (`history.size`); a list stays a list; fails on another type when `type` is given |
 | `cdata/featureFlags/helpers/spec` (`"key" "value"` or `"key" "settings.<setting name>"`) | fixed data of the current choice of map choices; nothing for list choices or an off value ([Flag spec](#flag-spec)) |
 | `cdata/featureFlags/helpers/content` (`"name" "<file without extension>"`) | plain text of a content file of the flag; nothing while the flag is disabled |
 

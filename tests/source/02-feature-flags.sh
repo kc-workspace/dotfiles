@@ -107,6 +107,7 @@ _definitions:
           title.mode: {type: str, default: a}
     test/bad-setting-nested: {spec: {value: {type: bool, default: false}, settings: {group: {a: {type: int, default: 1}}}}}
     test/bad-setting-nested-scalar: {spec: {value: {type: bool, default: false}, settings: {history: {size: 1000}}}}
+    test/bad-setting-typo: {spec: {value: {type: bool, default: false}, settings: {mode: {tpye: str, defualt: a}}}}
     test/bad-setting-no-type: {spec: {value: {type: bool, default: false}, settings: {labels: {items: int, default: {a: 1}}}}}
     ## an empty `requires:` (null) is no requirement
     test/requires-null: {requires: null, spec: {value: {type: bool, default: true}}}
@@ -421,7 +422,8 @@ def_fails "a setting name with an empty part" test/bad-setting-empty-part '.spec
 def_fails "a setting name with more than 3 parts" test/bad-setting-deep '.spec.settings.a.b.c.d): a setting name is 1 to 3 parts joined by a dot'
 def_fails "a setting name is not also a setting group" test/bad-setting-group-clash '.spec.settings.title): a setting name cannot also be a setting group ("title.mode")'
 def_fails "a nested map is not a setting group" test/bad-setting-nested '.spec.settings.group) is a setting group, not a setting; write each setting with its dotted name (group.a)'
-def_fails "a nested map of plain values is not a setting group" test/bad-setting-nested-scalar '.spec.settings.history) is a setting group, not a setting; write each setting with its dotted name (history.size)'
+def_fails "a nested map of plain values: unknown key" test/bad-setting-nested-scalar '.spec.settings.history): unknown key "size" (allowed: type, default, choices, items)'
+def_fails "a typo in a setting key is an unknown key, not a setting group" test/bad-setting-typo '.spec.settings.mode): unknown key "defualt" (allowed: type, default, choices, items)'
 def_fails "a setting without a type gets no dotted-name hint" test/bad-setting-no-type '.spec.settings.labels): type must be bool, int, str, list or map, got null'
 def_fails "empty settings" test/bad-settings-empty '.spec.settings) is empty: define at least one setting (or drop the key)'
 def_fails "a list setting has no choices" test/bad-list-choices '.spec.settings.names): a list setting has no choices (choices are for int and str)'

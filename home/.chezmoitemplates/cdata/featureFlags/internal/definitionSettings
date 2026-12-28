@@ -42,14 +42,15 @@
   {{- if not (kindIs "map" $node) -}}
     {{- fail (printf "%s must be a setting { type, default }, got %s: %s" $at (includeTemplate $typeOf $node) ($node | toJson)) -}}
   {{- end -}}
-  {{- /* no key of a setting at all: likely a setting group written as a nested map */ -}}
-  {{- $isSetting := false -}}
-  {{- range $name, $_ := $node -}}
-    {{- if has $name (list "type" "default" "choices" "items") -}}
-      {{- $isSetting = true -}}
+  {{- /* every value a map: a setting group written as a nested map (a typo in a key of a
+    setting falls through to "unknown key") */ -}}
+  {{- $isGroup := not (empty $node) -}}
+  {{- range $_, $child := $node -}}
+    {{- if not (kindIs "map" $child) -}}
+      {{- $isGroup = false -}}
     {{- end -}}
   {{- end -}}
-  {{- if and $node (not $isSetting) -}}
+  {{- if $isGroup -}}
     {{- fail (printf "%s is a setting group, not a setting; write each setting with its dotted name (%s.%s)" $at $key (keys $node | sortAlpha | first)) -}}
   {{- end -}}
   {{- range $name, $_ := $node -}}
