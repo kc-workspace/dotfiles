@@ -13,16 +13,20 @@ YAML
 ## one map split over two .chezmoidata files (read in name order)
 write src/.chezmoidata/split-a.yaml <<'YAML'
 split: { m: { a: first } }
+## a dotted key stays one key in every data source
+dotted: { a.b: chezmoidata }
 YAML
 write src/.chezmoidata/split-b.yaml <<'YAML'
 split: { m: { b: second } }
 YAML
 write chezmoi.yaml <<'YAML'
 data:
+  dottedConfig: { a.b: config }
   list: [c1]
   map: { a: config, nested: { x: config } }
 YAML
 write override.yaml <<'YAML'
+dottedOverride: { a.b: override }
 list: [o1]
 map: { b: override, nested: { y: override } }
 YAML
@@ -38,5 +42,8 @@ check "override map merges deep with lower layers" \
   "$(render '{{ .map | toJson }}' --override-data-file "$EXP_DIR/override.yaml")"
 check ".chezmoidata files merge their maps deep" '{"m":{"a":"first","b":"second"}}' \
   "$(render '{{ .split | toJson }}')"
+check "dotted keys stay unsplit (.chezmoidata, config data, --override-data-file)" \
+  '{"a.b":"chezmoidata"} {"a.b":"config"} {"a.b":"override"}' \
+  "$(render '{{ .dotted | toJson }} {{ .dottedConfig | toJson }} {{ .dottedOverride | toJson }}' --override-data-file "$EXP_DIR/override.yaml")"
 
 finish

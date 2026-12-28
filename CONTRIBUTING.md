@@ -219,7 +219,7 @@ _definitions:
               auto: {}
               vi:
                 bindkey: -v
-          ## a dotted setting name: the setting group history, the flag setting size
+          ## the setting name history.size, in the setting group history
           history.size:
             type: int
             default: 1000

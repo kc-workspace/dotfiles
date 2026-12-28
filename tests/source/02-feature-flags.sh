@@ -106,6 +106,10 @@ _definitions:
           title: {type: str, default: a}
           title.mode: {type: str, default: a}
     test/bad-setting-nested: {spec: {value: {type: bool, default: false}, settings: {group: {a: {type: int, default: 1}}}}}
+    test/bad-setting-nested-scalar: {spec: {value: {type: bool, default: false}, settings: {history: {size: 1000}}}}
+    test/bad-setting-no-type: {spec: {value: {type: bool, default: false}, settings: {labels: {items: int, default: {a: 1}}}}}
+    ## an empty `requires:` (null) is no requirement
+    test/requires-null: {requires: null, spec: {value: {type: bool, default: true}}}
     test/bad-no-spec: {description: x}
     test/bad-requires-string: {requires: test/plain, spec: {value: {type: bool, default: false}}}
     test/bad-requires-item: {requires: [1], spec: {value: {type: bool, default: false}}}
@@ -260,6 +264,9 @@ check "setting: list" "[a b] slice" "$(kind setting test/plain '"key" "items"')"
 check "setting: list items can be ranged" "a,b," \
   "$(render "{{ range $(call setting test/plain '"key" "items"') | fromJson }}{{ . }},{{ end }}")"
 check "setting: type check passes" "1" "$(render "{{ $(call setting test/plain '"key" "count" "type" "integer"') }}")"
+check "setting: type takes the spec names too" "1" "$(render "{{ $(call setting test/plain '"key" "count" "type" "int"') }}")"
+check_fails "setting: a spec name checks the type too" 'feature flag "test/plain": setting "count" must be string here, got integer: 1' \
+  "{{ $(call setting test/plain '"key" "count" "type" "str"') }}"
 
 log ""
 log "-- validation: the render fails and names the flag, the layer and the allowed forms"
@@ -330,6 +337,7 @@ check "requires: passes when the required flag is enabled" "true" \
 check_fails "requires: checked through the chain" 'feature flag "test/needs" is enabled but requires "test/plain"' \
   "{{ $(call isEnabled test/needs-chain) }}"
 check "requires: not checked while the flag is disabled" "false" "$(render "{{ $(call isEnabled test/needs-off) }}")"
+check "requires: empty (null) is no requirement" "true" "$(render "{{ $(call isEnabled test/requires-null) }}")"
 check_fails "requires: circular" 'requires is circular (test/loop-a -> test/loop-b -> test/loop-a)' \
   "{{ $(call isEnabled test/loop-a) }}"
 check_fails "setting helper: unknown key" 'feature flag "test/plain" has no setting "nope" (defined: count, from, items, on)' \
@@ -412,7 +420,9 @@ def_fails "a setting is a map" test/bad-setting-scalar '.spec.settings.mode) mus
 def_fails "a setting name with an empty part" test/bad-setting-empty-part '.spec.settings.a..b): a setting name is 1 to 3 parts joined by a dot ("keymap", "history.size")'
 def_fails "a setting name with more than 3 parts" test/bad-setting-deep '.spec.settings.a.b.c.d): a setting name is 1 to 3 parts joined by a dot'
 def_fails "a setting name is not also a setting group" test/bad-setting-group-clash '.spec.settings.title): a setting name cannot also be a setting group ("title.mode")'
-def_fails "a nested map is not a setting group" test/bad-setting-nested '.spec.settings.group) is a nested map; a setting group is not a map, write each setting with its dotted name (group.a)'
+def_fails "a nested map is not a setting group" test/bad-setting-nested '.spec.settings.group) is a setting group, not a setting; write each setting with its dotted name (group.a)'
+def_fails "a nested map of plain values is not a setting group" test/bad-setting-nested-scalar '.spec.settings.history) is a setting group, not a setting; write each setting with its dotted name (history.size)'
+def_fails "a setting without a type gets no dotted-name hint" test/bad-setting-no-type '.spec.settings.labels): type must be bool, int, str, list or map, got null'
 def_fails "empty settings" test/bad-settings-empty '.spec.settings) is empty: define at least one setting (or drop the key)'
 def_fails "a list setting has no choices" test/bad-list-choices '.spec.settings.names): a list setting has no choices (choices are for int and str)'
 def_fails "a list setting needs items" test/bad-list-no-items '.spec.settings.names): a list setting needs items, the type of each item: bool, int or str, got null'

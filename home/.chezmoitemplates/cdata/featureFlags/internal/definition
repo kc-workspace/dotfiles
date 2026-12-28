@@ -31,8 +31,9 @@
   {{- end -}}
 {{- end -}}
 
-{{- if hasKey $definition "requires" -}}
-  {{- $requires := get $definition "requires" -}}
+{{- /* an empty `requires:` (null) is no requirement, as in resolve */ -}}
+{{- $requires := dig "requires" nil $definition -}}
+{{- if not (kindIs "invalid" $requires) -}}
   {{- if not (kindIs "slice" $requires) -}}
     {{- fail (printf "%s: requires must be a list of flag names, got %s: %s" $where (includeTemplate $typeOf $requires) ($requires | toJson)) -}}
   {{- end -}}

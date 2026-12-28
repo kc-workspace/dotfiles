@@ -139,7 +139,7 @@ _definitions:
             type: str
             default: auto
             choices: [auto, emacs, vi]
-          history.shared:     # setting name: setting group history, setting shared
+          history.shared:     # setting name history.shared, in the setting group history
             type: bool
             default: true
           history.size:
