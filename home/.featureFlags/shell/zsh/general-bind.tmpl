@@ -1,5 +1,5 @@
 {{- $keymap := includeTemplate "cdata/featureFlags/helpers/setting" (dict "context" . "flag" "shell/zsh" "key" "keymap" "type" "string") | fromJson -}}
-{{- /* the spec of keymap (_definitions) allows auto, emacs and vi; .bindkey is the option of each */ -}}
+{{- /* the choices of keymap (_definitions) are auto, emacs and vi; .bindkey is the option of each */ -}}
 {{- $bind := includeTemplate "cdata/featureFlags/helpers/spec" (dict "context" . "flag" "shell/zsh" "key" "settings.keymap") | fromJson -}}
 {{- $keys := dict -}}
 {{- $_ := set $keys "^[[C" "vi-forward-char" -}}{{/* arrow-right */}}

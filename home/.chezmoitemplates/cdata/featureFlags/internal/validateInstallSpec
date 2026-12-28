@@ -1,23 +1,24 @@
 {{- /*
   internal: check the reserved data keys of the methods of an install flag (tools/*, apps/*,
-  packages/*): in _definitions.featureFlags.<flag>.spec.value.<method>, a map may carry
+  packages/*): in _definitions.featureFlags.<flag>.spec.value.choices.<method>, a map may carry
   `excludePlatforms` (a non-empty list of platform names, each a key of _definitions.platforms:
   where the method does not work) and `excludeReason` (a string that says why); each needs the other.
   Renders nothing for any other flag; fails the render naming the flag and the method.
-  Called next to validateSpec by resolve and validateAll, so it runs for every defined flag,
-  enabled or not; cdata/dependencies/helpers/method reads the keys.
+  Called by internal/definition, so it runs for every defined flag, enabled or not;
+  cdata/dependencies/helpers/method reads the keys.
+    choices    spec.value.choices of the flag
     platforms  the names of _definitions.platforms (sorted)
 
-  {{ includeTemplate "cdata/featureFlags/internal/validateInstallSpec" (dict "flag" "tools/neovim" "spec" $spec "platforms" $platforms) }}
+  {{ includeTemplate "cdata/featureFlags/internal/validateInstallSpec" (dict "flag" "tools/neovim" "choices" $choices "platforms" $platforms) }}
 */ -}}
 
 {{- $flag := .flag -}}
 {{- $platforms := .platforms -}}
-{{- $value := get (.spec | default dict) "value" -}}
+{{- $value := .choices -}}
 {{- if and (regexMatch "^(tools|apps|packages)/" $flag) (kindIs "map" $value) -}}
   {{- range $method, $data := $value -}}
     {{- if kindIs "map" $data -}}
-      {{- $where := printf "feature flag %q (_definitions.featureFlags.%s.spec.value.%s)" $flag $flag $method -}}
+      {{- $where := printf "feature flag %q (_definitions.featureFlags.%s.spec.value.choices.%s)" $flag $flag $method -}}
       {{- $hasList := hasKey $data "excludePlatforms" -}}
       {{- $hasReason := hasKey $data "excludeReason" -}}
       {{- if and $hasList (not $hasReason) -}}

@@ -69,26 +69,35 @@ flag is enabled) and their cases to `tests/source/06-apply-verify.sh`.
 - Define a flag only when something reads it. No definitions or layer entries for flags that are
   not built yet.
 - A flag is `{value, settings}`. `value` is a boolean, integer or string. A setting is one of those,
-  a list of them (scalars only, no maps in a list), or a map of settings nested at most 2 levels
-  below `settings`. Group related settings in a map (`history.size`, `title.mode`); read them with
-  a dotted key.
+  a list of them, or a map of them (scalars only inside, keys without a dot). A setting name is 1
+  to 3 parts joined by a dot; related settings share a setting group, the parts before the last
+  (`history.size`, `title.mode`). The spec, every layer and `helpers/setting` use the same dotted
+  name, never a nested map, and a setting name is never also a setting group.
+- The definition declares the value and every setting in `spec`, the only place for defaults:
+  `spec.value` is `{type: bool | int | str, default, choices?}`; a setting under `spec.settings`
+  is `{type: bool | int | str | list | map, default, choices?, items?}` (`items`: the type of each
+  item of a `list` or `map`, required there).
 - Name a list setting in the plural (`paths`, `pathPrefixes`), a single value in the singular
   (`keymap`, `size`). A choice is a string setting with named values (`title.mode: none | path`),
-  not a boolean, when more values may follow. List the named values in the flag's `spec` (only in
-  `_definitions`): a list, or a map when each value carries fixed data.
-- A scalar setting keeps the type of its default in every layer.
+  not a boolean, when more values may follow. List the named values in its `choices` (only in
+  `_definitions`): a list, or a map when each value carries fixed data (needs `type: str`).
+- A setting keeps its declared type in every layer.
 - Disabled when `value` is `false`, `0` or `""`; enabled otherwise.
-- Later layer wins: `default` < `_base` < `_dynamic.<platform>.<name>` <
-  `_dynamic.<platform>.<name>/<variant>` < `_overrides`. Maps merge per key; scalars and lists are
-  replaced.
+- Later layer wins: the `spec` defaults < `_base` < `_dynamic.<platform>.<name>` <
+  `_dynamic.<platform>.<name>/<variant>` < `_overrides`. `settings` merges per setting name; each
+  setting (a scalar, a list or a map) is replaced as a whole by a later layer. Inside one layer
+  chezmoi has already merged maps deep (the data files of a layer; `_overrides` in `chezmoi.yaml`
+  and `--override-data`), so a map setting set twice there is the union of both
+  (`tests/chezmoi/02-merge-maps-and-lists.sh`).
 - A flag name is `<namespace>/<name>` (lowercase letters, digits, `-`). It is also a directory
   name, so it must work on Windows: never `:` or other characters outside that set.
 - The namespace is a topic for a generic flag (`shell/zsh`, `vcs/git`), and the group's name for a
   flag specific to a person or an organization (`<group-name>/<name>`: `kamontat/git`,
   `kamontat/ssh`, `smartertravel/aws`).
 - A `tools/*`, `apps/*` or `packages/*` flag is an install flag: its value is the install method
-  (`true` picks the first installer of the platform it supports, a string names one) and its
-  `spec.value` is a map from each supported method to the package for it. It adds its own `if`
+  (`true` picks the first installer of the platform it supports, a string names one): its
+  `spec.value` has `type: str` and `choices`, a map from each supported method to the package for
+  it. It adds its own `if`
   block to `cdata/dependencies/helpers/list` and a verify file that checks the installed command.
   Install scripts stay `run_onchange_after_dependencies-<installer>.sh`, and each platform's
   installers stay in sort order (system installer first), so the scripts run in that order.

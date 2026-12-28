@@ -1,0 +1,25 @@
+{{- /*
+  internal: is a value allowed by the choices of a spec (spec.value.choices,
+  spec.settings.<key>.choices)? A list allows its items (same type and value: 2 is not "2"); a map
+  allows its keys, which are strings. Returns JSON: pipe to fromJson.
+  -> {"allowed": true|false, "values": "\"auto\", \"emacs\", \"vi\""}  (values: for error messages)
+
+  {{ $check := includeTemplate "cdata/featureFlags/internal/choicesAllow" (dict "choices" $choices "value" $value) | fromJson }}
+*/ -}}
+
+{{- $value := .value | toJson -}}
+{{- $allowed := false -}}
+{{- $values := list -}}
+{{- if kindIs "slice" .choices -}}
+  {{- range .choices -}}
+    {{- $item := . | toJson -}}
+    {{- $values = append $values $item -}}
+    {{- if eq $item $value -}}{{- $allowed = true -}}{{- end -}}
+  {{- end -}}
+{{- else -}}
+  {{- range keys .choices | sortAlpha -}}
+    {{- $values = append $values (. | toJson) -}}
+  {{- end -}}
+  {{- $allowed = and (kindIs "string" .value) (hasKey .choices .value) -}}
+{{- end -}}
+{{- dict "allowed" $allowed "values" (join ", " $values | default "none") | toJson -}}

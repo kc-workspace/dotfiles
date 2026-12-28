@@ -3,34 +3,44 @@ _definitions:
     ## --- shell --------------------------------------------------------------
     shell/zsh:
       description: Core zsh config (~/.zshrc); no plugin manager, plugins or tool integrations
-      ## allowed values of the settings below (see docs/REDESIGN.md, Flag spec)
       spec:
+        value:
+          type: bool
+          default: false
         settings:
-          ## <keymap>: the option of `bindkey` that selects it (auto: none, zsh decides)
           keymap:
-            auto: {}
-            emacs:
-              bindkey: -e
-            vi:
-              bindkey: -v
-          title:
-            mode: [none, path]
-      default:
-        value: false
-        settings:
-          ## auto (zsh decides, from $EDITOR / $VISUAL) | emacs | vi
-          keymap: auto
-          history:
-            ## share history between running shells
-            shared: true
-            ## lines kept in memory and in ~/.zsh_history (integer >= 1)
-            size: 1000
+            type: str
+            default: auto
+            ## auto: zsh decides, from $EDITOR / $VISUAL; each other choice carries the option of
+            ## `bindkey` that selects it
+            choices:
+              auto: {}
+              emacs:
+                bindkey: -e
+              vi:
+                bindkey: -v
+          ## share history between running shells
+          history.shared:
+            type: bool
+            default: true
+          ## lines kept in memory and in ~/.zsh_history (integer >= 1)
+          history.size:
+            type: int
+            default: 1000
           ## extra PATH entries, first one wins; expanded by zsh ("$HOME/bin")
-          paths: []
-          title:
-            ## none: zsh does not set the terminal title (the terminal or a zsh framework does)
-            ## path: the current path
-            mode: path
-            ## for mode path: "<label>:<directory>" shows `<label> <path below directory>`;
-            ## expanded by zsh, an empty directory is skipped
-            pathPrefixes: ["[TMP]:/tmp", "[TMP]:${TMPDIR%/}"]
+          paths:
+            type: list
+            items: str
+            default: []
+          ## none: zsh does not set the terminal title (the terminal or a zsh framework does)
+          ## path: the current path
+          title.mode:
+            type: str
+            default: path
+            choices: [none, path]
+          ## for title.mode path: "<label>:<directory>" shows `<label> <path below directory>`;
+          ## expanded by zsh, an empty directory is skipped
+          title.pathPrefixes:
+            type: list
+            items: str
+            default: ["[TMP]:/tmp", "[TMP]:${TMPDIR%/}"]

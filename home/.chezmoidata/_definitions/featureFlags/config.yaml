@@ -3,8 +3,12 @@ _definitions:
     ## --- config -------------------------------------------------------------
     config/directories:
       description: Root folder of the <group>/directory flags; creates nothing alone
-      default:
-        value: true
+      spec:
+        value:
+          type: bool
+          default: true
         settings:
           ## folder under $HOME holding each enabled <group>/directory folder
-          root: Projects
+          root:
+            type: str
+            default: Projects
