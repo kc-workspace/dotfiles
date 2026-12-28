@@ -76,7 +76,7 @@ jobs:
           - alpine
     ## a reusable workflow: pinned commit and its tag do not fit in 100 columns
     # yamllint disable-line rule:line-length
-    uses: docker/github-builder/.github/workflows/bake.yml@484676bccc2a2e573625b1b506d935e1224ee334  # v1.21.0
+    uses: docker/github-builder/.github/workflows/bake.yml@d05aa2abdc70e01efba93e917b2f135d31e5151e  # v1.22.0
     permissions:
       ## fetch the repository
       contents: read
