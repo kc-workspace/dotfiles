@@ -1,2 +1,10 @@
+{{- /*
+  A level-3 heading comment line for a generated zshrc: a blank line, then one `###` line.
 
+  @remarks no right trim on this comment: the newline after it is the blank line of the heading
+  @param {string} . - the heading text
+  @returns {text} the heading lines
+  @example
+    {{ includeTemplate "zshrc/helpers/h3" "Aliases" }}
+*/}}
 ### H3: {{ . }}

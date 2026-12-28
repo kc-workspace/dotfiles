@@ -1,8 +1,10 @@
 {{- /*
-  Profile variant chosen at `chezmoi init`: none | minimal | lite | full.
-  Returns the plain string (no fromJson).
+  Profile variant chosen at `chezmoi init`.
 
-  {{ if eq (includeTemplate "cdata/settings/helpers/variant" (dict "context" .)) "full" }}...{{ end }}
+  @param {map} context - the chezmoi template data (`.`)
+  @returns {text} none | minimal | lite | full (no fromJson)
+  @example
+    {{ if eq (includeTemplate "cdata/settings/helpers/variant" (dict "context" .)) "full" }}...{{ end }}
 */ -}}
 
 {{- (includeTemplate "cdata/settings/internal/selectors" . | fromJson).variant -}}

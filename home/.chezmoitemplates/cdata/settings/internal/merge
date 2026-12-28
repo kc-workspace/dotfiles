@@ -1,8 +1,13 @@
 {{- /*
-  internal: merge `src` over `dst`. The one merge rule of every layer:
-  map + map merges per key (recursive); anything else (scalar, list) is replaced by `src`.
+  Merge `src` over `dst`. The one merge rule of every layer: map + map merges per key (recursive); anything else
+  (scalar, list) is replaced by `src`.
 
-  {{ $merged := includeTemplate "cdata/settings/internal/merge" (dict "dst" $a "src" $b) | fromJson }}
+  @internal
+  @param {any} dst - the earlier layer
+  @param {any} src - the later layer
+  @returns {json} the merged value: pipe to fromJson
+  @example
+    {{ $merged := includeTemplate "cdata/settings/internal/merge" (dict "dst" $a "src" $b) | fromJson }}
 */ -}}
 
 {{- if and (kindIs "map" .dst) (kindIs "map" .src) -}}

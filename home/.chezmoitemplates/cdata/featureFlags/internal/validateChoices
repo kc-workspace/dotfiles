@@ -1,16 +1,20 @@
 {{- /*
-  internal: check the choices of the value or of a setting in a spec. Fails the render with the
-  flag and the path of the choices; renders nothing.
-    path     dotted path of the choices in the data (_definitions.featureFlags.<flag>.spec.value.choices)
-    choices  a list of the allowed values (each of `type`), or a map from allowed value to its
-             fixed data: a scalar, or a map of scalars and lists of scalars ({} for no data, no
-             deeper map); the caller checks that a map comes with type str
-    type     int | str: the declared type of the value or setting
-    off      true for spec.value: the off values (false, 0, "") are always allowed, so not listed
-             (nor as a map key: YAML turns `false:` and `0:` into the keys "false" and "0")
-  Empty choices ([] or {}) fail.
+  Check the choices of the value or of a setting in a spec. Empty choices ([] or {}) fail.
 
-  {{ includeTemplate "cdata/featureFlags/internal/validateChoices" (dict "flag" "tools/aws" "path" $path "choices" $choices "type" "str" "off" true) }}
+  @internal
+  @param {string} flag - flag name, `<namespace>/<name>`
+  @param {string} path - dotted path of the choices in the data (_definitions.featureFlags.<flag>.spec.value.choices)
+  @param {list|map} choices - a list of the allowed values (each of `type`), or a map from allowed value to its fixed
+    data: a scalar, or a map of scalars and lists of scalars ({} for no data, no deeper map); the caller checks that a
+    map comes with type str
+  @param {string} type - int | str: the declared type of the value or setting
+  @param {bool} [off] - true for spec.value: the off values (false, 0, "") are always allowed, so not listed (nor as a
+    map key: YAML turns `false:` and `0:` into the keys "false" and "0")
+  @returns {none}
+  @throws with the flag and the path of the choices
+  @example
+    {{ includeTemplate "cdata/featureFlags/internal/validateChoices"
+      (dict "flag" "tools/aws" "path" $path "choices" $choices "type" "str" "off" true) }}
 */ -}}
 
 {{- $where := printf "feature flag %q (%s)" .flag .path -}}

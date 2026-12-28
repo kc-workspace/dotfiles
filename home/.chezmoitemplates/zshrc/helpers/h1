@@ -1,4 +1,12 @@
+{{- /*
+  A level-1 heading comment block for a generated zshrc: a blank line, then three `###` lines.
 
+  @remarks no right trim on this comment: the newline after it is the blank line of the heading
+  @param {string} . - the heading text
+  @returns {text} the heading lines
+  @example
+    {{ includeTemplate "zshrc/helpers/h1" "Zsh configuration" }}
+*/}}
 ### H1===================================
 ### {{ . }}
 ### =====================================

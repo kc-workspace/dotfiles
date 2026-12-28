@@ -1,12 +1,17 @@
 {{- /*
   Fixed data of the current choice, from the choices in the spec of the definition
-  (_definitions.featureFlags.<flag>.spec.<key>.choices). `key` is "value" or "settings.<setting>"
-  (the setting name follows: "settings.title.mode"). Returns JSON: pipe to fromJson. For map
-  choices: the data of the chosen value (a scalar or a map; {} for no data). Renders nothing for
-  list choices, and for an off value (false, 0, "") that the map does not list. Fails when the key
-  has no choices.
+  (_definitions.featureFlags.<flag>.spec.<key>.choices).
 
-  {{ with includeTemplate "cdata/featureFlags/helpers/spec" (dict "context" . "flag" "tools/aws" "key" "value") }}{{ fromJson . }}{{ end }}
+  @param {map} context - the chezmoi template data (`.`)
+  @param {string} flag - flag name, `<namespace>/<name>` ("tools/aws")
+  @param {string} key - "value" or "settings.<setting>" (the setting name follows: "settings.title.mode")
+  @returns {json} for map choices, the data of the chosen value (a scalar or a map; {} for no data): pipe to fromJson.
+    Nothing for list choices, and for an off value (false, 0, "") that the map does not list.
+  @throws when the key has no choices
+  @example
+    {{ with includeTemplate "cdata/featureFlags/helpers/spec" (dict "context" . "flag" "tools/aws" "key" "value") }}
+      {{ fromJson . }}
+    {{ end }}
 */ -}}
 
 {{- $flag := includeTemplate "cdata/featureFlags/internal/resolve" . | fromJson -}}

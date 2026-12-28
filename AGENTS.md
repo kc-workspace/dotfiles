@@ -121,8 +121,20 @@ flag is enabled) and their cases to `tests/source/06-apply-verify.sh`.
   `home/.chezmoitemplates/cdata/*/helpers/`. Only `cdata/*/internal/` (and `validateAll`) read
   `_definitions`, `_base`, `_dynamic` and `_overrides`.
 - No hard-coded platform, profile or variant checks: use the `cdata/settings/helpers/`.
-- A helper starts with a doc comment (what it returns, one usage example), then one blank line,
-  then the code.
+- A helper starts with a TSDoc-style doc comment, then one blank line, then the code
+  (`tests/source/13-helper-docs.sh`):
+  - a summary of one or two sentences, one blank line, then the tags in this order: `@internal`
+    (every `internal/` helper, and only those), `@remarks`, `@param`, `@returns` (exactly one),
+    `@throws` (when it calls `fail`), `@see`, `@example` (at least one, each its own tag; a `->`
+    line under it shows the result)
+  - `@param {type} name - description`, one per dict key; `[name]` when optional; a helper that
+    takes a plain input documents it as `.`. Types: `map`, `string`, `int`, `bool`, `list`,
+    `any`, or several joined by `|`
+  - `@returns {json}` (pipe to `fromJson`), `{text}` or `{none}`, then what it holds
+  - lines at most 120 columns; a continued line is indented two more spaces, and a long
+    `@example` call wraps the same way
+  - a helper whose output starts with a newline may end its comment with `*/}}` (no right trim)
+    and no blank line: the newline after the comment is the first line of the output
 - Helpers that return JSON are piped to `fromJson`; integers come back as `int64`.
 
 ## Scripts (`home/.chezmoiscripts/`)

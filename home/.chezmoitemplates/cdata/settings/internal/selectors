@@ -1,9 +1,13 @@
 {{- /*
-  internal: platform, profile name and variant, as saved by `chezmoi init` in _overrides.settings.
-  They select the _dynamic layers, so they are read from _overrides only (no layer lookup).
+  Platform, profile name and variant, as saved by `chezmoi init` in _overrides.settings. They select the _dynamic
+  layers, so they are read from _overrides only (no layer lookup).
 
-  {{ $s := includeTemplate "cdata/settings/internal/selectors" (dict "context" .) | fromJson }}
-  -> {"platform": "linux/alpine", "name": "docker", "variant": "lite"}
+  @internal
+  @param {map} context - the chezmoi template data (`.`)
+  @returns {json} {"platform", "name", "variant"}: pipe to fromJson
+  @example
+    {{ $s := includeTemplate "cdata/settings/internal/selectors" (dict "context" .) | fromJson }}
+    -> {"platform": "linux/alpine", "name": "docker", "variant": "lite"}
 */ -}}
 
 {{- if or (not (kindIs "map" .)) (not (kindIs "map" (get . "context"))) -}}

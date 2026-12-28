@@ -1,10 +1,12 @@
 {{- /*
-  internal: type name of a data value:
-  boolean | integer | string | list | map | null | non-integer number.
-  A number without a fraction is an integer whatever Go type it arrived as (YAML gives uint64 /
-  int64 / float64, JSON gives float64), so 2 and 2.0 are both the integer 2.
+  Type name of a data value. A number without a fraction is an integer whatever Go type it arrived as (YAML gives uint64
+  / int64 / float64, JSON gives float64), so 2 and 2.0 are both the integer 2.
 
-  {{ $type := includeTemplate "cdata/featureFlags/internal/typeOf" $value }}
+  @internal
+  @param {any} . - the value
+  @returns {text} boolean | integer | string | list | map | null | non-integer number
+  @example
+    {{ $type := includeTemplate "cdata/featureFlags/internal/typeOf" $value }}
 */ -}}
 
 {{- $kind := kindOf . -}}

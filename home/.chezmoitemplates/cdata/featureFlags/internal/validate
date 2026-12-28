@@ -1,15 +1,21 @@
 {{- /*
-  internal: check one layer's entry of a flag against the spec of its definition (checked by
-  internal/definition); fails the render with the flag, the layer and the allowed forms. Renders
-  nothing.
-    entry  { value?: boolean | integer | string, settings?: { <setting name>: <setting> } }
-    spec   _definitions.featureFlags.<flag>.spec
-  The value is off (false, 0 or "", whatever spec.value.type is), or of spec.value.type and in
-  spec.value.choices when it has some. A tools/*, apps/* or packages/* flag also takes `true`: it
-  picks the installer (cdata/dependencies/helpers/method, which also checks the platform).
-  The settings are checked by validateSettings.
+  Check one layer's entry of a flag against the spec of its definition (checked by internal/definition).
 
-  {{ includeTemplate "cdata/featureFlags/internal/validate" (dict "flag" "shell/zsh" "layer" "_base.featureFlags.shell/zsh" "entry" $entry "spec" $spec) }}
+  @internal
+  @remarks
+    The value is off (false, 0 or "", whatever spec.value.type is), or of spec.value.type and in spec.value.choices
+    when it has some. A tools/*, apps/* or packages/* flag also takes `true`: it picks the installer
+    (cdata/dependencies/helpers/method, which also checks the platform). The settings are checked by validateSettings.
+  @param {string} flag - flag name, `<namespace>/<name>`
+  @param {string} layer - path of the entry, for error messages ("_base.featureFlags.shell/zsh")
+  @param {map} entry - { value?: boolean | integer | string, settings?: { <setting name>: <setting> } }
+  @param {map} spec - _definitions.featureFlags.<flag>.spec
+  @returns {none}
+  @throws with the flag, the layer and the allowed forms
+  @see cdata/featureFlags/internal/validateSettings
+  @example
+    {{ includeTemplate "cdata/featureFlags/internal/validate"
+      (dict "flag" "shell/zsh" "layer" "_base.featureFlags.shell/zsh" "entry" $entry "spec" $spec) }}
 */ -}}
 
 {{- $flag := .flag -}}

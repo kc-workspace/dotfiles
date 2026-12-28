@@ -1,8 +1,14 @@
 {{- /*
-  internal: value at `path` (list of keys) under `root`.
+  Value at `path` under `root`.
 
-  {{ $hit := includeTemplate "cdata/settings/internal/lookup" (dict "root" ._base "path" (list "settings" "x")) | fromJson }}
-  -> {"found": true, "value": ...}
+  @internal
+  @param {map} root - the data to look in
+  @param {list} path - the keys
+  @returns {json} {"found": true|false, "value": ...}: pipe to fromJson
+  @example
+    {{ $hit := includeTemplate "cdata/settings/internal/lookup" (dict "root" ._base "path" (list "settings" "x"))
+      | fromJson }}
+    -> {"found": true, "value": ...}
 */ -}}
 
 {{- $value := .root -}}

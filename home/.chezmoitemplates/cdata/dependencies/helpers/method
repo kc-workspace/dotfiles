@@ -1,21 +1,26 @@
 {{- /*
-  Install method of a tools/*, apps/* or packages/* flag on the current platform. Returns JSON:
-  pipe to fromJson. A string: the method (an installer of the platform that the flag's
-  spec.value.choices lists); "" while the flag is disabled. `true` resolves to the first
-  installer of the platform (_definitions.platforms.<platform>.installers) that
-  spec.value.choices lists and does not exclude on the platform: the data of a method may be a map
-  with `excludePlatforms` (a list of platforms where the method does not work) and
-  `excludeReason` (why; required with it). Fails the render when:
+  Install method of a tools/*, apps/* or packages/* flag on the current platform.
+
+  @remarks
+    `true` resolves to the first installer of the platform (_definitions.platforms.<platform>.installers) that
+    spec.value.choices lists and does not exclude on the platform: the data of a method may be a map with
+    `excludePlatforms` (a list of platforms where the method does not work) and `excludeReason` (why; required with
+    it).
+  @param {map} context - the chezmoi template data (`.`)
+  @param {string} flag - flag name, `<namespace>/<name>` ("tools/neovim")
+  @returns {json} a string: the method (an installer of the platform that the flag's spec.value.choices lists); ""
+    while the flag is disabled. Pipe to fromJson.
+  @throws when:
     - the flag is not in one of those namespaces
-    - the method is not an installer of the platform, or `true` finds none the flag supports
-      (that the method is in spec.value.choices is checked for every layer by
-      featureFlags/internal/validate)
+    - the method is not an installer of the platform, or `true` finds none the flag supports (that the method is in
+      spec.value.choices is checked for every layer by featureFlags/internal/validate)
     - the method is excluded on the platform (the message names the platform and the reason)
     - the method has no install script yet (an installer of the platform without
       home/.chezmoiscripts/run_onchange_after_dependencies-<installer>.sh.tmpl, such as zinit)
     - the method is mise and tools/mise is disabled (like `requires`)
-
-  {{ $method := includeTemplate "cdata/dependencies/helpers/method" (dict "context" . "flag" "tools/neovim") | fromJson }}
+  @example
+    {{ $method := includeTemplate "cdata/dependencies/helpers/method" (dict "context" . "flag" "tools/neovim")
+      | fromJson }}
 */ -}}
 
 {{- $flag := includeTemplate "cdata/featureFlags/helpers/get" . | fromJson -}}

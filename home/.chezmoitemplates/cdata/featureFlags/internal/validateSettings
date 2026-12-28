@@ -1,13 +1,19 @@
 {{- /*
-  internal: check the `settings` map of a layer against spec.settings of the definition. Fails the
-  render with the flag, the layer and the setting name; renders nothing.
-    settings  the map to check: <setting name>: <value> ("history.size": 1000)
-    spec      spec.settings of the definition (checked by internal/definitionSettings)
-  A setting keeps its type: bool, int and str are a boolean, an integer and a string, in its
-  choices when it has some; list and map hold items of their `items` type, and a map's keys have
-  no dot.
+  Check the `settings` map of a layer against spec.settings of the definition.
 
-  {{ includeTemplate "cdata/featureFlags/internal/validateSettings" (dict "flag" "shell/zsh" "where" $where "settings" $settings "spec" $spec) }}
+  @internal
+  @remarks
+    A setting keeps its type: bool, int and str are a boolean, an integer and a string, in its choices when it has
+    some; list and map hold items of their `items` type, and a map's keys have no dot.
+  @param {string} flag - flag name, `<namespace>/<name>`
+  @param {string} where - the flag and the layer, for error messages (built by internal/validate)
+  @param {map} settings - the map to check: <setting name>: <value> ("history.size": 1000)
+  @param {map} spec - spec.settings of the definition (checked by internal/definitionSettings)
+  @returns {none}
+  @throws with the flag, the layer and the setting name
+  @example
+    {{ includeTemplate "cdata/featureFlags/internal/validateSettings"
+      (dict "flag" "shell/zsh" "where" $where "settings" $settings "spec" $spec) }}
 */ -}}
 
 {{- $flag := .flag -}}
