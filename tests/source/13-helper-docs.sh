@@ -41,7 +41,7 @@ example() { grep -qE '^  @example$' <<<"$(doc "$1")"; }
 params() {
   local lines
   lines="$(grep -E '^  @param' <<<"$(doc "$1")" || true)"
-  ! grep -vqE '^  @param \{[a-z|]+\} (\.|\[?[a-zA-Z]+\]?) - ' <<<"$lines"
+  [ -z "$lines" ] || ! grep -vqE '^  @param \{[a-z|]+\} (\.|\[?[a-zA-Z]+\]?) - ' <<<"$lines"
 }
 ## internal/ helpers carry @internal; helpers/ do not
 internal() {

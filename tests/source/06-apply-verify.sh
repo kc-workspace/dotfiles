@@ -391,7 +391,7 @@ reset_home && rm "$vconfig"
 check_fails_on "config missing: still fails" "config exists;"
 
 log ""
-log "-- shell/zsh debug.trace and debug.profile enable: the checks that run zsh are skipped"
+log "-- shell/zsh debug.trace or debug.profile enable: the checks that run zsh are skipped"
 render_bin "$EXP_DIR/zshdebug" --override-data "$(flag_override shell/zsh '{"settings":{"debug.trace":"enable","debug.profile":"comment"}}')"
 script="$EXP_DIR/zshdebug/kdf-verify.sh"
 check "rendered: bash -n" "status=0" "$(bash -n "$script" 2>&1 && echo status=0)"
