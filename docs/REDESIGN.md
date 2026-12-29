@@ -614,7 +614,7 @@ home/
     cdata/featureFlags/{helpers,internal}/
     cdata/settings/{helpers,internal}/
     cdata/directories/helpers/  # path (one flag), list, render (state file lines)
-    cdata/dependencies/{helpers,internal}/  # method, list, installers, <installer> (state file lines)
+    cdata/dependencies/{helpers,internal}/  # method, list, <installer> (state file lines)
   .featureFlags/
     <namespace>/<name>/    # content of the flag <namespace>/<name>
 ```

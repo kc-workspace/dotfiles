@@ -1,0 +1,29 @@
+{{- /*
+  The kdf-verify.sh block of one feature flag: a group line with its name and description, then the checks of its flag
+  verify file (home/.featureFlags/<flag>/_verify.tmpl).
+
+  @remarks
+    executable_kdf-verify.sh.tmpl calls it once per feature flag, in flag name order (tests/source/06-apply-verify.sh).
+    A disabled flag gets a note instead of its checks: disabling a flag leaves an applied file in place.
+  @param {map} context - the chezmoi template data (`.`)
+  @param {string} flag - flag name, `<namespace>/<name>` ("shell/zsh")
+  @returns {text} bash lines: `kdf_group '<flag>: <description>'`, then the checks (enabled, with a verify file) or a
+    `kdf_note` (no verify file, or disabled)
+  @throws when the flag is not defined
+  @see cdata/featureFlags/internal/file
+  @example
+    {{ includeTemplate "cdata/featureFlags/helpers/verify" (dict "context" . "flag" "shell/zsh") }}
+*/ -}}
+
+{{- $flag := includeTemplate "cdata/featureFlags/internal/resolve" . | fromJson -}}
+kdf_group {{ printf "%s: %s" $flag.name ($flag.description | default "no description") | replace "'" "'\\''" | printf "'%s'" }}
+{{ if not $flag.enabled -}}
+kdf_note 'disabled, not checked'
+{{- else -}}
+{{- $checks := includeTemplate "cdata/featureFlags/internal/file" (dict "context" .context "flag" $flag.name "name" "_verify" "optional" true) | trim -}}
+{{- if $checks -}}
+{{ $checks }}
+{{- else -}}
+kdf_note {{ printf "no checks (no verify file in .featureFlags/%s/)" $flag.name | squote }}
+{{- end -}}
+{{- end -}}

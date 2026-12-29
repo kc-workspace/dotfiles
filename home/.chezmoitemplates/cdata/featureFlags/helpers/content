@@ -7,20 +7,23 @@
       <name>.tmpl   rendered as a template with the root data as `.`
       <name>.txt    included as is
       <name>        included as is
-    The flag directory is flat: group files with a name prefix (general-alias, cleanup-env), not with directories.
+    The flag directory is flat: group files with a name prefix (general-alias, cleanup-env), not with directories. A
+    name that starts with `_` is reserved for a file the kdf commands read (`_verify`: helpers/verify), so it is refused
+    here.
   @param {map} context - the chezmoi template data (`.`)
   @param {string} flag - flag name, `<namespace>/<name>` ("shell/zsh")
   @param {string} name - file name, without directory or extension ("general-history")
   @param {bool} [optional] - true: render nothing instead of failing when no file matches
   @returns {text} the file text as is (no fromJson)
-  @throws when the flag is not defined, when `name` has a directory or an extension, and when no file matches (unless
-    `optional`)
+  @throws when the flag is not defined, when `name` has a directory or an extension or starts with `_`, and when no
+    file matches (unless `optional`)
+  @see cdata/featureFlags/internal/file
   @example
     {{ includeTemplate "cdata/featureFlags/helpers/content"
       (dict "context" . "flag" "shell/zsh" "name" "general-history") }}
   @example
     {{ includeTemplate "cdata/featureFlags/helpers/content"
-      (dict "context" . "flag" "shell/zsh" "name" "verify" "optional" true) }}
+      (dict "context" . "flag" "shell/zsh" "name" "general-title" "optional" true) }}
 */ -}}
 
 {{- $flag := includeTemplate "cdata/featureFlags/internal/resolve" . | fromJson -}}
@@ -30,21 +33,9 @@
 {{- if or (not (kindIs "string" $name)) (not $name) -}}
   {{- fail (printf "cdata/featureFlags/helpers/content: name is required (a file of feature flag %q under .featureFlags/%s/, without extension)" $flag.name $flag.name) -}}
 {{- end -}}
-{{- if not (regexMatch "^[A-Za-z0-9_-]+$" $name) -}}
-  {{- fail (printf "feature flag %q: content name %q must be a file name of letters, digits, `-` and `_` (no extension, no directory)" $flag.name $name) -}}
+{{- if not (regexMatch "^[A-Za-z0-9][A-Za-z0-9_-]*$" $name) -}}
+  {{- fail (printf "feature flag %q: content name %q must be a file name of letters, digits, `-` and `_` that does not start with `_` (no extension, no directory; a leading `_` is reserved)" $flag.name $name) -}}
 {{- end -}}
 {{- if $flag.enabled -}}
-  {{- $file := joinPath $context.chezmoi.sourceDir ".featureFlags" $flag.name $name -}}
-  {{- $template := printf "%s.tmpl" $file -}}
-  {{- $text := printf "%s.txt" $file -}}
-  {{- $plain := stat $file -}}
-  {{- if stat $template -}}
-    {{- includeTemplate $template $context -}}
-  {{- else if stat $text -}}
-    {{- include $text -}}
-  {{- else if and $plain (not $plain.isDir) -}}
-    {{- include $file -}}
-  {{- else if not $optional -}}
-    {{- fail (printf "feature flag %q has no content %q (looked for .featureFlags/%s/%s.tmpl, .txt and without extension)" $flag.name $name $flag.name $name) -}}
-  {{- end -}}
+  {{- includeTemplate "cdata/featureFlags/internal/file" (dict "context" $context "flag" $flag.name "name" $name "optional" $optional) -}}
 {{- end -}}

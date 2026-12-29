@@ -1,0 +1,34 @@
+{{- /*
+  One file of a feature flag directory, home/.featureFlags/<flag>/<name>, whether the flag is enabled or not.
+
+  @internal
+  @remarks
+    `name` has no extension; the first match wins:
+      <name>.tmpl   rendered as a template with the root data as `.`
+      <name>.txt    included as is
+      <name>        included as is
+    Callers check `name` and the flag: helpers/content (flag content), helpers/verify (`_verify`).
+  @param {map} context - the chezmoi template data (`.`)
+  @param {string} flag - flag name, `<namespace>/<name>` ("shell/zsh")
+  @param {string} name - file name, without directory or extension ("general-history", "_verify")
+  @param {bool} [optional] - true: render nothing instead of failing when no file matches
+  @returns {text} the file text as is (no fromJson)
+  @throws when no file matches (unless `optional`)
+  @example
+    {{ includeTemplate "cdata/featureFlags/internal/file"
+      (dict "context" . "flag" "shell/zsh" "name" "_verify" "optional" true) }}
+*/ -}}
+
+{{- $file := joinPath .context.chezmoi.sourceDir ".featureFlags" .flag .name -}}
+{{- $template := printf "%s.tmpl" $file -}}
+{{- $text := printf "%s.txt" $file -}}
+{{- $plain := stat $file -}}
+{{- if stat $template -}}
+  {{- includeTemplate $template .context -}}
+{{- else if stat $text -}}
+  {{- include $text -}}
+{{- else if and $plain (not $plain.isDir) -}}
+  {{- include $file -}}
+{{- else if not (get . "optional") -}}
+  {{- fail (printf "feature flag %q has no content %q (looked for .featureFlags/%s/%s.tmpl, .txt and without extension)" .flag .name .flag .name) -}}
+{{- end -}}

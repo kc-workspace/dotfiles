@@ -61,8 +61,8 @@ not a shorter word (a **dependencies installer**, never just "installer").
 - **Flag spec**: the type, default and allowed values (`choices`) of the flag value and of each
   flag setting (`spec`).
 - **Flag content**: the files of a feature flag in `home/.featureFlags/<namespace>/<name>/`.
-- **Flag verify file**: `home/.featureFlags/<namespace>/<name>/verify.tmpl`, the checks of one
-  feature flag that `kdf-verify.sh` runs.
+- **Flag verify file**: `home/.featureFlags/<namespace>/<name>/_verify.tmpl`, the checks of one
+  feature flag that `kdf-verify.sh` runs. The leading `_` marks a reserved name: not flag content.
 
 ### Installs
 
@@ -261,7 +261,8 @@ A kdf command installed by every apply. Checks the applied home and prints four 
 1. Information: platform, profile, host, user, chezmoi.
 2. Expected data: the saved init answers, and each `KDF_VERIFY_EXPECT_PLATFORM`,
    `KDF_VERIFY_EXPECT_PROFILE_NAME`, `KDF_VERIFY_EXPECT_PROFILE_VARIANT` that is set.
-3. Feature flags: the checks of each enabled flag's flag verify file.
+3. Feature flags: every feature flag, with the checks of its flag verify file when it is enabled,
+   or a note when it is disabled.
 4. Summary: exit `0` verified, `1` a check failed, `2` bad usage or no sandbox marker.
 
 Its report helpers live in `~/.local/bin/.kdf-utils/`, shared with later kdf commands.
@@ -290,6 +291,11 @@ is enabled. Enabled on every profile.
 
 Flag settings:
 
+- `debug.trace`: `set -x` at the top of `~/.zshrc`: `none` (no line), `comment` (default, the
+  line commented out) or `enable`.
+- `debug.profile`: `zmodload zsh/zprof` at the top and `zprof` at the end of `~/.zshrc`: `none`,
+  `comment` (default) or `enable`. With either one `enable`, `kdf-verify.sh` skips the checks
+  that run zsh.
 - `keymap`: `auto` (default, zsh decides), `emacs` or `vi`.
 - `history.shared`: share history between running shells (default `true`).
 - `history.size`: lines kept (default `1000`).

@@ -191,8 +191,8 @@ log ""
 log "-- flag off"
 rendered="$(gitconfig --override-data "$off")"
 check "only the header, no section" "0" "$(grep -c -e '^\[' -e 'vcs/git' <<<"$rendered")"
-check "the verify file renders nothing" "" \
-  "$(render '{{ includeTemplate "cdata/featureFlags/helpers/content" (dict "context" . "flag" "vcs/git" "name" "verify") }}' --override-data "$off")"
+check "kdf-verify: a note, no checks" "kdf_note 'disabled, not checked'" \
+  "$(render '{{ includeTemplate "cdata/featureFlags/helpers/verify" (dict "context" . "flag" "vcs/git") }}' --override-data "$off" | tail -n 1)"
 
 log ""
 if [ ! -e "$MARKER" ]; then

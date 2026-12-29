@@ -571,4 +571,19 @@ check_fails "validateAll: the defaults are checked against the spec" 'feature fl
 check_fails "list: needs the root data" 'cdata helpers need the root data' \
   '{{ includeTemplate "cdata/featureFlags/helpers/list" . }}'
 
+log ""
+log "-- reserved file names: a leading _ (kdf commands read them), refused by content"
+check "the only reserved file is _verify.tmpl" "" \
+  "$(find "$REPO/home/.featureFlags" -name '_*' ! -name '_verify.tmpl' | sed "s|^$REPO/||")"
+check_fails "content refuses a reserved name" 'content name "_verify" must be a file name of letters, digits, `-` and `_` that does not start with `_`' \
+  '{{ includeTemplate "cdata/featureFlags/helpers/content" (dict "context" . "flag" "shell/zsh" "name" "_verify") }}'
+
+log ""
+log "-- managed templates call a helper once per file, never in a loop over names"
+## outside .chezmoitemplates/: no `range list ...`, and every content call names its file literally
+check "no range over a list of names" "" \
+  "$(grep -rln --exclude-dir=.chezmoitemplates 'range list' "$REPO/home" | sed "s|^$REPO/||")"
+check "content names are literal" "" \
+  "$(grep -rn --exclude-dir=.chezmoitemplates 'helpers/content' "$REPO/home" | grep -v '"name" "[A-Za-z0-9_-]*"' | sed "s|^$REPO/||")"
+
 finish

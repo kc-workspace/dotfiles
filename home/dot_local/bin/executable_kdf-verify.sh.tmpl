@@ -5,8 +5,8 @@
 ##   1. Information: what the apply chose and where (no checks).
 ##   2. Expected data: the answers saved in the chezmoi config, and the KDF_VERIFY_EXPECT_*
 ##      variables below, each against the answers filled in when chezmoi applied this file.
-##   3. Feature flags: every enabled flag with its description and its checks (the verify file
-##      in .featureFlags/<flag>/), then the disabled ones.
+##   3. Feature flags: every flag with its description, then its checks (the verify file
+##      in .featureFlags/<flag>/) when it is enabled, or a note when it is disabled.
 ## Does not need chezmoi (it only prints its version when it is on PATH), so it also works after
 ## `--purge-binary`. Writes nothing itself; a flag's checks may start programs that write what they
 ## always write (zsh: ~/.zcompdump). Report helpers come from .kdf-utils/ next to this file.
@@ -24,8 +24,8 @@
 ## sandbox marker.
 ##
 ## Always installed (no flag), only where the sandbox marker exists while the host guard does.
-## The flag part was generated from the flag list at apply time: a flag's checks come from its
-## verify file (.featureFlags/<flag>/verify.tmpl in the source; cases in
+## The flag part was rendered at apply time, one block per flag: a flag's checks come from its
+## verify file (.featureFlags/<flag>/_verify.tmpl in the source; cases in
 ## tests/source/06-apply-verify.sh). A disabled flag is not checked: disabling a flag leaves an
 ## applied file in place.
 
@@ -130,26 +130,18 @@ expect "platform" KDF_VERIFY_EXPECT_PLATFORM "$platform"
 expect "profile name" KDF_VERIFY_EXPECT_PROFILE_NAME "$profile_name"
 expect "profile variant" KDF_VERIFY_EXPECT_PROFILE_VARIANT "$profile_variant"
 
-{{- $context := . }}
+{{- /* one block per feature flag, in flag name order; a new flag adds its line (tests/source/06-apply-verify.sh) */}}
 {{- $enabled := includeTemplate "cdata/featureFlags/helpers/list" (dict "context" . "enabled" true) | fromJson }}
 {{- $disabled := includeTemplate "cdata/featureFlags/helpers/list" (dict "context" . "enabled" false) | fromJson }}
 
 kdf_section "Feature flags ({{ len $enabled }} enabled, {{ len $disabled }} disabled)"
-{{- range $enabled }}
-{{- $verify := includeTemplate "cdata/featureFlags/helpers/content" (dict "context" $context "flag" .name "name" "verify" "optional" true) }}
-kdf_group {{ printf "%s: %s" .name (.description | default "no description") | replace "'" "'\\''" | printf "'%s'" }}
-{{- if trim $verify }}
-{{ trim $verify }}
-{{- else }}
-kdf_note {{ printf "no checks (no verify file in .featureFlags/%s/)" .name | squote }}
-{{- end }}
-{{- end }}
-{{- if $disabled }}
-kdf_group "disabled, not checked"
-{{- range $disabled }}
-kdf_note {{ .name | squote }}
-{{- end }}
-{{- end }}
+{{ includeTemplate "cdata/featureFlags/helpers/verify" (dict "context" . "flag" "config/directories") }}
+{{ includeTemplate "cdata/featureFlags/helpers/verify" (dict "context" . "flag" "kamontat/directory") }}
+{{ includeTemplate "cdata/featureFlags/helpers/verify" (dict "context" . "flag" "shell/zsh") }}
+{{ includeTemplate "cdata/featureFlags/helpers/verify" (dict "context" . "flag" "smartertravel/directory") }}
+{{ includeTemplate "cdata/featureFlags/helpers/verify" (dict "context" . "flag" "tools/mise") }}
+{{ includeTemplate "cdata/featureFlags/helpers/verify" (dict "context" . "flag" "tools/neovim") }}
+{{ includeTemplate "cdata/featureFlags/helpers/verify" (dict "context" . "flag" "vcs/git") }}
 
 kdf_summary "apply verified" "apply verification FAILED"
 exit $?
