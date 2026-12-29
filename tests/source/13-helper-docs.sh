@@ -13,7 +13,9 @@ templates="$REPO/home/.chezmoitemplates"
 helpers=()
 while IFS= read -r file; do helpers+=("$file"); done < <(cd "$templates" && find . -type f | sed 's|^\./||' | sort)
 
-## doc <helper> - the lines of the doc comment, without its first and last line
+## doc <helper> - the lines of the doc comment, without its first and last line. The rules read it
+## as a here-string, not through a pipe: with pipefail, a reader that stops early (grep -q, awk
+## exit) can kill this writer with SIGPIPE, which failed random helpers in the alpine sandbox.
 doc() {
   awk 'NR == 1 { next } /^\*\/( -)?\}\}/ { exit } { print }' "$templates/$1"
 }
@@ -27,26 +29,30 @@ each() {
 opens() { [ "$(head -n 1 "$templates/$1")" = "{{- /*" ] && grep -qE '^\*/( -)?\}\}$' "$templates/$1"; }
 ## summary on the first line, then one blank line before the first tag
 summary() {
-  doc "$1" | awk '
+  awk '
     NR == 1 { ok = ($0 ~ /^  [^ @]/); next }
     /^  @/ { print (ok && prev == "") ? "ok" : "bad"; done = 1; exit }
     { prev = $0 }
     END { if (!done) print "bad" }
-  ' | grep -qx ok
+  ' <<<"$(doc "$1")" | grep -qx ok
 }
-returns() { [ "$(doc "$1" | grep -cE '^  @returns \{(json|text|none)\}')" -eq 1 ]; }
-example() { doc "$1" | grep -qE '^  @example$'; }
-params() { ! doc "$1" | grep -E '^  @param' | grep -vqE '^  @param \{[a-z|]+\} (\.|\[?[a-zA-Z]+\]?) - '; }
+returns() { [ "$(grep -cE '^  @returns \{(json|text|none)\}' <<<"$(doc "$1")")" -eq 1 ]; }
+example() { grep -qE '^  @example$' <<<"$(doc "$1")"; }
+params() {
+  local lines
+  lines="$(grep -E '^  @param' <<<"$(doc "$1")" || true)"
+  ! grep -vqE '^  @param \{[a-z|]+\} (\.|\[?[a-zA-Z]+\]?) - ' <<<"$lines"
+}
 ## internal/ helpers carry @internal; helpers/ do not
 internal() {
   case "$1" in
-    */internal/*) doc "$1" | grep -qE '^  @internal( |$)' ;;
-    *) ! doc "$1" | grep -qE '^  @internal( |$)' ;;
+    */internal/*) grep -qE '^  @internal( |$)' <<<"$(doc "$1")" ;;
+    *) ! grep -qE '^  @internal( |$)' <<<"$(doc "$1")" ;;
   esac
 }
 ## tags in the order of AGENTS.md
 order() {
-  doc "$1" | sed -n 's/^  @\([a-z]*\).*/\1/p' | awk '
+  sed -n 's/^  @\([a-z]*\).*/\1/p' <<<"$(doc "$1")" | awk '
     BEGIN { n = split("internal remarks param returns throws see example", t, " "); for (i = 1; i <= n; i++) r[t[i]] = i }
     !($0 in r) { bad = 1 }
     r[$0] < last { bad = 1 }

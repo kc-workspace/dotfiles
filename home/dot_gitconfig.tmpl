@@ -12,8 +12,26 @@
 {{- if includeTemplate "cdata/featureFlags/helpers/isEnabled" $config | fromJson }}
 
 ## --- vcs/git: plain settings ------------------------------------------------
-{{- range list "core" "init" "log" "blame" "color" "alias" "push" "pull" "column" "rerere" "branch" }}
 
-{{ includeTemplate "cdata/featureFlags/helpers/content" (merge (dict "name" (printf "general-%s" .)) $config) | trim }}
-{{- end }}
+{{ includeTemplate "cdata/featureFlags/helpers/content" (merge (dict "name" "general-core") $config) | trim }}
+
+{{ includeTemplate "cdata/featureFlags/helpers/content" (merge (dict "name" "general-init") $config) | trim }}
+
+{{ includeTemplate "cdata/featureFlags/helpers/content" (merge (dict "name" "general-log") $config) | trim }}
+
+{{ includeTemplate "cdata/featureFlags/helpers/content" (merge (dict "name" "general-blame") $config) | trim }}
+
+{{ includeTemplate "cdata/featureFlags/helpers/content" (merge (dict "name" "general-color") $config) | trim }}
+
+{{ includeTemplate "cdata/featureFlags/helpers/content" (merge (dict "name" "general-alias") $config) | trim }}
+
+{{ includeTemplate "cdata/featureFlags/helpers/content" (merge (dict "name" "general-push") $config) | trim }}
+
+{{ includeTemplate "cdata/featureFlags/helpers/content" (merge (dict "name" "general-pull") $config) | trim }}
+
+{{ includeTemplate "cdata/featureFlags/helpers/content" (merge (dict "name" "general-column") $config) | trim }}
+
+{{ includeTemplate "cdata/featureFlags/helpers/content" (merge (dict "name" "general-rerere") $config) | trim }}
+
+{{ includeTemplate "cdata/featureFlags/helpers/content" (merge (dict "name" "general-branch") $config) | trim }}
 {{- end }}

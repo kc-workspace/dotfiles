@@ -64,6 +64,32 @@ check "list setting: paths is empty, nothing added" "0" "$(grep -c 'settings.pat
 check "no template text left" "0" "$(grep -c -e '{{' -e '<no value>' <<<"$rendered")"
 
 log ""
+log "-- debug.trace, debug.profile: none, comment (default), enable"
+## debug_lines <trace> <profile> - the debug lines of the rendered ~/.zshrc, each followed by "|",
+## then the last byte (a newline: the file ends with one)
+debug_lines() {
+  local file="$EXP_DIR/debug-zshrc" json
+  ## printf: bash 3.2 brace-expands "{a,b}" inside "$(...)" (lib.sh)
+  json="$(printf '{"debug.trace":"%s","debug.profile":"%s"}' "$1" "$2")"
+  zshrc --override-data "$(setting "$json")" >"$file"
+  grep -E '^(# )?(set -x|zmodload zsh/zprof|zprof)' "$file" | tr '\n' '|'
+  tail -c 1 "$file" | od -An -c | tr -d ' '
+}
+check "default: both commented out" "# set -x ## Enabled debug mode|# zmodload zsh/zprof|# zprof|\\n" \
+  "$(zshrc >"$EXP_DIR/debug-zshrc"; grep -E '^(# )?(set -x|zmodload zsh/zprof|zprof)' "$EXP_DIR/debug-zshrc" | tr '\n' '|'; tail -c 1 "$EXP_DIR/debug-zshrc" | od -An -c | tr -d ' ')"
+check "none none: no line" "\\n" "$(debug_lines none none)"
+check "enable enable: the lines run" "set -x ## Enabled debug mode|zmodload zsh/zprof|zprof|\\n" "$(debug_lines enable enable)"
+check "comment none: only set -x, commented out" "# set -x ## Enabled debug mode|\\n" "$(debug_lines comment none)"
+check "none enable: only zsh/zprof, at the top and the end" "zmodload zsh/zprof|zprof|\\n" "$(debug_lines none enable)"
+check "set -x and zmodload right after the header, one blank line between" \
+  "##   - zsh||set -x ## Enabled debug mode|zmodload zsh/zprof||### H1===================================|" \
+  "$(debug_lines enable enable >/dev/null; sed -n 5,10p "$EXP_DIR/debug-zshrc" | tr '\n' '|')"
+check "none none: the header, one blank line, the first section" "##   - zsh||### H1===================================|" \
+  "$(debug_lines none none >/dev/null; sed -n 5,7p "$EXP_DIR/debug-zshrc" | tr '\n' '|')"
+zshrc_fails "debug.trace: unknown name (spec)" 'setting "debug.trace" must be one of "none", "comment", "enable" (_definitions.featureFlags.shell/zsh.spec.settings.debug.trace.choices), got "on"' '{"debug.trace":"on"}'
+zshrc_fails "debug.profile: not a string" 'setting "debug.profile" must be string (_definitions.featureFlags.shell/zsh.spec.settings.debug.profile.type str), got boolean: true' '{"debug.profile":true}'
+
+log ""
 log "-- settings from a later layer"
 rendered="$(zshrc --override-data "$(setting '{"history.size":50000,"history.shared":false,"keymap":"vi","paths":["$HOME/bin","/opt/tools/bin"]}')")"
 check_contains "integer" "$rendered" 'export HISTSIZE=50000'
@@ -152,7 +178,7 @@ check "title.pathPrefixes: [] leaves only the folders" '[PS]:/h/Projects/Persona
 zshrc_fails "title.mode: unknown name (spec)" 'setting "title.mode" must be one of "none", "path" (_definitions.featureFlags.shell/zsh.spec.settings.title.mode.choices), got "off"' '{"title.mode":"off"}'
 zshrc_fails "title.mode: not a string" 'setting "title.mode" must be string (_definitions.featureFlags.shell/zsh.spec.settings.title.mode.type str), got boolean: false' '{"title.mode":false}'
 zshrc_fails "title.pathPrefixes: not a list" 'setting "title.pathPrefixes" must be list (_definitions.featureFlags.shell/zsh.spec.settings.title.pathPrefixes.type list), got boolean' '{"title.pathPrefixes":true}'
-zshrc_fails "title: a setting group is not a setting" 'setting "title" is not defined in _definitions.featureFlags.shell/zsh.spec.settings (defined: history.shared, history.size, keymap, paths, title.mode, title.pathPrefixes)' '{"title":false}'
+zshrc_fails "title: a setting group is not a setting" 'setting "title" is not defined in _definitions.featureFlags.shell/zsh.spec.settings (defined: debug.profile, debug.trace, history.shared, history.size, keymap, paths, title.mode, title.pathPrefixes)' '{"title":false}'
 zshrc_fails "title: a nested map gets a dotted-name hint" 'setting "title" is a setting group, not a setting; write each setting with its dotted name (title.mode)' '{"title":{"mode":"none"}}'
 zshrc_fails "old flat key" 'setting "historySize" is not defined' '{"historySize":10}'
 zshrc_fails "history.shared: not a boolean" 'setting "history.shared" must be boolean (_definitions.featureFlags.shell/zsh.spec.settings.history.shared.type bool), got string: "yes"' '{"history.shared":"yes"}'
@@ -256,6 +282,10 @@ if command -v zsh >/dev/null; then
     "$(zsh_run "$zhome" 'print -rn -- "$HISTSIZE ${path[1]} ${path[2]} $(bindkey -lL main) "')"
   check "helpers are removed, compinit ran" "0 1 status=0" \
     "$(zsh_run "$zhome" 'print -rn -- "$+functions[__zrc_path_prepend] $+functions[compdef] "')"
+  zshrc --override-data '{"_overrides":{"featureFlags":{"tools/mise":{"value":false},"shell/zsh":{"settings":{"debug.trace":"enable","debug.profile":"enable"}}}}}' >"$zhome/.zshrc"
+  output="$(zsh_run "$zhome" exit)"
+  check "debug enable: zsh traces and prints the zprof report, status 0" "yes yes status=0" \
+    "$(grep -q '^+' <<<"$output" && echo yes || echo no) $(grep -q 'calls.*time' <<<"$output" && echo yes || echo no) ${output##*$'\n'}"
 else
   log "   zsh is not installed: skipped"
 fi

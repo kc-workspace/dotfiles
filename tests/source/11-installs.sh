@@ -49,9 +49,10 @@ method() {
   shift
   render "{{ includeTemplate \"cdata/dependencies/helpers/method\" (dict \"context\" . \"flag\" \"$flag\") }}" "$@"
 }
-## used [chezmoi args...] - the installers in use (JSON)
+## used [chezmoi args...] - the installers of the platform that an enabled flag installs with, in
+## platform order (JSON)
 used() {
-  render '{{ includeTemplate "cdata/dependencies/helpers/installers" (dict "context" . "used" true) }}' "$@"
+  render '{{ $used := list }}{{ range includeTemplate "cdata/dependencies/internal/installers" (dict "context" .) | fromJson }}{{ if includeTemplate "cdata/dependencies/helpers/list" (dict "context" $ "installer" .) | fromJson }}{{ $used = append $used . }}{{ end }}{{ end }}{{ $used | toJson }}' "$@"
 }
 ## hash_of <rendered script> - its "## dependencies hash:" value
 hash_of() {
@@ -74,8 +75,8 @@ check "installers: linux/alpine" '["apk","mise","zinit"]' \
   "$(render '{{ index ._definitions.platforms "linux/alpine" "installers" | toJson }}')"
 check "every platform of _dynamic has installers" "darwin linux/alpine linux/debian linux/ubuntu " \
   "$(render '{{ range keys ._dynamic | sortAlpha }}{{ if index $._definitions.platforms . "installers" }}{{ . }} {{ end }}{{ end }}')"
-check "helper: installers of the platform" '["apk","mise","zinit"]' \
-  "$(render '{{ includeTemplate "cdata/dependencies/helpers/installers" (dict "context" .) }}')"
+check "internal: installers of the platform" '["apk","mise","zinit"]' \
+  "$(render '{{ includeTemplate "cdata/dependencies/internal/installers" (dict "context" .) }}')"
 check "tools off by default (the definitions)" "false false" \
   "$(render '{{ index ._definitions.featureFlags "tools/mise" "spec" "value" "default" }} {{ index ._definitions.featureFlags "tools/neovim" "spec" "value" "default" }}')"
 check "tools/mise: brew, apk, apt (extrepo)" '{"apk":"mise","apt":{"extrepo":"mise","name":"mise"},"brew":"mise"}' \
@@ -255,7 +256,7 @@ check_fails "method helper on a flag of another namespace" \
   '{{ includeTemplate "cdata/dependencies/helpers/method" (dict "context" . "flag" "shell/zsh") }}'
 check_fails "a platform without installers" \
   'platform "linux/alpine" has no installers: add _definitions.platforms.linux/alpine.installers' \
-  '{{ includeTemplate "cdata/dependencies/helpers/installers" (dict "context" .) }}' \
+  '{{ includeTemplate "cdata/dependencies/internal/installers" (dict "context" .) }}' \
   --override-data '{"_definitions":{"platforms":{"linux/alpine":{"installers":[]}}}}'
 
 log ""
@@ -403,7 +404,7 @@ mv "$mhome/.local/bin/mise" "$mhome/mise.off"
 check "mise: nowhere: fails with a message" "dependencies-mise: mise is not installed (feature flag tools/mise installs it)|status=1" \
   "$(run_mise_script "$EXP_DIR/nobin" "$rendered")"
 check "kdf-verify mise checks look in the same places" "yes yes" \
-  "$(for f in mise neovim; do grep -qF 'includeTemplate "cdata/dependencies/helpers/locations" (dict "command" "mise")' "$EXP_SRC/.featureFlags/tools/$f/verify.tmpl" && printf 'yes ' || printf 'no '; done | sed 's/ $//')"
+  "$(for f in mise neovim; do grep -qF 'includeTemplate "cdata/dependencies/helpers/locations" (dict "command" "mise")' "$EXP_SRC/.featureFlags/tools/$f/_verify.tmpl" && printf 'yes ' || printf 'no '; done | sed 's/ $//')"
 check_fails "locations: an unknown command" 'cdata/dependencies/helpers/locations: no known locations for command "brew"' \
   '{{ includeTemplate "cdata/dependencies/helpers/locations" (dict "command" "brew") }}'
 ## the XDG directories of `mise use --global`: those ~/.zshrc exports (shell/zsh general-env), so
@@ -413,7 +414,7 @@ check "mise: the XDG directories of ~/.zshrc for mise use" "${zsh_xdg}\\" \
   "$(grep -oE '^  XDG_CONFIG_HOME=.*$' <<<"$rendered" | sed 's/^  //' | tr -s ' ')"
 ## nvim_mise_run of the tools/neovim checks of kdf-verify.sh: the same XDG directories
 check "kdf-verify nvim_mise_run: the XDG directories of ~/.zshrc" "$zsh_xdg" \
-  "$(sed -n '/^nvim_mise_run() {$/,/^}$/p' "$EXP_SRC/.featureFlags/tools/neovim/verify.tmpl" | grep -oE 'XDG_[A-Z]+_HOME="[^"]*"' | tr '\n' ' ')"
+  "$(sed -n '/^nvim_mise_run() {$/,/^}$/p' "$EXP_SRC/.featureFlags/tools/neovim/_verify.tmpl" | grep -oE 'XDG_[A-Z]+_HOME="[^"]*"' | tr '\n' ' ')"
 check "mise: hash is the sha256sum of the state lines" "$(sha_lines mise --override-data "$nvim_mise")" "$(hash_of "$rendered")"
 for platform in linux/alpine linux/debian linux/ubuntu; do
   for installer in apk apt mise; do

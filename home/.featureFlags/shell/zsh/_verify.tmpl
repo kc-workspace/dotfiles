@@ -33,6 +33,14 @@ if [ -s "$zsh_rc" ]; then
     '### Zsh configuration' '### Cleanup' 'compinit -i')"
   kdf_check "no template text left" "0" "$(grep -c -e '{{ "{{" }}' -e '<no value>' "$zsh_rc")"
   kdf_check "zsh -n" "status=0" "$(zsh -n "$zsh_rc" 2>&1 && echo status=0)"
+{{- $flag := dict "context" . "flag" "shell/zsh" }}
+{{- $trace := includeTemplate "cdata/featureFlags/helpers/setting" (merge (dict "key" "debug.trace" "type" "string") $flag) | fromJson }}
+{{- $profile := includeTemplate "cdata/featureFlags/helpers/setting" (merge (dict "key" "debug.profile" "type" "string") $flag) | fromJson }}
+{{- if or (eq $trace "enable") (eq $profile "enable") }}
+  ## debug.trace or debug.profile enable: zsh prints its trace or profile, so the checks that read
+  ## the output of zsh cannot pass
+  kdf_skip "the checks that run zsh" {{ printf "debug.trace %s, debug.profile %s: zsh prints debug output" $trace $profile | squote }}
+{{- else }}
   kdf_check "zsh -ic exit: no output, status 0" "status=0" "$(zsh_run exit)"
   ## the last part of the file removes its helpers: still defined means it stopped early
   # shellcheck disable=SC2016 # zsh expands it
@@ -42,6 +50,7 @@ if [ -s "$zsh_rc" ]; then
   ## tools/mise: ~/.zshrc runs `mise activate zsh` (tools-mise.tmpl), which sets MISE_SHELL
   # shellcheck disable=SC2016 # zsh expands it
   kdf_check "mise is active (tools/mise)" "zsh status=0" "$(zsh_run 'print -rn -- "$MISE_SHELL "')"
+{{- end }}
 {{- end }}
 else
   kdf_skip "the other ~/.zshrc checks" "no ~/.zshrc"

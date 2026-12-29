@@ -2,7 +2,7 @@
 
 ## ~/.local/bin/kdf-verify.sh (home/dot_local/bin/executable_kdf-verify.sh.tmpl) and its helpers
 ## in ~/.local/bin/.kdf-utils/: managed only with the marker; the rendered script prints the
-## information, the expected data and the enabled flags' checks (their verify files), accepts the
+## information, the expected data and every flag (its verify file's checks while enabled), accepts the
 ## home a real apply leaves and rejects every broken one. It reads $HOME, so every call here gets a
 ## temp HOME, never the real one. Without the marker it refuses to run (checked here); the cases on
 ## a home need the marker, so they run in the sandbox and in CI after the job created it.
@@ -63,6 +63,15 @@ summary_of() {
 last_line() {
   grep -v '^status=' <<<"$1" | sed '/^$/d' | tail -n 1
 }
+## flag_description <flag> - the description of the flag
+flag_description() {
+  render "{{ (includeTemplate \"cdata/featureFlags/helpers/get\" (dict \"context\" . \"flag\" \"$1\") | fromJson).description }}"
+}
+## flag_block <output> <flag> - the group line of the flag and the line after it, each followed
+## by "|" (awk: busybox grep has no --no-group-separator)
+flag_block() {
+  awk -v group="-- $2: " 'index($0, group) == 1 { print; getline; print }' <<<"$1" | tr '\n' '|'
+}
 ## has_line <output> <line> - yes when the output has the whole line
 has_line() {
   grep -qxF -- "$2" <<<"$1" && echo yes || echo no
@@ -87,6 +96,23 @@ check_passes() {
   output="$(verify "$@")"
   check "$name" "status 0: $expected" "status $(status_of "$output"): $(summary_of "$output")"
 }
+
+log ""
+log "-- one block per feature flag"
+## the template names every flag: one helpers/verify call each, in flag name order, so a new flag
+## without its line fails here instead of going unchecked. Rendered with a written config, removed
+## after, so the real apply below still detects its platform.
+use_config "linux/alpine" "docker" "lite"
+check "every flag, in flag name order" \
+  "$(render '{{ range includeTemplate "cdata/featureFlags/helpers/list" (dict "context" .) | fromJson }}{{ .name }} {{ end }}' 2>/dev/null)" \
+  "$(sed -n 's/^{{ includeTemplate "cdata\/featureFlags\/helpers\/verify" (dict "context" \. "flag" "\([^"]*\)") }}$/\1/p' \
+    "$EXP_SRC/dot_local/bin/executable_kdf-verify.sh.tmpl" | tr '\n' ' ')"
+check "verify: a disabled flag gets a note" "kdf_group 'vcs/git: $(render '{{ (includeTemplate "cdata/featureFlags/helpers/get" (dict "context" . "flag" "vcs/git") | fromJson).description }}' 2>/dev/null)'|kdf_note 'disabled, not checked'" \
+  "$(render '{{ includeTemplate "cdata/featureFlags/helpers/verify" (dict "context" . "flag" "vcs/git") }}' \
+    --override-data "$(flag_override vcs/git '{"value":false}')" 2>/dev/null | tr '\n' '|')"
+check_fails "verify: an unknown flag" 'feature flag "test/nope"' \
+  '{{ includeTemplate "cdata/featureFlags/helpers/verify" (dict "context" . "flag" "test/nope") }}'
+rm -f "$EXP_CFG"
 
 if [ ! -e "$MARKER" ]; then
   log ""
@@ -345,8 +371,8 @@ reset_home && rm "$vhome/.gitconfig"
 output="$(verify)"
 check ".gitconfig missing: verified" "status 0: 21 passed, 0 failed, 3 skipped" \
   "status $(status_of "$output"): $(summary_of "$output")"
-check "listed as disabled" "-- disabled, not checked|  vcs/git|" \
-  "$(sed -n '/^-- disabled, not checked$/,/^$/p' <<<"$output" | sed '/^$/d' | tr '\n' '|')"
+check "listed as disabled" "-- vcs/git: $(flag_description vcs/git)|  disabled, not checked|" \
+  "$(flag_block "$output" vcs/git)"
 script="$applied"
 
 log ""
@@ -357,12 +383,25 @@ reset_home && rm "$vhome/.zshrc"
 output="$(verify)"
 check ".zshrc missing: verified" "status 0: 21 passed, 0 failed, 3 skipped" \
   "status $(status_of "$output"): $(summary_of "$output")"
-check "flags section" "== Feature flags (6 enabled, 1 disabled)|-- disabled, not checked|  shell/zsh|" \
-  "$(sed -n -e '/^== Feature flags/p' -e '/^-- disabled, not checked$/,/^$/p' <<<"$output" | sed '/^$/d' | tr '\n' '|')"
+check "flags section" "== Feature flags (6 enabled, 1 disabled)|-- shell/zsh: $(flag_description shell/zsh)|  disabled, not checked|" \
+  "$(grep '^== Feature flags' <<<"$output")|$(flag_block "$output" shell/zsh)"
 reset_home && echo 'if then' >>"$vhome/.zshrc"
 check "broken .zshrc: verified" "status 0" "status $(status_of "$(verify)")"
 reset_home && rm "$vconfig"
 check_fails_on "config missing: still fails" "config exists;"
+
+log ""
+log "-- shell/zsh debug.trace and debug.profile enable: the checks that run zsh are skipped"
+render_bin "$EXP_DIR/zshdebug" --override-data "$(flag_override shell/zsh '{"settings":{"debug.trace":"enable","debug.profile":"comment"}}')"
+script="$EXP_DIR/zshdebug/kdf-verify.sh"
+check "rendered: bash -n" "status=0" "$(bash -n "$script" 2>&1 && echo status=0)"
+## the applied ~/.zshrc has debug lines commented out: still a valid file for the other checks
+reset_home
+output="$(verify)"
+check "verified, the zsh runs skipped" "status 0, yes" \
+  "status $(status_of "$output"), $(grep -qF 'SKIP  the checks that run zsh (debug.trace enable, debug.profile comment: zsh prints debug output)' <<<"$output" && echo yes || echo no)"
+check "no zsh -ic check" "0" "$(grep -c 'zsh -ic exit' <<<"$output")"
+script="$applied"
 
 log ""
 log "-- project folders (kamontat/directory, smartertravel/directory)"
@@ -396,8 +435,8 @@ reset_home && rm -r "$vhome/Projects/Personal"
 output="$(verify)"
 check "kamontat/directory disabled, no folder: verified" "status 0: 26 passed, 0 failed, 3 skipped" \
   "status $(status_of "$output"): $(summary_of "$output")"
-check "kamontat/directory disabled: listed, not checked" "-- disabled, not checked|  kamontat/directory|" \
-  "$(sed -n '/^-- disabled, not checked$/,/^$/p' <<<"$output" | sed '/^$/d' | tr '\n' '|')"
+check "kamontat/directory disabled: listed, not checked" "-- kamontat/directory: $(flag_description kamontat/directory)|  disabled, not checked|" \
+  "$(flag_block "$output" kamontat/directory)"
 script="$applied"
 reset_home && rm -r "$vhome/Projects/Smartertravel" &&
   edit "$vhome/.local/share/kdf/directories.txt" '/# flag: smartertravel\/directory$/d'
@@ -460,8 +499,9 @@ reset_home && rm "$vhome/.local/share/kdf/$dep_file"
 output="$(verify PATH="$nopath")"
 check "both disabled, nothing installed: verified" "status 0: 21 passed, 0 failed, 3 skipped" \
   "status $(status_of "$output"): $(summary_of "$output")"
-check "both disabled: listed, not checked" "yes yes" \
-  "$(has_line "$output" "  tools/mise") $(has_line "$output" "  tools/neovim")"
+check "both disabled: listed, not checked" \
+  "-- tools/mise: $(flag_description tools/mise)|  disabled, not checked|-- tools/neovim: $(flag_description tools/neovim)|  disabled, not checked|" \
+  "$(flag_block "$output" tools/mise)$(flag_block "$output" tools/neovim)"
 ## the mise method of tools/neovim is excluded on alpine (10): render it for debian
 render_bin "$EXP_DIR/nvimmise" --override-data '{"_overrides":{"settings":{"platform":"linux/debian","profile":{"name":"docker","variant":"lite"}},"featureFlags":{"tools/neovim":{"value":"mise"}}}}'
 script="$EXP_DIR/nvimmise/kdf-verify.sh"
@@ -481,7 +521,7 @@ script="$applied"
 
 log ""
 log "-- an enabled flag without a verify file"
-rm "$EXP_SRC/.featureFlags/shell/zsh/verify.tmpl"
+rm "$EXP_SRC/.featureFlags/shell/zsh/_verify.tmpl"
 render_bin "$EXP_DIR/noverify"
 script="$EXP_DIR/noverify/kdf-verify.sh"
 reset_home && rm "$vhome/.zshrc"

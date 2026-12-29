@@ -60,9 +60,10 @@ on every pull request. Its publish switch (`enabled=false` in `prepare`) stays o
 guard is removed: the `release` target never gets the marker, and its apply stays commented out;
 `tests/source/10-docker.sh` and `12-release.sh` fail otherwise.
 
-When a flag starts to manage a new target, add its checks to a verify file in the flag directory
-(`home/.featureFlags/<namespace>/<name>/verify.tmpl`, read by the kdf-verify.sh template while the
-flag is enabled) and their cases to `tests/source/06-apply-verify.sh`.
+Every flag has one `cdata/featureFlags/helpers/verify` line in the kdf-verify.sh template, in flag
+name order (`tests/source/06-apply-verify.sh` fails on a missing one). When a flag starts to manage
+a new target, add its checks to its verify file (`home/.featureFlags/<namespace>/<name>/_verify.tmpl`,
+read by that helper while the flag is enabled) and their cases to `tests/source/06-apply-verify.sh`.
 
 ## Feature flags
 
@@ -104,7 +105,8 @@ flag is enabled) and their cases to `tests/source/06-apply-verify.sh`.
 - Content of a flag (file parts, snippets) lives in `home/.featureFlags/<namespace>/<name>/` and
   is read with `cdata/featureFlags/helpers/content`. `home/.chezmoitemplates/` holds logic only.
   The flag directory is flat: `<file>.<ext>` only, grouped by a name prefix (`general-alias.tmpl`,
-  `cleanup-compinit.tmpl`), never sub-directories.
+  `cleanup-compinit.tmpl`), never sub-directories. A name with a leading `_` is reserved for a file
+  that a kdf command reads (`_verify.tmpl`, through `helpers/verify`); `content` refuses it.
 - Steps to add one are in [CONTRIBUTING.md](CONTRIBUTING.md#add-a-feature-flag).
 
 ## Data files (`home/.chezmoidata`)
@@ -121,6 +123,9 @@ flag is enabled) and their cases to `tests/source/06-apply-verify.sh`.
   `home/.chezmoitemplates/cdata/*/helpers/`. Only `cdata/*/internal/` (and `validateAll`) read
   `_definitions`, `_base`, `_dynamic` and `_overrides`.
 - No hard-coded platform, profile or variant checks: use the `cdata/settings/helpers/`.
+- A managed template calls a helper once per file, with the name written out
+  (`"name" "general-alias"`), never in a `range` over a list of names: easier to read
+  (`tests/source/02-feature-flags.sh`).
 - A helper starts with a TSDoc-style doc comment, then one blank line, then the code
   (`tests/source/13-helper-docs.sh`):
   - a summary of one or two sentences, one blank line, then the tags in this order: `@internal`

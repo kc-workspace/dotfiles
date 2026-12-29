@@ -8,6 +8,18 @@ _definitions:
           type: bool
           default: false
         settings:
+          ## `set -x` at the top of ~/.zshrc (traces every command to stderr)
+          ## none: no line; comment: the line commented out; enable: the line runs
+          debug.trace:
+            type: str
+            default: comment
+            choices: [none, comment, enable]
+          ## zsh/zprof: `zmodload zsh/zprof` at the top of ~/.zshrc, `zprof` (the report) at the end
+          ## none: no lines; comment: the lines commented out; enable: the lines run
+          debug.profile:
+            type: str
+            default: comment
+            choices: [none, comment, enable]
           keymap:
             type: str
             default: auto

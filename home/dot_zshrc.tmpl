@@ -3,23 +3,24 @@
 ## ~/.zshrc: core zsh only (feature flag shell/zsh). Managed by chezmoi, do not edit.
 ## Prerequisites:
 ##   - zsh
-
-# set -x ## Enabled debug mode
-# zmodload zsh/zprof
+{{- /* debug lines (settings debug.trace, debug.profile): debug-start first, debug-end last */}}
+{{- $zsh := dict "context" . "flag" "shell/zsh" }}
+{{- includeTemplate "cdata/featureFlags/helpers/content" (merge (dict "name" "debug-start") $zsh) }}
 {{- /* not managed when the flag is disabled (.chezmoiignore); parts live in .featureFlags/<flag>/ */}}
 {{- /* same sections and order as the ~/.zshrc of the current mac (alphabetical); compinit runs last */}}
-{{- $zsh := dict "context" . "flag" "shell/zsh" }}
 {{ includeTemplate "zshrc/helpers/h1" "Zsh configuration" }}
-{{- range list "alias" "bind" "completion" "env" "history" "path" "title" }}
-{{- includeTemplate "cdata/featureFlags/helpers/content" (merge (dict "name" (printf "general-%s" .)) $zsh) }}
-{{- end }}
+{{- includeTemplate "cdata/featureFlags/helpers/content" (merge (dict "name" "general-alias") $zsh) }}
+{{- includeTemplate "cdata/featureFlags/helpers/content" (merge (dict "name" "general-bind") $zsh) }}
+{{- includeTemplate "cdata/featureFlags/helpers/content" (merge (dict "name" "general-completion") $zsh) }}
+{{- includeTemplate "cdata/featureFlags/helpers/content" (merge (dict "name" "general-env") $zsh) }}
+{{- includeTemplate "cdata/featureFlags/helpers/content" (merge (dict "name" "general-history") $zsh) }}
+{{- includeTemplate "cdata/featureFlags/helpers/content" (merge (dict "name" "general-path") $zsh) }}
+{{- includeTemplate "cdata/featureFlags/helpers/content" (merge (dict "name" "general-title") $zsh) }}
 {{- /* tools: one block per tools/* flag that the shell reads, rendered only while it is enabled; after PATH, before compinit */}}
 {{- if includeTemplate "cdata/featureFlags/helpers/isEnabled" (dict "context" . "flag" "tools/mise") | fromJson }}
 {{- includeTemplate "cdata/featureFlags/helpers/content" (merge (dict "name" "tools-mise") $zsh) }}
 {{- end }}
 {{- includeTemplate "zshrc/helpers/h1" "Cleanup" }}
-{{- range list "compinit" "env" }}
-{{- includeTemplate "cdata/featureFlags/helpers/content" (merge (dict "name" (printf "cleanup-%s" .)) $zsh) }}
-{{- end }}
-
-# zprof
+{{- includeTemplate "cdata/featureFlags/helpers/content" (merge (dict "name" "cleanup-compinit") $zsh) }}
+{{- includeTemplate "cdata/featureFlags/helpers/content" (merge (dict "name" "cleanup-env") $zsh) }}
+{{- includeTemplate "cdata/featureFlags/helpers/content" (merge (dict "name" "debug-end") $zsh) -}}

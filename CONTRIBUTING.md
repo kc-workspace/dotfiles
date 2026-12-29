@@ -144,8 +144,8 @@ docker buildx bake --file docker/docker-bake.hcl alpine --set alpine.platform=li
   commands.
   - `run_onchange_after_directories.sh.tmpl`: the directories script.
   - `run_onchange_after_dependencies-<dependencies installer>.sh.tmpl`: the dependencies scripts.
-- `.featureFlags/<namespace>/<name>/`: flag content and the flag verify file. Flat, no
-  sub-folders.
+- `.featureFlags/<namespace>/<name>/`: flag content and the flag verify file (`_verify.tmpl`;
+  a leading `_` is reserved, not flag content). Flat, no sub-folders.
 - `.chezmoidata/`: the data layers and definitions:
   - `_definitions/profiles.yaml`: profile names, their profile variants, the default profile
     variant.
@@ -157,10 +157,10 @@ docker buildx bake --file docker/docker-bake.hcl alpine --set alpine.platform=li
     `_dynamic.<platform>.<profile>` data layers.
 - `.chezmoitemplates/`: logic only:
   - `cdata/featureFlags/helpers/`: `get`, `list`, `isEnabled`, `value`, `setting`, `spec`,
-    `content`, `validateAll`.
+    `content`, `verify`, `validateAll`.
   - `cdata/settings/helpers/`: `platform`, `profileName`, `variant`, `get`.
   - `cdata/directories/helpers/`: `path`, `list`, `render`.
-  - `cdata/dependencies/helpers/`: `method`, `list`, `installers`, `locations`, and one per
+  - `cdata/dependencies/helpers/`: `method`, `list`, `locations`, and one per
     dependencies installer (`brew`, `apt`, `apk`, `mise`).
   - `cdata/*/internal/`: internal templates. Only these and `validateAll` read data layers.
   - `zshrc/helpers/`: `h1`, `h2`, `h3` headings of `~/.zshrc`.
@@ -291,6 +291,9 @@ The render fails, naming the feature flag and the data layer, when:
 - Templates and `.chezmoiignore` read feature flags and settings only through template helpers.
 - No hard-coded platform, profile name or profile variant checks: use `cdata/settings/helpers/`.
 - One explicit `if` block per feature flag; never loop over the feature flag list.
+- One helper call per file: a template that joins flag content calls the helper once for each
+  file, with its name written out (`"name" "general-alias"`), never in a `range` over a list of
+  names (`tests/source/02-feature-flags.sh`).
 - Every template helper takes `(dict "context" . ...)`.
 - A template helper starts with a TSDoc-style doc comment (a summary, then `@internal`,
   `@remarks`, `@param`, `@returns`, `@throws`, `@see`, `@example` in that order), a blank line,
@@ -325,6 +328,7 @@ The render fails, naming the feature flag and the data layer, when:
 {{ $size := includeTemplate "cdata/featureFlags/helpers/setting" (dict "context" . "flag" "shell/zsh" "key" "history.size" "type" "integer") | fromJson }}
 {{ with includeTemplate "cdata/featureFlags/helpers/spec" (dict "context" . "flag" "tools/neovim" "key" "value") }}{{ $data := fromJson . }}{{ end }}
 {{ includeTemplate "cdata/featureFlags/helpers/content" (dict "context" . "flag" "shell/zsh" "name" "general-history") }}
+{{ includeTemplate "cdata/featureFlags/helpers/verify" (dict "context" . "flag" "shell/zsh") }}
 
 {{ includeTemplate "cdata/settings/helpers/platform" (dict "context" .) }}
 {{ includeTemplate "cdata/settings/helpers/profileName" (dict "context" .) }}
@@ -337,7 +341,6 @@ The render fails, naming the feature flag and the data layer, when:
 
 {{ $method := includeTemplate "cdata/dependencies/helpers/method" (dict "context" . "flag" "tools/neovim") | fromJson }}
 {{ range includeTemplate "cdata/dependencies/helpers/list" (dict "context" . "installer" "apk") | fromJson }}{{ .flag }} {{ .name }}{{ end }}
-{{ range includeTemplate "cdata/dependencies/helpers/installers" (dict "context" . "used" true) | fromJson }}{{ . }}{{ end }}
 {{ includeTemplate "cdata/dependencies/helpers/apk" (dict "context" .) }}
 ```
 
@@ -356,6 +359,9 @@ The render fails, naming the feature flag and the data layer, when:
   - `<file>.tmpl` is rendered; `<file>.txt` or `<file>` is included as is.
   - Empty for a disabled flag.
   - `"optional" true`: a missing file renders nothing.
+  - Refuses a name with a leading `_` (reserved: `_verify`).
+- `verify`: the `kdf-verify.sh` block of one feature flag: a group line, then the checks of its
+  flag verify file (`_verify.tmpl`), or a note (no flag verify file, or disabled).
 - `list`: every feature flag with a flag definition, sorted; `"enabled"` keeps enabled or
   disabled flags only.
 - `validateAll`: checks every feature flag entry of every data layer. Called once from
@@ -380,7 +386,6 @@ The render fails, naming the feature flag and the data layer, when:
 - `method`: the install method of one install flag on this platform (`true` resolved, `""` for a
   disabled flag).
 - `list`: `[{"flag", "name", "extrepo"}]` for one dependencies installer, fixed order.
-- `installers`: the platform's dependencies installers in order (`"used" true`: only used ones).
 - `locations`: known install paths of a command, as shell words.
 - `<dependencies installer>`: the lines of that dependencies installer's script state file.
 
@@ -437,7 +442,9 @@ The `mise` dependencies script looks for `mise` on `PATH`, then in the Homebrew 
 4. Ignore the managed target while it is a disabled flag: a line in the sandbox-marker branch of
    `home/.chezmoiignore`.
 5. Add tests to the source suite (see `04-shell-zsh.sh`).
-6. Add its flag verify file, `home/.featureFlags/<namespace>/<name>/verify.tmpl`, and its cases
+6. Add its line to `home/dot_local/bin/executable_kdf-verify.sh.tmpl`, in flag name order:
+   `{{ includeTemplate "cdata/featureFlags/helpers/verify" (dict "context" . "flag" "<flag>") }}`.
+   Add its flag verify file, `home/.featureFlags/<namespace>/<name>/_verify.tmpl`, and its cases
    in `tests/source/06-apply-verify.sh`:
    - bash, using `kdf_check <name> <expected> <actual>`, `kdf_skip <name> <reason>`,
      `kdf_note <text>`;

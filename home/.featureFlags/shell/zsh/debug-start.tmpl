@@ -1,0 +1,19 @@
+{{- $flag := dict "context" . "flag" "shell/zsh" -}}
+{{- $trace := includeTemplate "cdata/featureFlags/helpers/setting" (merge (dict "key" "debug.trace" "type" "string") $flag) | fromJson -}}
+{{- $profile := includeTemplate "cdata/featureFlags/helpers/setting" (merge (dict "key" "debug.profile" "type" "string") $flag) | fromJson -}}
+{{- /*
+  The first lines of ~/.zshrc, after the header. The choices of debug.trace and debug.profile
+  (_definitions) are none (no line), comment (`# ` before the line) and enable (the line as is).
+  Renders nothing when both are none; otherwise a blank line, then the lines.
+*/ -}}
+{{- $comment := dict "none" "" "comment" "# " "enable" "" -}}
+{{- $lines := list -}}
+{{- if ne $trace "none" -}}
+  {{- $lines = append $lines (printf "%sset -x ## Enabled debug mode" (get $comment $trace)) -}}
+{{- end -}}
+{{- if ne $profile "none" -}}
+  {{- $lines = append $lines (printf "%szmodload zsh/zprof" (get $comment $profile)) -}}
+{{- end -}}
+{{- if $lines -}}
+  {{- printf "\n\n%s" (join "\n" $lines) -}}
+{{- end -}}
