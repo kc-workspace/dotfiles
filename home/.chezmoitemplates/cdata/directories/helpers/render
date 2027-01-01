@@ -1,17 +1,18 @@
 {{- /*
-  The data lines of ~/.local/share/kdf/directories.txt: one line per entry of cdata/directories/helpers/list.
+  The lines of ~/.local/share/kdf/directories.txt, one per project folder.
 
   @remarks
-    The state file shows these lines; run_onchange_after_directories.sh.tmpl keeps their sha256sum, so the script runs
-    again exactly when they change.
+    The directories script keeps their sha256sum, so it runs again when they change.
   @param {map} context - the chezmoi template data (`.`)
-  @returns {text} "<folder relative to $HOME>  # flag: <flag>" lines, each ending with a newline (split a line at its
-    last "  # flag: "); nothing while no group flag is enabled
+  @returns {text} "<folder below $HOME>  # flag: <flag>" lines, comments aligned; nothing while no group flag is enabled
   @see cdata/directories/helpers/list
   @example
     ## directories hash: {{ includeTemplate "cdata/directories/helpers/render" (dict "context" .) | sha256sum }}
 */ -}}
 
-{{- range includeTemplate "cdata/directories/helpers/list" . | fromJson -}}
-{{ .path }}  # flag: {{ .flag }}
+{{- $list := includeTemplate "cdata/directories/helpers/list" . | fromJson -}}
+{{- $width := 0 -}}
+{{- range $list }}{{ if gt (len .path) $width }}{{ $width = len .path }}{{ end }}{{ end -}}
+{{- range $list -}}
+{{ printf "%-*s  # flag: %s" $width .path .flag }}
 {{ end -}}

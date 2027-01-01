@@ -1,18 +1,18 @@
 {{- /*
-  The data lines of ~/.local/share/kdf/dependencies-brew.Brewfile (a Brewfile for `brew bundle`): one line per entry of
-  cdata/dependencies/helpers/list for brew.
+  The lines of ~/.local/share/kdf/dependencies-brew.Brewfile (for `brew bundle`), one per formula.
 
   @remarks
-    run_onchange_after_dependencies-brew.sh.tmpl keeps their sha256sum, so the script runs again exactly when they
-    change.
+    The brew script keeps their sha256sum, so it runs again when they change.
   @param {map} context - the chezmoi template data (`.`)
-  @returns {text} `brew "<formula>" # flag: <flag>` lines, each ending with a newline; nothing while no enabled flag
-    installs with brew
+  @returns {text} `brew "<formula>"  # flag: <flag>` lines, comments aligned; nothing while no flag uses brew
   @see cdata/dependencies/helpers/list
   @example
     ## dependencies hash: {{ includeTemplate "cdata/dependencies/helpers/brew" (dict "context" .) | sha256sum }}
 */ -}}
 
-{{- range includeTemplate "cdata/dependencies/helpers/list" (dict "context" .context "installer" "brew") | fromJson -}}
-brew {{ .name | quote }} # flag: {{ .flag }}
+{{- $list := includeTemplate "cdata/dependencies/helpers/list" (dict "context" .context "installer" "brew") | fromJson -}}
+{{- $width := 0 -}}
+{{- range $list }}{{ if gt (len (.name | quote)) $width }}{{ $width = len (.name | quote) }}{{ end }}{{ end -}}
+{{- range $list -}}
+{{ printf "brew %-*s  # flag: %s" $width (.name | quote) .flag }}
 {{ end -}}

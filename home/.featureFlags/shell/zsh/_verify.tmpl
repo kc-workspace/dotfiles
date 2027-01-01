@@ -36,8 +36,11 @@ if [ -s "$zsh_rc" ]; then
 {{- $flag := dict "context" . "flag" "shell/zsh" }}
 {{- $trace := includeTemplate "cdata/featureFlags/helpers/setting" (merge (dict "key" "debug.trace" "type" "string") $flag) | fromJson }}
 {{- $profile := includeTemplate "cdata/featureFlags/helpers/setting" (merge (dict "key" "debug.profile" "type" "string") $flag) | fromJson }}
-{{- if or (eq $trace "enable") (eq $profile "enable") }}
-  ## debug.trace or debug.profile enable: zsh prints its trace or profile, so the checks that read
+{{- /* `output`: the data of the choices that make zsh print debug output (_definitions) */}}
+{{- $traceSpec := includeTemplate "cdata/featureFlags/helpers/spec" (merge (dict "key" "settings.debug.trace") $flag) | fromJson }}
+{{- $profileSpec := includeTemplate "cdata/featureFlags/helpers/spec" (merge (dict "key" "settings.debug.profile") $flag) | fromJson }}
+{{- if or (get $traceSpec "output") (get $profileSpec "output") }}
+  ## debug.trace or debug.profile prints debug output (enable), so the checks that read
   ## the output of zsh cannot pass
   kdf_skip "the checks that run zsh" {{ printf "debug.trace %s, debug.profile %s: zsh prints debug output" $trace $profile | squote }}
 {{- else }}

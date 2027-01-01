@@ -173,7 +173,7 @@ reset_home() {
   rm -rf "$vhome"
   mkdir -p "$vhome/.config/chezmoi" "$vhome/.local/share/kdf"
   cp "$EXP_DIR/dst/.local/share/kdf/directories.txt" "$vhome/.local/share/kdf/directories.txt"
-  sed -n 's/^\(.*\)  # flag: .*$/\1/p' "$vhome/.local/share/kdf/directories.txt" | while IFS= read -r folder; do
+  sed -n 's/^\(.*[^ ]\)  *# flag: .*$/\1/p' "$vhome/.local/share/kdf/directories.txt" | while IFS= read -r folder; do
     mkdir -p "$vhome/$folder"
   done
   cp "$EXP_CFG" "$vhome/.config/chezmoi/chezmoi.yaml"

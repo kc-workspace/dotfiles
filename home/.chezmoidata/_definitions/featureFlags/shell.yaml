@@ -2,29 +2,42 @@ _definitions:
   featureFlags:
     ## --- shell --------------------------------------------------------------
     shell/zsh:
-      description: Core zsh config (~/.zshrc); no plugin manager, plugins or tool integrations
+      description: Core zsh config (~/.zshrc), no plugins
       spec:
         value:
           type: bool
           default: false
         settings:
-          ## `set -x` at the top of ~/.zshrc (traces every command to stderr)
-          ## none: no line; comment: the line commented out; enable: the line runs
+          ## `set -x` first in ~/.zshrc (traces every command)
+          ## each choice carries its line (`start`); `output: true` when zsh prints debug output
           debug.trace:
             type: str
             default: comment
-            choices: [none, comment, enable]
-          ## zsh/zprof: `zmodload zsh/zprof` at the top of ~/.zshrc, `zprof` (the report) at the end
-          ## none: no lines; comment: the lines commented out; enable: the lines run
+            choices:
+              none: {}
+              comment:
+                start: "# set -x ## Enabled debug mode"
+              enable:
+                start: "set -x ## Enabled debug mode"
+                output: true
+          ## zsh/zprof: load the module first in ~/.zshrc, print the report (`zprof`) last
+          ## each choice carries its lines (`start`, `end`); `output: true` as above
           debug.profile:
             type: str
             default: comment
-            choices: [none, comment, enable]
+            choices:
+              none: {}
+              comment:
+                start: "# zmodload zsh/zprof"
+                end: "# zprof"
+              enable:
+                start: zmodload zsh/zprof
+                end: zprof
+                output: true
           keymap:
             type: str
             default: auto
-            ## auto: zsh decides, from $EDITOR / $VISUAL; each other choice carries the option of
-            ## `bindkey` that selects it
+            ## auto: zsh picks from $EDITOR / $VISUAL; the others carry their `bindkey` option
             choices:
               auto: {}
               emacs:
@@ -35,23 +48,22 @@ _definitions:
           history.shared:
             type: bool
             default: true
-          ## lines kept in memory and in ~/.zsh_history (integer >= 1)
+          ## history lines kept (>= 1)
           history.size:
             type: int
             default: 1000
-          ## extra PATH entries, first one wins; expanded by zsh ("$HOME/bin")
+          ## extra PATH entries, first wins; zsh expands them ("$HOME/bin")
           paths:
             type: list
             items: str
             default: []
-          ## none: zsh does not set the terminal title (the terminal or a zsh framework does)
-          ## path: the current path
+          ## none: leave the title to the terminal; path: show the current path
           title.mode:
             type: str
             default: path
             choices: [none, path]
-          ## for title.mode path: "<label>:<directory>" shows `<label> <path below directory>`;
-          ## expanded by zsh, an empty directory is skipped
+          ## "<label>:<directory>": show `<label> <path below directory>`; zsh expands it,
+          ## an empty directory is skipped
           title.pathPrefixes:
             type: list
             items: str

@@ -81,7 +81,7 @@ check "tools off by default (the definitions)" "false false" \
   "$(render '{{ index ._definitions.featureFlags "tools/mise" "spec" "value" "default" }} {{ index ._definitions.featureFlags "tools/neovim" "spec" "value" "default" }}')"
 check "tools/mise: brew, apk, apt (extrepo)" '{"apk":"mise","apt":{"extrepo":"mise","name":"mise"},"brew":"mise"}' \
   "$(render '{{ index ._definitions.featureFlags "tools/mise" "spec" "value" "choices" | toJson }}')"
-check "tools/neovim: brew, apt, apk, mise (not on alpine)" '{"apk":"neovim","apt":"neovim","brew":"neovim","mise":{"excludePlatforms":["linux/alpine"],"excludeReason":"mise installs the glibc build of neovim, and there is no musl build for alpine","name":"neovim"}}' \
+check "tools/neovim: brew, apt, apk, mise (not on alpine)" '{"apk":"neovim","apt":"neovim","brew":"neovim","mise":{"excludePlatforms":["linux/alpine"],"excludeReason":"mise has no musl build of neovim","name":"neovim"}}' \
   "$(render '{{ index ._definitions.featureFlags "tools/neovim" "spec" "value" "choices" | toJson }}')"
 
 log ""
@@ -184,7 +184,7 @@ check_fails "method mise without tools/mise: the apt state file fails too" \
   "$(cat "$EXP_SRC/dot_local/share/kdf/dependencies-apt.txt.tmpl")" \
   --override-data '{"_overrides":{"settings":{"platform":"linux/debian","profile":{"name":"docker","variant":"lite"}},"featureFlags":{"tools/mise":{"value":false},"tools/neovim":{"value":"mise"}}}}'
 check_fails "tools/neovim mise on alpine: excluded, with the platform and the reason" \
-  'feature flag "tools/neovim": install method "mise" does not work on platform "linux/alpine": mise installs the glibc build of neovim, and there is no musl build for alpine' \
+  'feature flag "tools/neovim": install method "mise" does not work on platform "linux/alpine": mise has no musl build of neovim' \
   "$(cat "$EXP_SRC/dot_local/share/kdf/dependencies-apk.txt.tmpl")" \
   --override-data "$(flag_override tools/neovim '{"value":"mise"}')"
 ## excludePlatforms / excludeReason: checked by validateAll for every install flag, enabled or not
@@ -297,7 +297,7 @@ data_fails() {
     --override-data "{\"_definitions\":{\"featureFlags\":{\"tools/neovim\":{\"spec\":{\"value\":{\"choices\":{\"apk\":$3}}}}}}}"
 }
 data_where='feature flag "tools/neovim" (_definitions.featureFlags.tools/neovim.spec.value.choices.apk)'
-check "a map with name" 'mise  # flag: tools/mise|nvim-x  # flag: tools/neovim|' \
+check "a map with name" 'mise    # flag: tools/mise|nvim-x  # flag: tools/neovim|' \
   "$(lines_of apk --override-data '{"_definitions":{"featureFlags":{"tools/neovim":{"spec":{"value":{"choices":{"apk":{"name":"nvim-x"}}}}}}}}')"
 data_fails "a name with a space" "$data_where: the package must be a name of letters, digits and" '"neo vim"'
 data_fails "a name with a quote" "$data_where: the package must be a name" "\"it's\""
@@ -312,7 +312,8 @@ check_fails "extrepo with a bad name" \
 
 log ""
 log "-- state files per platform"
-mise_l='mise  # flag: tools/mise'
+## the comments align: padded to the longest package of the file
+mise_l='mise    # flag: tools/mise'
 nvim_l='neovim  # flag: tools/neovim'
 check "linux/alpine: apk lists mise, then neovim" "$mise_l|$nvim_l|" "$(state_lines apk)"
 check "linux/alpine: installers in use" '["apk"]' "$(used)"
@@ -327,7 +328,7 @@ for platform in linux/debian linux/ubuntu; do
     "$(lines_of apk --override-data "$over")$(lines_of brew --override-data "$over")$(lines_of mise --override-data "$over")"
 done
 over="$(profile_override darwin machine full)"
-check "darwin: Brewfile lists mise, then neovim" 'brew "mise" # flag: tools/mise|brew "neovim" # flag: tools/neovim|' \
+check "darwin: Brewfile lists mise, then neovim" 'brew "mise"    # flag: tools/mise|brew "neovim"  # flag: tools/neovim|' \
   "$(state_lines brew --override-data "$over")"
 check "darwin: installers in use" '["brew"]' "$(used --override-data "$over")"
 check "darwin: no apk, apt, mise lines" "" \
@@ -337,12 +338,12 @@ for platform in linux/alpine linux/debian linux/ubuntu; do
 done
 check "tools/neovim mise: mise.toml" '[tools]|## flag: tools/neovim|"neovim" = "latest"|' \
   "$(state mise --override-data "$nvim_mise" | sed -n '/^\[tools\]$/,$p' | tr '\n' '|')"
-check "tools/neovim mise: apt keeps mise only" "$mise_l (extrepo: mise)|" "$(state_lines apt --override-data "$nvim_mise")"
+check "tools/neovim mise: apt keeps mise only (alone: two spaces)" "mise  # flag: tools/mise (extrepo: mise)|" "$(state_lines apt --override-data "$nvim_mise")"
 check "tools/neovim mise: installers in use, in platform order" '["apt","mise"]' "$(used --override-data "$nvim_mise")"
 check "tools/neovim mise first in the platform: still listed after apt" '["mise","apt"]' \
   "$(used --override-data "$mise_first")"
 rendered_state="$(state apk)"
-check "header first" "## ~/.local/share/kdf/dependencies-apk.txt: what the enabled tools/* feature flags install with" \
+check "header first" "## ~/.local/share/kdf/dependencies-apk.txt: apk packages of the enabled tools/* flags." \
   "$(head -n 1 <<<"$rendered_state")"
 check "no template text left" "0" "$(grep -c -e '{{' -e '<no value>' <<<"$rendered_state")"
 check "ends with one newline" "mN" "$(state apk | tail -c 2 | tr '\n' N)"
@@ -366,7 +367,11 @@ check "apk: hash stays for an unrelated change" "$(hash_of "$rendered")" \
   "$(hash_of "$(script apk --override-data "$(flag_override shell/zsh '{"settings":{"keymap":"vi"}}')")")"
 for installer in apt brew mise; do
   check "linux/alpine: $installer script renders empty (0 bytes)" "0" "$(script "$installer" | wc -c | tr -d ' ')"
+  ## abortEmpty: no header either, so chezmoi writes no file (and removes one an earlier apply wrote)
+  check "linux/alpine: $installer state file renders empty (0 bytes, abortEmpty)" "0" "$(state "$installer" | wc -c | tr -d ' ')"
 done
+check "the templates of the state files and scripts call abortEmpty, .chezmoiignore has no install entry" "8 0" \
+  "$(grep -l 'abortEmpty' "$EXP_SRC"/dot_local/share/kdf/dependencies-*.tmpl "$EXP_SRC"/.chezmoiscripts/run_onchange_after_dependencies-*.tmpl | wc -l | tr -d ' ') $(grep -c '^\.[a-z].*dependencies-' "$EXP_SRC/.chezmoiignore")"
 over="$(profile_override linux/debian docker lite)"
 rendered="$(script apt --override-data "$over")"
 check "apt: bash -n" "status=0" "$(bash -n <<<"$rendered" 2>&1 && echo status=0)"
@@ -381,7 +386,7 @@ check "brew: bash -n" "status=0" "$(bash -n <<<"$rendered" 2>&1 && echo status=0
 ## chezmoi cleans the path: a TMPDIR ending in / (macOS) gives a // in $EXP_DIR
 check "brew: brew bundle on the state file, no upgrade" \
   "brewfile='$(printf '%s' "$EXP_DIR" | tr -s /)/dst/.local/share/kdf/dependencies-brew.Brewfile'|\"\$brew\" bundle install --no-upgrade --file=\"\$brewfile\"|" \
-  "$(grep -e '^brewfile=' -e 'bundle install' <<<"$rendered" | tr '\n' '|')"
+  "$(grep -e '^brewfile=' -e '^"$brew" bundle install' <<<"$rendered" | tr '\n' '|')"
 check "brew: hash is the sha256sum of the state lines" "$(sha_lines brew --override-data "$over")" "$(hash_of "$rendered")"
 rendered="$(script mise --override-data "$nvim_mise")"
 check "mise: bash -n" "status=0" "$(bash -n <<<"$rendered" 2>&1 && echo status=0)"
@@ -396,12 +401,12 @@ printf '#!/bin/sh\necho "fake mise $*"\n' >"$mhome/.local/bin/mise" && chmod +x 
 run_mise_script() {
   local status=0 out
   out="$(env HOME="$mhome" PATH="$1" /bin/bash -c "$2" 2>&1)" || status=$?
-  printf '%s|status=%s' "$out" "$status"
+  printf '%s|status=%s' "$(tr '\n' '|' <<<"$out" | sed 's/|$//')" "$status"
 }
-check "mise: not on PATH, found in ~/.local/bin" "fake mise use --global --yes neovim@latest|status=0" \
+check "mise: not on PATH, found in ~/.local/bin; logs each step" "[kdf dependencies-mise] mise: $mhome/.local/bin/mise|[kdf dependencies-mise] mise use --global neovim@latest|fake mise use --global --yes neovim@latest|[kdf dependencies-mise] done|status=0" \
   "$(run_mise_script "$EXP_DIR/nobin" "$rendered")"
 mv "$mhome/.local/bin/mise" "$mhome/mise.off"
-check "mise: nowhere: fails with a message" "dependencies-mise: mise is not installed (feature flag tools/mise installs it)|status=1" \
+check "mise: nowhere: fails with a message" "[kdf dependencies-mise] mise is not installed (feature flag tools/mise installs it)|status=1" \
   "$(run_mise_script "$EXP_DIR/nobin" "$rendered")"
 check "kdf-verify mise checks look in the same places" "yes yes" \
   "$(for f in mise neovim; do grep -qF 'includeTemplate "cdata/dependencies/helpers/locations" (dict "command" "mise")' "$EXP_SRC/.featureFlags/tools/$f/_verify.tmpl" && printf 'yes ' || printf 'no '; done | sed 's/ $//')"
@@ -436,9 +441,20 @@ system="$(render '{{ index (includeTemplate "cdata/dependencies/internal/install
 ext="txt"
 [ "$system" = "brew" ] && ext="Brewfile"
 state_file="$EXP_DIR/dst/.local/share/kdf/dependencies-$system.$ext"
-## managed_kdf [chezmoi args...] - the managed dependencies state files and scripts, each followed by "|"
+## managed_kdf [chezmoi args...] - the dependencies state files and scripts that render non-empty
+## (the others call abortEmpty: `managed` still lists them, but chezmoi writes or runs nothing),
+## each followed by "|"
 managed_kdf() {
-  run managed --include files,scripts "$@" | grep -e 'kdf/dependencies-' -e 'chezmoiscripts/dependencies-' | tr '\n' '|'
+  local target installer
+  run managed --include files,scripts "$@" | grep -e 'kdf/dependencies-' -e 'chezmoiscripts/dependencies-' |
+    while read -r target; do
+      if [[ "$target" == .chezmoiscripts/* ]]; then
+        installer="${target#.chezmoiscripts/dependencies-}"
+        script "${installer%.sh}" "$@"
+      else
+        cz cat "$@" "$EXP_DIR/dst/$target"
+      fi | grep -q . && printf '%s|' "$target"
+    done
 }
 check "$platform: the state file and script of $system only" \
   ".chezmoiscripts/dependencies-$system.sh|.local/share/kdf/dependencies-$system.$ext|" "$(managed_kdf)"
@@ -451,10 +467,15 @@ check "nvim --version" "status=0" "$(nvim --version >/dev/null 2>&1 && echo stat
 check "diff after the apply: empty" "" "$(run diff --no-pager)"
 nvim_off="$(flag_override tools/neovim '{"value":false}')"
 diff_out="$(run diff --no-pager --exclude=scripts --override-data "$nvim_off")"
-check "diff when tools/neovim goes off: its line removed from the state file" "yes" \
-  "$(grep -q -- '^-.*# flag: tools/neovim$' <<<"$diff_out" && grep -q -- '^ .*# flag: tools/mise' <<<"$diff_out" && echo yes || echo no)"
+## the comments align, so the mise line loses the padding of the longer neovim line
+check "diff when tools/neovim goes off: its line removed, mise re-padded" "yes" \
+  "$(grep -q -- '^-.*# flag: tools/neovim$' <<<"$diff_out" && grep -qE -- '^\+(brew )?"?mise"?  # flag: tools/mise' <<<"$diff_out" && echo yes || echo no)"
 both_off='{"_overrides":{"featureFlags":{"tools/mise":{"value":false},"tools/neovim":{"value":false}}}}'
-check "both off: no state file and no script managed" "" "$(managed_kdf --override-data "$both_off")"
+check "both off: no state file and no script rendered" "" "$(managed_kdf --override-data "$both_off")"
+run apply --force --override-data "$both_off" >/dev/null
+check "both off: apply removes the state file (abortEmpty)" "no" "$([ -e "$state_file" ] && echo yes || echo no)"
+run apply --force >/dev/null
+check "back on: apply writes the state file again" "yes" "$([ -s "$state_file" ] && echo yes || echo no)"
 check_status() {
   local status=0
   run "$@" >/dev/null 2>&1 || status=$?
@@ -462,12 +483,12 @@ check_status() {
 }
 mise_on="$(flag_override tools/neovim '{"value":"mise"}')"
 if [ "$platform" = "linux/alpine" ]; then
-  check "alpine: tools/neovim mise fails managed (excluded)" "status=1" "$(check_status managed --override-data "$mise_on")"
+  check "alpine: tools/neovim mise fails status (excluded)" "status=1" "$(check_status status --override-data "$mise_on")"
 else
   log ""
   log "-- apply path: tools/neovim with the mise method ($platform)"
   managed_mise="$(managed_kdf --override-data "$mise_on")"
-  check "tools/neovim mise: the mise state file and script are managed too" "yes yes" \
+  check "tools/neovim mise: the mise state file and script are rendered too" "yes yes" \
     "$([[ "$managed_mise" == *".chezmoiscripts/dependencies-mise.sh|"* ]] && echo yes || echo no) $([[ "$managed_mise" == *".local/share/kdf/dependencies-mise.toml|"* ]] && echo yes || echo no)"
   run apply --force --override-data "$mise_on" >/dev/null
   ## the scripts ran with the HOME of cz ($EXP_DIR/home): put the applied files and the config there
@@ -549,7 +570,7 @@ else
 fi
 other_method='{"_overrides":{"featureFlags":{"tools/neovim":{"value":"brew"}}}}'
 [ "$system" = brew ] && other_method='{"_overrides":{"featureFlags":{"tools/neovim":{"value":"apk"}}}}'
-check "a method the platform does not have: managed fails (.chezmoiignore)" "status=1" \
-  "$(check_status managed --override-data "$other_method")"
+check "a method the platform does not have: status fails (the state file and script render)" "status=1" \
+  "$(check_status status --override-data "$other_method")"
 
 finish

@@ -21,9 +21,9 @@ script_tmpl="$EXP_SRC/.chezmoiscripts/run_onchange_after_directories.sh.tmpl"
 script() {
   cz execute-template "$@" <"$script_tmpl"
 }
-## mkdirs <rendered script> - its mkdir lines, each followed by "|"
+## mkdirs <rendered script> - its create_folder lines, each followed by "|"
 mkdirs() {
-  grep '^mkdir ' <<<"$1" | tr '\n' '|'
+  grep '^create_folder ' <<<"$1" | tr '\n' '|'
 }
 ## path_of <flag> [chezmoi args...] - the helper's JSON for the flag
 path_of() {
@@ -47,8 +47,8 @@ tree() {
   (cd "$1" && find . -mindepth 1 | sort | tr '\n' '|')
 }
 
-kp='mkdir -p "$HOME"/'"'Projects/Personal'"
-sp='mkdir -p "$HOME"/'"'Projects/Smartertravel'"
+kp="create_folder 'Projects/Personal'"
+sp="create_folder 'Projects/Smartertravel'"
 
 log ""
 log "-- flags (definitions and layers)"
@@ -149,7 +149,7 @@ for platform in linux/alpine linux/debian linux/ubuntu; do
     "$(script --override-data "$(profile_override "$platform" docker none)" | wc -c | tr -d ' ')"
 done
 rendered="$(script --override-data '{"_overrides":{"featureFlags":{"config/directories":{"settings":{"root":"src/kc.v2_x-y"}}}}}')"
-check "root with every accepted punctuation, in single quotes" 'mkdir -p "$HOME"/'"'src/kc.v2_x-y/Personal'|" "$(mkdirs "$rendered")"
+check "root with every accepted punctuation, in single quotes" "create_folder 'src/kc.v2_x-y/Personal'|" "$(mkdirs "$rendered")"
 
 log ""
 log "-- the state file ~/.local/share/kdf/directories.txt and the script hash"
@@ -166,16 +166,18 @@ state_lines() {
 hash_of() {
   sed -n 's/^## directories hash: //p' <<<"$1"
 }
+## the comments align: padded to the longest folder of the file
 kl='Projects/Personal  # flag: kamontat/directory'
+kl2='Projects/Personal       # flag: kamontat/directory'
 sl='Projects/Smartertravel  # flag: smartertravel/directory'
-header='## ~/.local/share/kdf/directories.txt: the folders of the enabled <group>/directory feature flags,'
+header='## ~/.local/share/kdf/directories.txt: folders of the enabled <group>/directory flags, below $HOME.'
 rendered_state="$(state)"
 check "header first" "$header" "$(head -n 1 <<<"$rendered_state")"
 check "no template text left" "0" "$(grep -c -e '{{' -e '<no value>' <<<"$rendered_state")"
 check "linux/alpine docker/minimal: Personal only" "$kl|" "$(state_lines)"
-check "linux/alpine docker/lite: Personal, then Smartertravel" "$kl|$sl|" \
+check "linux/alpine docker/lite: Personal, then Smartertravel (comments aligned)" "$kl2|$sl|" \
   "$(state_lines --override-data "$(profile_override linux/alpine docker lite)")"
-check "darwin machine/full: Personal, then Smartertravel" "$kl|$sl|" \
+check "darwin machine/full: Personal, then Smartertravel" "$kl2|$sl|" \
   "$(state_lines --override-data "$(profile_override darwin machine full)")"
 for combination in "linux/ubuntu machine minimal" "linux/debian docker minimal"; do
   # shellcheck disable=SC2086 # split into the three arguments
@@ -190,13 +192,13 @@ for platform in linux/alpine linux/debian linux/ubuntu; do
 done
 check "order is fixed: smartertravel alone keeps its line" "$sl|" \
   "$(state_lines --override-data '{"_overrides":{"featureFlags":{"kamontat/directory":{"value":false},"smartertravel/directory":{"value":true}}}}')"
-check "overrides change the lines" 'src/kc/home  # flag: kamontat/directory|src/kc/Smartertravel  # flag: smartertravel/directory|' \
+check "overrides change the lines" 'src/kc/home           # flag: kamontat/directory|src/kc/Smartertravel  # flag: smartertravel/directory|' \
   "$(state_lines --override-data '{"_overrides":{"featureFlags":{"config/directories":{"settings":{"root":"src/kc"}},"kamontat/directory":{"settings":{"name":"home"}},"smartertravel/directory":{"value":true}}}}')"
 check "a bad setting fails the state file too" "yes" \
   "$(out="$(state --override-data "$(flag_override kamontat/directory '{"settings":{"name":"a/b"}}')" 2>&1)"; [[ "$out" == *'setting "name" must be one folder name'* ]] && echo yes || echo no)"
 ## the script and the state file come from the same helpers: one mkdir per state line, same order
 check "script mkdir lines follow the state lines" \
-  "$(state_lines --override-data "$(profile_override darwin machine full)" | tr '|' '\n' | sed -n "s/^\(.*\)  # flag: .*$/mkdir -p \"\$HOME\"\/'\1'/p" | tr '\n' '|')" \
+  "$(state_lines --override-data "$(profile_override darwin machine full)" | tr '|' '\n' | sed -n "s/^\(.*[^ ]\)  *# flag: .*$/create_folder '\1'/p" | tr '\n' '|')" \
   "$(mkdirs "$(script --override-data "$(profile_override darwin machine full)")")"
 script_lite="$(script)"
 check "script hash: sha256sum of the state lines" \
@@ -221,6 +223,13 @@ both="$(script --override-data "$(profile_override darwin machine full)")"
 check "creates both folders" "status=0 ./Projects|./Projects/Personal|./Projects/Smartertravel|" \
   "$(run_script "$shome" "$both") $(tree "$shome")"
 check "runs again without an error" "status=0" "$(run_script "$shome" "$both")"
+check "logs each folder: there already, then done" \
+  "[kdf directories] exists: ~/Projects/Personal|[kdf directories] exists: ~/Projects/Smartertravel|[kdf directories] done|" \
+  "$(env HOME="$shome" bash -c "$both" 2>&1 | tr '\n' '|')"
+lhome="$EXP_DIR/lhome"
+check "logs each folder it creates" \
+  "[kdf directories] create: ~/Projects/Personal|[kdf directories] create: ~/Projects/Smartertravel|[kdf directories] done|" \
+  "$(mkdir -p "$lhome" && env HOME="$lhome" bash -c "$both" 2>&1 | tr '\n' '|')"
 touch "$shome/Projects/Smartertravel/keep"
 check "only creates: a later run without smartertravel keeps its folder and files" \
   "status=0 ./Projects|./Projects/Personal|./Projects/Smartertravel|./Projects/Smartertravel/keep|" \
@@ -272,11 +281,12 @@ check "state file managed" ".local/share/kdf/directories.txt" "$(run managed | g
 check "state file is the rendered template" "same" \
   "$(state --override-data "$st_on" | cmp -s - "$state_file" && echo same || echo different)"
 check "every folder in the state file exists" "./Projects/Personal|./Projects/Smartertravel|" \
-  "$(sed -n 's/^\(.*\)  # flag: .*$/\1/p' "$state_file" | while IFS= read -r d; do [ -d "$ahome/$d" ] && printf './%s|' "$d"; done)"
+  "$(sed -n 's/^\(.*[^ ]\)  *# flag: .*$/\1/p' "$state_file" | while IFS= read -r d; do [ -d "$ahome/$d" ] && printf './%s|' "$d"; done)"
 check "diff after the apply: empty" "" "$(run diff --no-pager --override-data "$st_on")"
 diff_out="$(run diff --no-pager --exclude=scripts --override-data "$st_off")"
-check "diff when smartertravel goes off: its line removed from the state file" "yes" \
-  "$(grep -qxF -- "-$sl" <<<"$diff_out" && grep -qxF -- " $kl" <<<"$diff_out" && echo yes || echo no)"
+## the comments align, so the Personal line loses the padding of the longer Smartertravel line
+check "diff when smartertravel goes off: its line removed, Personal re-padded" "yes" \
+  "$(grep -qxF -- "-$sl" <<<"$diff_out" && grep -qxF -- "-$kl2" <<<"$diff_out" && grep -qxF -- "+$kl" <<<"$diff_out" && echo yes || echo no)"
 
 log ""
 log "-- apply path: a folder deleted by hand (README, recovery)"

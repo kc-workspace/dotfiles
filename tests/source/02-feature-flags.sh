@@ -572,6 +572,37 @@ check_fails "list: needs the root data" 'cdata helpers need the root data' \
   '{{ includeTemplate "cdata/featureFlags/helpers/list" . }}'
 
 log ""
+log "-- _definitions/featureFlags/_example.yaml: every form, commented out; valid data uncommented"
+example="$EXP_SRC/.chezmoidata/_definitions/featureFlags/_example.yaml"
+use_source
+use_config "linux/alpine" "docker" "lite"
+check "every line is a comment or blank" "" "$(grep -vn -e '^#' -e '^$' "$example")"
+check "chezmoi reads no data from it: no example flag" "false" \
+  "$(render '{{ hasKey ._definitions.featureFlags "example/switch" }}')"
+## uncomment: drop the leading "# " of each commented-out line (## lines are documentation)
+sed -E '/^##/! s/^# ?//' "$example" >"$example.new" && mv "$example.new" "$example"
+check "uncommented: validateAll passes on every definition and layer entry" "[]" "$(render "[$validate_all]")"
+## ex <flag> <setting|""> [chezmoi args...] - the value (setting "") or a setting of an example flag
+ex() {
+  local flag="$1" key="$2"
+  shift 2
+  if [ -z "$key" ]; then
+    render "{{ includeTemplate \"cdata/featureFlags/helpers/value\" (dict \"context\" . \"flag\" \"$flag\") }}" "$@"
+  else
+    render "{{ includeTemplate \"cdata/featureFlags/helpers/setting\" (dict \"context\" . \"flag\" \"$flag\" \"key\" \"$key\") }}" "$@"
+  fi
+}
+check "uncommented: _base enables example/switch" "true" "$(ex example/switch "")"
+check "uncommented: a _base setting beats the default, the other default stays" "5000 true" \
+  "$(ex example/settings history.size) $(ex example/settings history.shared)"
+check "uncommented: the _dynamic profile name layer sets a map choice" '"vi" {"bindkey":"-v"}' \
+  "$(ex example/choices keymap) $(render '{{ includeTemplate "cdata/featureFlags/helpers/spec" (dict "context" . "flag" "example/choices" "key" "settings.keymap") }}')"
+check "uncommented: the _dynamic profile layer names the install method" '"apk" 2' \
+  "$(ex tools/example "" --override-data "$(profile_override linux/alpine docker none)") $(ex example/level "" --override-data "$(profile_override linux/alpine docker none)")"
+check "uncommented: _overrides wins, a map setting is replaced as a whole" '"safe" {"EDITOR":"nvim"}' \
+  "$(ex example/mode "") $(ex example/settings env)"
+
+log ""
 log "-- reserved file names: a leading _ (kdf commands read them), refused by content"
 check "the only reserved file is _verify.tmpl" "" \
   "$(find "$REPO/home/.featureFlags" -name '_*' ! -name '_verify.tmpl' | sed "s|^$REPO/||")"

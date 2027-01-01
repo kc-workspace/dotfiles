@@ -2,7 +2,7 @@ _definitions:
   featureFlags:
     ## --- smartertravel ------------------------------------------------------
     smartertravel/directory:
-      description: Smartertravel projects folder (~/<root>/<name>), created on apply
+      description: Smartertravel projects folder (~/<root>/<name>)
       requires:
         - config/directories
       spec:
@@ -10,11 +10,11 @@ _definitions:
           type: bool
           default: false
         settings:
-          ## folder under config/directories root
+          ## folder below config/directories root
           name:
             type: str
             default: Smartertravel
-          ## short id, terminal title prefix [ST] (lowercase letters and digits)
+          ## title prefix [ST] (lowercase letters, digits)
           shortName:
             type: str
             default: st

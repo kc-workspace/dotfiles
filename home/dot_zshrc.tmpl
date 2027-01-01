@@ -5,8 +5,9 @@
 ##   - zsh
 {{- /* debug lines (settings debug.trace, debug.profile): debug-start first, debug-end last */}}
 {{- $zsh := dict "context" . "flag" "shell/zsh" }}
+{{- /* flag disabled: abortEmpty, so there is no ~/.zshrc (chezmoi removes an existing one); parts live in .featureFlags/<flag>/ */}}
+{{- if not (includeTemplate "cdata/featureFlags/helpers/isEnabled" $zsh | fromJson) }}{{ abortEmpty }}{{ end }}
 {{- includeTemplate "cdata/featureFlags/helpers/content" (merge (dict "name" "debug-start") $zsh) }}
-{{- /* not managed when the flag is disabled (.chezmoiignore); parts live in .featureFlags/<flag>/ */}}
 {{- /* same sections and order as the ~/.zshrc of the current mac (alphabetical); compinit runs last */}}
 {{ includeTemplate "zshrc/helpers/h1" "Zsh configuration" }}
 {{- includeTemplate "cdata/featureFlags/helpers/content" (merge (dict "name" "general-alias") $zsh) }}

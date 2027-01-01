@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 
-## vcs/git: ~/.gitconfig (home/dot_gitconfig.tmpl) with the plain git settings of the flag, and
-## managed only while the flag is enabled. Every key is read back with `git config --file`, so the
-## test sees what git sees.
+## vcs/git: ~/.gitconfig (home/dot_gitconfig.tmpl) with the plain git settings of the flag; empty
+## (abortEmpty: no file, an existing one removed) while the flag is disabled. Every key is read
+## back with `git config --file`, so the test sees what git sees.
 ## Rendering runs everywhere (execute-template on a temp copy of home/). The apply path needs the
 ## sandbox marker, so it runs only in the sandbox; on the host every target is ignored (01).
 
@@ -195,29 +195,24 @@ check "kdf-verify: a note, no checks" "kdf_note 'disabled, not checked'" \
   "$(render '{{ includeTemplate "cdata/featureFlags/helpers/verify" (dict "context" . "flag" "vcs/git") }}' --override-data "$off" | tail -n 1)"
 
 log ""
+log "-- flag off: abortEmpty, no file (chezmoi removes an existing one)"
+check "flag off: .chezmoiignore does not list .gitconfig (abortEmpty)" "0" "$(grep -cxF '.gitconfig' "$EXP_SRC/.chezmoiignore")"
+check "flag off: renders empty (abortEmpty)" "0" "$(gitconfig --override-data "$off" | wc -c | tr -d ' ')"
+log ""
 if [ ! -e "$MARKER" ]; then
   log "-- apply path: skipped, $MARKER is missing (run this in the sandbox)"
   finish
 fi
 
 log "-- apply path ($MARKER exists)"
-ignore() {
-  cz execute-template "$@" <"$EXP_SRC/.chezmoiignore" | grep -v '^[[:space:]]*$' | tr '\n' ' '
-}
 target="$EXP_DIR/dst/.gitconfig"
 init_detected >/dev/null
-check "flag off: .chezmoiignore ignores .gitconfig" "yes" \
-  "$([[ " $(ignore --override-data "$off")" == *" .gitconfig "* ]] && echo yes || echo no)"
-check "flag off: not managed" "" "$(run managed --override-data "$off" | grep -x '.gitconfig')"
 run apply --force --override-data "$off" >/dev/null
 check "flag off: apply does not write it" "no" "$([ -e "$target" ] && echo yes || echo no)"
 printf '[user]\n\tname = someone\n' >"$target"
 run apply --force --override-data "$off" >/dev/null
-check "flag off: an existing file is left as it is" "[user]|	name = someone|" "$(tr '\n' '|' <"$target")"
-rm "$target"
+check "flag off: apply removes an existing file (abortEmpty)" "no" "$([ -e "$target" ] && echo yes || echo no)"
 
-check "flag on: .chezmoiignore does not ignore .gitconfig" "no" \
-  "$([[ " $(ignore)" == *" .gitconfig "* ]] && echo yes || echo no)"
 check "flag on: managed" ".gitconfig" "$(run managed | grep -x '.gitconfig')"
 run apply --force >/dev/null
 check "flag on: apply writes it" "yes" "$([ -s "$target" ] && echo yes || echo no)"
@@ -227,9 +222,7 @@ check "applied file: git reads exactly the expected keys" "$expected_list" "$(gi
 run apply --force --override-data "$(setting '{"editor":"nano","defaultBranch":"trunk"}')" >/dev/null
 check "applied with other settings" "nano trunk" \
   "$(git config --file "$target" --get core.editor) $(git config --file "$target" --get init.defaultBranch)"
-cp "$target" "$EXP_DIR/before.gitconfig"
 run apply --force --override-data "$off" >/dev/null
-check "flag off later: the file is ignored, not removed or changed" "same" \
-  "$(cmp -s "$EXP_DIR/before.gitconfig" "$target" && echo same || echo different)"
+check "flag off later: apply removes the file (abortEmpty)" "no" "$([ -e "$target" ] && echo yes || echo no)"
 
 finish

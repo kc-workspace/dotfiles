@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
-## shell/zsh: ~/.zshrc (home/dot_zshrc.tmpl) rendered from the flag's settings, and managed only
-## while the flag is enabled.
+## shell/zsh: ~/.zshrc (home/dot_zshrc.tmpl) rendered from the flag's settings; while the flag is
+## disabled it renders empty (abortEmpty), so chezmoi writes no file and removes an existing one.
 ## Rendering runs everywhere (execute-template on a temp copy of home/). The apply path needs the
 ## sandbox marker, so it runs only in the sandbox; on the host every target is ignored (01).
 
@@ -86,7 +86,10 @@ check "set -x and zmodload right after the header, one blank line between" \
   "$(debug_lines enable enable >/dev/null; sed -n 5,10p "$EXP_DIR/debug-zshrc" | tr '\n' '|')"
 check "none none: the header, one blank line, the first section" "##   - zsh||### H1===================================|" \
   "$(debug_lines none none >/dev/null; sed -n 5,7p "$EXP_DIR/debug-zshrc" | tr '\n' '|')"
-zshrc_fails "debug.trace: unknown name (spec)" 'setting "debug.trace" must be one of "none", "comment", "enable" (_definitions.featureFlags.shell/zsh.spec.settings.debug.trace.choices), got "on"' '{"debug.trace":"on"}'
+## the lines come from the data of each choice (map choices), so the parts have no branch per choice
+check "debug parts: no if / eq / ternary, the choice data gives the lines" "0" \
+  "$(cat "$EXP_SRC/.featureFlags/shell/zsh/debug-start.tmpl" "$EXP_SRC/.featureFlags/shell/zsh/debug-end.tmpl" | grep -cE '\{\{-? *(if|else)\b|\b(eq|ne|ternary) ')"
+zshrc_fails "debug.trace: unknown name (spec)" 'setting "debug.trace" must be one of "comment", "enable", "none" (_definitions.featureFlags.shell/zsh.spec.settings.debug.trace.choices), got "on"' '{"debug.trace":"on"}'
 zshrc_fails "debug.profile: not a string" 'setting "debug.profile" must be string (_definitions.featureFlags.shell/zsh.spec.settings.debug.profile.type str), got boolean: true' '{"debug.profile":true}'
 
 log ""
@@ -291,24 +294,20 @@ else
 fi
 
 log ""
+log "-- flag off: abortEmpty, no file (chezmoi removes an existing one)"
+check "flag off: .chezmoiignore does not list .zshrc (abortEmpty)" "0" "$(grep -cxF '.zshrc' "$EXP_SRC/.chezmoiignore")"
+check "flag off: renders empty (abortEmpty)" "0" "$(zshrc --override-data "$off" | wc -c | tr -d ' ')"
+log ""
 if [ ! -e "$MARKER" ]; then
   log "-- apply path: skipped, $MARKER is missing (run this in the sandbox)"
   finish
 fi
 
 log "-- apply path ($MARKER exists)"
-## ignore [chezmoi args...] - the patterns of .chezmoiignore, less the install scripts and state
-## files of the installers no flag uses (11)
-ignore() {
-  cz execute-template "$@" <"$EXP_SRC/.chezmoiignore" | grep -v -e '^[[:space:]]*$' -e '/dependencies-' | tr '\n' ' '
-}
 init_detected >/dev/null
-check "flag off: .chezmoiignore ignores .zshrc" ".zshrc " "$(ignore --override-data "$off")"
-check "flag off: not managed" "" "$(run managed --override-data "$off" | grep -x '.zshrc')"
 run apply --force --override-data "$off" >/dev/null
 check "flag off: apply does not write it" "no" "$([ -e "$EXP_DIR/dst/.zshrc" ] && echo yes || echo no)"
 
-check "flag on: .chezmoiignore has no pattern" "" "$(ignore)"
 check "flag on: managed" ".zshrc" "$(run managed | grep -x '.zshrc')"
 run apply --force >/dev/null
 check "flag on: apply writes it" "yes" "$([ -s "$EXP_DIR/dst/.zshrc" ] && echo yes || echo no)"
@@ -316,7 +315,7 @@ check "applied file is the rendered template" "same" \
   "$(zshrc | cmp -s - "$EXP_DIR/dst/.zshrc" && echo same || echo different)"
 check "applied file: zsh -n" "status=0" "$(zsh -n "$EXP_DIR/dst/.zshrc" 2>&1 && echo status=0)"
 check "applied file: zsh -ic exit, no output, status 0" "status=0" "$(zsh_run "$EXP_DIR/dst" exit)"
-check "flag off later: the file is ignored, not removed" "yes" \
+check "flag off later: apply removes the file (abortEmpty)" "no" \
   "$(run apply --force --override-data "$off" >/dev/null && [ -e "$EXP_DIR/dst/.zshrc" ] && echo yes || echo no)"
 
 finish
