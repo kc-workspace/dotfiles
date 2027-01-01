@@ -199,9 +199,13 @@ check "default: the built-ins only" 'alias c="clear"|alias e="exit"|' "$(alias_l
 check "default: no settings.aliases part" "0" "$(zshrc | grep -c 'settings.aliases, in key order')"
 check "added: after the built-ins, the command in single quotes" \
   "alias c=\"clear\"|alias e=\"exit\"|alias -- ll='ls -l'|" "$(alias_lines '{"aliases":{"ll":"ls -l"}}')"
-check "several: in key order" \
-  "alias c=\"clear\"|alias e=\"exit\"|alias -- a='b'|alias -- m1='one'|alias -- z='last'|" \
-  "$(alias_lines '{"aliases":{"z":"last","a":"b","m1":"one"}}')"
+## 20 keys: without the sort, Go map order would come out sorted about once in 20! renders
+order_json="" order_expected='alias c="clear"|alias e="exit"|'
+for n in 01 02 03 04 05 06 07 08 09 10 11 12 13 14 15 16 17 18 19 20; do
+  order_json="$order_json,\"k$n\":\"cmd$n\""
+  order_expected="${order_expected}alias -- k$n='cmd$n'|"
+done
+check "several (20 keys): in key order" "$order_expected" "$(alias_lines "{\"aliases\":{${order_json#,}}}")"
 check "override of c: after the built-in" "alias c=\"clear\"|alias e=\"exit\"|alias -- c='clear -x'|" \
   "$(alias_lines '{"aliases":{"c":"clear -x"}}')"
 check "empty command of a built-in: unalias" 'alias c="clear"|alias e="exit"|unalias c|' \
@@ -215,12 +219,33 @@ check "quotes and \$: single quotes, each ' as '\\''" \
   "$(alias_lines '{"aliases":{"q":"echo \"it'"'"'s $HOME\" `date`"}}')"
 check "a name with shell characters: in single quotes, a bare name when safe" "alias c=\"clear\"|alias e=\"exit\"|alias -- -d='date'|alias -- 'a;b'='true'|" \
   "$(alias_lines '{"aliases":{"a;b":"true","-d":"date"}}')"
-invalid="is not a valid zsh alias name (not empty, no =, whitespace, quote or backslash)"
+invalid="is not a valid zsh alias name (not empty; no =, quote, backtick, backslash, whitespace, control or invisible character)"
 zshrc_fails "aliases: a name with a space" "setting \"aliases\": \"a b\" $invalid" '{"aliases":{"a b":"x"}}'
 zshrc_fails "aliases: a name with =" "setting \"aliases\": \"a=b\" $invalid" '{"aliases":{"a=b":"x"}}'
 zshrc_fails "aliases: a name with a quote" "setting \"aliases\": \"it's\" $invalid" '{"aliases":{"it'"'"'s":"x"}}'
 zshrc_fails "aliases: a name with a backslash" "setting \"aliases\": \"a\\\\b\" $invalid" '{"aliases":{"a\\b":"x"}}'
 zshrc_fails "aliases: an empty name" "setting \"aliases\": \"\" $invalid" '{"aliases":{"":"x"}}'
+zshrc_fails "aliases: a name with a backtick" "setting \"aliases\": \"a\`b\" $invalid" '{"aliases":{"a`b":"x"}}'
+zshrc_fails "aliases: a name with a vertical tab" "setting \"aliases\": \"a\\vb\" $invalid" '{"aliases":{"a\u000bb":"x"}}'
+zshrc_fails "aliases: a name with a no-break space (U+00A0)" "setting \"aliases\": \"a\\u00a0b\" $invalid" '{"aliases":{"a\u00a0b":"x"}}'
+zshrc_fails "aliases: a name with a control character" "setting \"aliases\": \"a\\x01b\" $invalid" '{"aliases":{"a\u0001b":"x"}}'
+zshrc_fails "aliases: a name with a zero-width space" "setting \"aliases\": \"a\\u200bb\" $invalid" '{"aliases":{"a\u200bb":"x"}}'
+## every reserved word of zsh (zsh -fc 'print -l ${(k)reswords}'), then [ and [[
+reserved="is a zsh reserved word (or [, [[): as an alias it would break the rest of ~/.zshrc"
+reswords=(
+  '!' '[[' '{' '}' 'case' 'coproc' 'declare' 'do' 'done' 'elif' 'else' 'end' 'esac' 'export' 'fi' 'float' 'for'
+  'foreach' 'function' 'if' 'integer' 'local' 'nocorrect' 'readonly' 'repeat' 'select' 'then' 'time' 'typeset' 'until' 'while'
+)
+for word in "${reswords[@]}" '['; do
+  zshrc_fails "aliases: reserved word $word" "setting \"aliases\": \"$word\" $reserved" "{\"aliases\":{\"$word\":\"echo hi\"}}"
+done
+if command -v zsh >/dev/null; then
+  check "the reserved words are the ones of this zsh, plus [" \
+    "$(zsh -fc 'print -l ${(k)reswords}' | LC_ALL=C sort | tr '\n' ' ')[ " \
+    "$(printf '%s\n' "${reswords[@]}" | LC_ALL=C sort | tr '\n' ' ')[ "
+  check "the template lists the same words" "yes" \
+    "$(grep -qF '$reserved := list "!" "[[" "{" "}" "case" "coproc" "declare" "do" "done" "elif" "else" "end" "esac" "export" "fi" "float" "for" "foreach" "function" "if" "integer" "local" "nocorrect" "readonly" "repeat" "select" "then" "time" "typeset" "until" "while" "["' "$EXP_SRC/.featureFlags/shell/zsh/general-alias.tmpl" && echo yes || echo no)"
+fi
 zshrc_fails "aliases: a name with a dot (map key rule)" 'setting "aliases": a map key cannot contain a dot, got "a.b"' '{"aliases":{"a.b":"x"}}'
 zshrc_fails "aliases: not a map" 'setting "aliases" must be map (_definitions.featureFlags.shell/zsh.spec.settings.aliases.type map), got list' '{"aliases":["ll"]}'
 zshrc_fails "aliases: a command that is not a string" 'setting "aliases" must be a map of string (_definitions.featureFlags.shell/zsh.spec.settings.aliases.items str), got integer at key ll: 1' '{"aliases":{"ll":1}}'
@@ -367,6 +392,16 @@ if command -v zsh >/dev/null; then
   zshrc --override-data '{"_overrides":{"featureFlags":{"tools/mise":{"value":false},"tools/neovim":{"value":false}}}}' >"$vhome/.zshrc"
   check "zsh, tools/neovim off: no alias v" "none|status=0" "$(zsh_run "$vhome" 'alias v || print none' | tr '\n' '|')"
 fi
+
+log ""
+log "-- one blank line before Cleanup, with any tools part"
+for tools in '"tools/mise":{"value":true},"tools/neovim":{"value":true}' '"tools/mise":{"value":false},"tools/neovim":{"value":true}' \
+  '"tools/mise":{"value":true},"tools/neovim":{"value":false}' '"tools/mise":{"value":false},"tools/neovim":{"value":false}'; do
+  check "$tools: one blank line before each section" "0" \
+    "$(zshrc --override-data "{\"_overrides\":{\"featureFlags\":{$tools}}}" | awk '/^### H[12]/ && p1 == "" && p2 == "" { n++ } { p2 = p1; p1 = $0 } END { print n + 0 }')"
+  check "$tools: a blank line before Cleanup" "yes" \
+    "$(zshrc --override-data "{\"_overrides\":{\"featureFlags\":{$tools}}}" | awk '/^### Cleanup$/ { print (p2 == "" && p3 != "") ? "yes" : "no" } { p3 = p2; p2 = p1; p1 = $0 }')"
+done
 
 log ""
 log "-- the rendered file in zsh"

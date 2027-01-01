@@ -74,7 +74,8 @@ if [ -s "$zsh_rc" ]; then
 {{- /*
   Aliases: what zsh_run has against what each alias should be. The built-ins of general-alias.tmpl
   with settings.aliases on top (an empty command: not set); a name that a tools part sets later
-  (while its flag is enabled) is checked with that tool instead, because the tools part wins.
+  (while its flag is enabled) is checked with that tool instead, because the tools part wins
+  (m, mr: only when mise was found, so that check falls back to settings.aliases).
 */}}
 {{- $aliases := includeTemplate "cdata/featureFlags/helpers/setting" (merge (dict "key" "aliases" "type" "map") $flag) | fromJson }}
 {{- $mise := includeTemplate "cdata/featureFlags/helpers/isEnabled" (dict "context" . "flag" "tools/mise") | fromJson }}
@@ -100,8 +101,16 @@ if [ -s "$zsh_rc" ]; then
 {{- if $mise }}
   ## tools/mise: ~/.zshrc runs `mise activate zsh` (tools-mise.tmpl), which sets MISE_SHELL
   # shellcheck disable=SC2016 # zsh expands it
-  kdf_check "mise is active (tools/mise)" "zsh status=0" "$(zsh_run 'print -rn -- "$MISE_SHELL "')"
-  kdf_check "aliases m, mr (tools/mise)" "$(zsh_aliases_expected m mise mr 'mise task run')" "$(zsh_aliases m mr)"
+  zsh_mise="$(zsh_run 'print -rn -- "$MISE_SHELL "')"
+  kdf_check "mise is active (tools/mise)" "zsh status=0" "$zsh_mise"
+  ## tools-mise.tmpl sets m and mr only when it found mise (then mise is active, the check above);
+  ## otherwise they are what settings.aliases makes them (not set without a key)
+  if [ "$zsh_mise" = "zsh status=0" ]; then
+    zsh_mise_aliases="$(zsh_aliases_expected m mise mr 'mise task run')"
+  else
+    zsh_mise_aliases="$(zsh_aliases_expected m {{ get $aliases "m" | default "" | toString | replace "'" "'\\''" | printf "'%s'" }} mr {{ get $aliases "mr" | default "" | toString | replace "'" "'\\''" | printf "'%s'" }})"
+  fi
+  kdf_check "aliases m, mr (tools/mise)" "$zsh_mise_aliases" "$(zsh_aliases m mr)"
 {{- end }}
 {{- if $neovim }}
   ## tools/neovim: tools-neovim.tmpl

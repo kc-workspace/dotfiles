@@ -278,9 +278,18 @@ Flag settings:
 
 - `aliases`: extra aliases, alias name to command (default none). They come after `c` and `e`, in
   name order, so a name `c` or `e` replaces that alias, and an empty command removes it (an empty
-  command for any other name adds nothing). The command is written as given, in single quotes. A
-  name with `=`, whitespace, a quote or a backslash fails the render. The tool aliases (`m`, `mr`,
-  `v`) come later in `~/.zshrc`, so they win over a name of theirs while their flag is enabled.
+  command for any other name adds nothing). The command is written as given, in single quotes.
+  These names fail the render:
+  - an empty name, or one with `=`, a quote (`'`, `"`), a backtick, a backslash, whitespace
+    (Unicode too, such as U+00A0), or a control or invisible (format) character;
+  - a dot: a map key cannot have one (flag setting rule), so `..` cannot be an alias;
+  - a zsh reserved word (`!`, `[[`, `{`, `}`, `case`, `coproc`, `declare`, `do`, `done`, `elif`,
+    `else`, `end`, `esac`, `export`, `fi`, `float`, `for`, `foreach`, `function`, `if`,
+    `integer`, `local`, `nocorrect`, `readonly`, `repeat`, `select`, `then`, `time`, `typeset`,
+    `until`, `while`) or `[`: it would break the lines of `~/.zshrc` after it.
+
+  The tool aliases come later in `~/.zshrc`, so they win over a name of theirs: `m`, `mr` while
+  `tools/mise` is enabled and mise is found, `v` while `tools/neovim` is enabled.
   A later data layer replaces the whole map; inside one data layer the maps merge:
 
   ```yaml

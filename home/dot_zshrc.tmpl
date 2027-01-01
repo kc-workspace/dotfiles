@@ -24,7 +24,8 @@
 {{- if includeTemplate "cdata/featureFlags/helpers/isEnabled" (dict "context" . "flag" "tools/neovim") | fromJson }}
 {{- includeTemplate "cdata/featureFlags/helpers/content" (merge (dict "name" "tools-neovim") $zsh) }}
 {{- end }}
-{{- includeTemplate "zshrc/helpers/h1" "Cleanup" }}
+{{- /* every part before ends with a blank line, so the heading's own blank line is dropped here */}}
+{{- includeTemplate "zshrc/helpers/h1" "Cleanup" | trimPrefix "\n" }}
 {{- includeTemplate "cdata/featureFlags/helpers/content" (merge (dict "name" "cleanup-compinit") $zsh) }}
 {{- includeTemplate "cdata/featureFlags/helpers/content" (merge (dict "name" "cleanup-env") $zsh) }}
 {{- includeTemplate "cdata/featureFlags/helpers/content" (merge (dict "name" "debug-end") $zsh) -}}

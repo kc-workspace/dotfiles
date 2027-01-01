@@ -320,7 +320,8 @@ reset_home && edit "$vhome/.zshrc" 's/^### Cleanup$/&\
 return 3/'
 check_fails_on "returns before the end" "$start$end"
 reset_home && edit "$vhome/.zshrc" '/ activate zsh)"$/d'
-check_fails_on "mise activation removed (tools/mise)" "$active"
+check_fails_on "mise activation removed (tools/mise): mise not active, so m and mr should not be set" \
+  "${active}aliases m, mr (tools/mise);"
 reset_home && edit "$vhome/.zshrc" '/^alias e="exit"$/d'
 check_fails_on "built-in alias e removed" "aliases: built-ins and settings.aliases;"
 reset_home && echo 'alias c="clear -x"' >>"$vhome/.zshrc"
@@ -342,13 +343,13 @@ check "one fake header line: rejected as not the managed file" "status 1, yes" \
 
 log ""
 log "-- shell/zsh settings.aliases: checked as configured"
-## c removed, e overridden, a command with quotes and $, an empty command for another name, and a
-## key m that the tools part overrides (checked with tools/mise)
-aliases_json='{"settings":{"aliases":{"c":"","e":"exit 3","q":"print -r -- \"it'"'"'s $HOME\"","gone":"","m":"other"}}}'
+## c removed, e overridden, a command with quotes and $, an empty command for another name, and
+## keys m, mr and v that the tools parts override (checked with tools/mise and tools/neovim)
+aliases_json='{"settings":{"aliases":{"c":"","e":"exit 3","q":"print -r -- \"it'"'"'s $HOME\"","gone":"","m":"other","mr":"","v":"vim"}}}'
 render_bin "$EXP_DIR/zshaliases" --override-data "$(flag_override shell/zsh "$aliases_json")"
 script="$EXP_DIR/zshaliases/kdf-verify.sh"
 check "rendered with settings.aliases: bash -n" "status=0" "$(bash -n "$script" 2>&1 && echo status=0)"
-check "the names it checks, in key order; m with tools/mise" "\"\$(zsh_aliases 'c' 'e' 'gone' 'q')\"|" \
+check "the names it checks, in key order; m, mr with tools/mise, v with tools/neovim" "\"\$(zsh_aliases 'c' 'e' 'gone' 'q')\"|" \
   "$(grep -o "\"\$(zsh_aliases '[^)]*)\"" "$script" | tr '\n' '|')"
 reset_home
 check_fails_on "the applied ~/.zshrc (no settings.aliases): the aliases check fails" "aliases: built-ins and settings.aliases;"
@@ -356,6 +357,30 @@ cz execute-template --override-data "$(flag_override shell/zsh "$aliases_json")"
 check_passes "a ~/.zshrc rendered with the same settings.aliases" "31 passed, 0 failed, 3 skipped"
 edit "$vhome/.zshrc" '/^unalias c$/d'
 check_fails_on "unalias c removed: c is still set" "aliases: built-ins and settings.aliases;"
+cz execute-template --override-data "$(flag_override shell/zsh "$aliases_json")" <"$EXP_SRC/dot_zshrc.tmpl" >"$vhome/.zshrc"
+edit "$vhome/.zshrc" '/^alias v="nvim"$/d'
+check_fails_on "alias v of the tools part removed: v is the key's vim, checked with tools/neovim" "alias v (tools/neovim);"
+cz execute-template --override-data "$(flag_override shell/zsh "$aliases_json")" <"$EXP_SRC/dot_zshrc.tmpl" >"$vhome/.zshrc"
+edit "$vhome/.zshrc" '/^  alias m="mise"$/d'
+check_fails_on "alias m of the tools part removed: m is the key's other, checked with tools/mise" "aliases m, mr (tools/mise);"
+## mise not found: tools-mise.tmpl sets no m, mr, so the key m stays and mr is not set
+nomise="$EXP_DIR/nomise"
+mkdir -p "$nomise"
+for dir in /usr/local/sbin /usr/local/bin /usr/sbin /usr/bin /sbin /bin; do
+  for command in "$dir"/*; do
+    [ -e "$command" ] || continue
+    command_name="${command##*/}"
+    [ "$command_name" = mise ] || [ -e "$nomise/$command_name" ] || ln -s "$command" "$nomise/$command_name"
+  done
+done
+cz execute-template --override-data "$(flag_override shell/zsh "$aliases_json")" <"$EXP_SRC/dot_zshrc.tmpl" >"$vhome/.zshrc"
+output="$(verify PATH="$nomise")"
+check "mise not found: m, mr as settings.aliases makes them, only the mise checks fail" \
+  "status 1: mise is active (tools/mise);mise is installed (PATH or a known location);mise --version;" \
+  "status $(status_of "$output"): $(failed_checks "$output")"
+edit "$vhome/.zshrc" '/^alias -- m=/d'
+check_fails_on "mise not found, the key m removed: the m, mr check fails too" \
+  "mise is active (tools/mise);aliases m, mr (tools/mise);mise is installed (PATH or a known location);mise --version;" PATH="$nomise"
 script="$applied"
 
 log ""
@@ -517,7 +542,7 @@ done
 reset_home
 check_fails_on "nvim not on PATH" "nvim is on PATH;nvim --version;" PATH="$nopath"
 rm -f "$nopath/mise"
-check_fails_on "mise and nvim not on PATH" "mise is active (tools/mise);aliases m, mr (tools/mise);mise is installed (PATH or a known location);mise --version;nvim is on PATH;nvim --version;" PATH="$nopath"
+check_fails_on "mise and nvim not on PATH" "mise is active (tools/mise);mise is installed (PATH or a known location);mise --version;nvim is on PATH;nvim --version;" PATH="$nopath"
 ## a known location off PATH (~/.local/bin of the mise.run script; brew prefixes the same way)
 mkdir -p "$vhome/.local/bin" && ln -s "$(command -v mise)" "$vhome/.local/bin/mise"
 check_fails_on "mise only in ~/.local/bin, not on PATH: found, only the nvim checks fail" "nvim is on PATH;nvim --version;" PATH="$nopath"
