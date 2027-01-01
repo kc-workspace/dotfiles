@@ -5,7 +5,7 @@
   State file of the mise script (AGENTS.md, Scripts): chezmoi diff shows changes as +/- lines.
   abortEmpty while no flag uses mise: no file, and chezmoi removes an old one.
 */}}
-{{- $packages := includeTemplate "cdata/dependencies/helpers/mise" (dict "context" .) }}
+{{- $packages := includeTemplate "cdata/dependencies/helpers/renderMise" (dict "context" .) }}
 {{- if not $packages }}{{ abortEmpty }}{{ end }}
 
 {{ $packages | trimSuffix "\n" }}

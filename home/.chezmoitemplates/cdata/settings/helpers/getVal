@@ -11,15 +11,16 @@
     (until, repeat).
   @throws when no layer sets the key and `default` is not given
   @example
-    {{ $name := includeTemplate "cdata/settings/helpers/get" (dict "context" . "key" "profile.name") | fromJson }}
+    {{ $name := includeTemplate "cdata/settings/helpers/getVal" (dict "context" . "key" "profile.name") | fromJson }}
   @example
-    {{ $x := includeTemplate "cdata/settings/helpers/get" (dict "context" . "key" "some.key" "default" 10) | fromJson }}
+    {{ $x := includeTemplate "cdata/settings/helpers/getVal"
+      (dict "context" . "key" "some.key" "default" 10) | fromJson }}
 */ -}}
 
 {{- if not (kindIs "map" .) -}}{{- fail "cdata helpers need the root data: pass (dict \"context\" . ...)" -}}{{- end -}}
 {{- $path := get . "key" -}}
 {{- if kindIs "string" $path -}}{{- $path = splitList "." $path -}}{{- end -}}
-{{- $usage := "cdata/settings/helpers/get: key is required (a dotted string like \"profile.name\", or a list of keys; no empty part)" -}}
+{{- $usage := "cdata/settings/helpers/getVal: key is required (a dotted string like \"profile.name\", or a list of keys; no empty part)" -}}
 {{- if or (not (kindIs "slice" $path)) (not $path) -}}{{- fail $usage -}}{{- end -}}
 {{- range $path -}}
   {{- if or (not (kindIs "string" .)) (not .) -}}{{- fail $usage -}}{{- end -}}

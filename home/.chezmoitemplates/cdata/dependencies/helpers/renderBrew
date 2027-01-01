@@ -7,7 +7,7 @@
   @returns {text} `brew "<formula>"  # flag: <flag>` lines, comments aligned; nothing while no flag uses brew
   @see cdata/dependencies/helpers/list
   @example
-    ## dependencies hash: {{ includeTemplate "cdata/dependencies/helpers/brew" (dict "context" .) | sha256sum }}
+    ## dependencies hash: {{ includeTemplate "cdata/dependencies/helpers/renderBrew" (dict "context" .) | sha256sum }}
 */ -}}
 
 {{- $list := includeTemplate "cdata/dependencies/helpers/list" (dict "context" .context "installer" "brew") | fromJson -}}

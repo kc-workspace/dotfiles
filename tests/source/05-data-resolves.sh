@@ -15,7 +15,7 @@ use_config "linux/alpine" "docker" "lite"
 combinations="$(cz execute-template '{{ range $platform, $layers := ._dynamic }}{{ range $key, $_ := $layers }}{{ if contains "/" $key }}{{ $platform }} {{ $key | replace "/" " " }}{{ "\n" }}{{ end }}{{ end }}{{ end }}')"
 check "data has layer combinations" "yes" "$([ -n "$combinations" ] && echo yes || echo no)"
 
-all='{{ $on := list }}{{ range $flag, $_ := ._definitions.featureFlags }}{{ $f := includeTemplate "cdata/featureFlags/helpers/get" (dict "context" $ "flag" $flag) | fromJson }}{{ if $f.enabled }}{{ $on = append $on $flag }}{{ end }}{{ end }}ok: {{ len ._definitions.featureFlags }} flags, enabled: {{ join " " $on }}'
+all='{{ $on := list }}{{ range $flag, $_ := ._definitions.featureFlags }}{{ $f := includeTemplate "cdata/featureFlags/helpers/getObj" (dict "context" $ "flag" $flag) | fromJson }}{{ if $f.enabled }}{{ $on = append $on $flag }}{{ end }}{{ end }}ok: {{ len ._definitions.featureFlags }} flags, enabled: {{ join " " $on }}'
 while read -r platform name variant; do
   [ -n "$platform" ] || continue
   output="$(render "$all" --override-data "$(profile_override "$platform" "$name" "$variant")" 2>/dev/null)" || output="failed"
@@ -44,11 +44,11 @@ open="$(grep -rnE '(^|[:-])[[:space:]]+\[' "$EXP_SRC/.chezmoidata" | grep -vE '\
 check "flow lists in .chezmoidata are short" "" "$long$open"
 
 log ""
-log "-- every layer of every combination at once (cdata/featureFlags/helpers/validateAll)"
-validate='{{ includeTemplate "cdata/featureFlags/helpers/validateAll" (dict "context" .) }}ok'
+log "-- every layer of every combination at once (cdata/featureFlags/helpers/validate)"
+validate='{{ includeTemplate "cdata/featureFlags/helpers/validate" (dict "context" .) }}ok'
 check "real data: every entry of every layer is valid" "ok" "$(render "$validate")"
-check ".chezmoiignore calls validateAll in the marker-present branch" "1" \
-  "$(sed -n '/{{- else }}/,$p' "$EXP_SRC/.chezmoiignore" | grep -c 'cdata/featureFlags/helpers/validateAll')"
+check ".chezmoiignore calls validate in the marker-present branch" "1" \
+  "$(sed -n '/{{- else }}/,$p' "$EXP_SRC/.chezmoiignore" | grep -c 'cdata/featureFlags/helpers/validate')"
 
 ## negative cases: the config is linux/alpine docker/lite, the bad entries are in other layers
 write src/.chezmoidata/zz-test.yaml <<'YAML'

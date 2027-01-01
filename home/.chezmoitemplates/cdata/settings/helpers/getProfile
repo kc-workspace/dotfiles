@@ -4,7 +4,7 @@
   @param {map} context - the chezmoi template data (`.`)
   @returns {text} machine | docker | actions (no fromJson)
   @example
-    {{ if eq (includeTemplate "cdata/settings/helpers/profileName" (dict "context" .)) "machine" }}...{{ end }}
+    {{ if eq (includeTemplate "cdata/settings/helpers/getProfile" (dict "context" .)) "machine" }}...{{ end }}
 */ -}}
 
 {{- (includeTemplate "cdata/settings/internal/selectors" . | fromJson).name -}}

@@ -8,7 +8,7 @@
     extrepo repository; nothing while no flag uses apt
   @see cdata/dependencies/helpers/list
   @example
-    ## dependencies hash: {{ includeTemplate "cdata/dependencies/helpers/apt" (dict "context" .) | sha256sum }}
+    ## dependencies hash: {{ includeTemplate "cdata/dependencies/helpers/renderApt" (dict "context" .) | sha256sum }}
 */ -}}
 
 {{- $list := includeTemplate "cdata/dependencies/helpers/list" (dict "context" .context "installer" "apt") | fromJson -}}

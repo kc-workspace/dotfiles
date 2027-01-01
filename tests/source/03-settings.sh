@@ -38,55 +38,55 @@ variant() {
 
 log ""
 log "-- platform, profile name, variant (plain strings)"
-check "platform" "test/os" "$(render "{{ $(call platform) }}")"
-check "profileName" "machine" "$(render "{{ $(call profileName) }}")"
-check "variant" "full" "$(render "{{ $(call variant) }}")"
+check "getPlatform" "test/os" "$(render "{{ $(call getPlatform) }}")"
+check "getProfile" "machine" "$(render "{{ $(call getProfile) }}")"
+check "getVariant" "full" "$(render "{{ $(call getVariant) }}")"
 check "usable in a condition without fromJson" "yes" \
-  "$(render "{{ if eq ($(call variant)) \"full\" }}yes{{ else }}no{{ end }}")"
+  "$(render "{{ if eq ($(call getVariant)) \"full\" }}yes{{ else }}no{{ end }}")"
 check "follow --override-data" "docker lite" \
-  "$(render "{{ $(call profileName) }} {{ $(call variant) }}" --override-data "$(variant docker lite)")"
+  "$(render "{{ $(call getProfile) }} {{ $(call getVariant) }}" --override-data "$(variant docker lite)")"
 check "generic getter gives the same values" "test/os machine full" \
-  "$(render "{{ $(call get '"key" "platform"') | fromJson }} {{ $(call get '"key" "profile.name"') | fromJson }} {{ $(call get '"key" (list "profile" "variant")') | fromJson }}")"
+  "$(render "{{ $(call getVal '"key" "platform"') | fromJson }} {{ $(call getVal '"key" "profile.name"') | fromJson }} {{ $(call getVal '"key" (list "profile" "variant")') | fromJson }}")"
 
 log ""
 log "-- generic getter: later layer wins"
 check "_base" "base" \
-  "$(render "{{ $(call get '"key" "test.from"') | fromJson }}" --override-data "$(variant docker lite)")"
+  "$(render "{{ $(call getVal '"key" "test.from"') | fromJson }}" --override-data "$(variant docker lite)")"
 check "_dynamic.<platform>.<name> beats _base" "name" \
-  "$(render "{{ $(call get '"key" "test.from"') | fromJson }}" --override-data "$(variant machine lite)")"
+  "$(render "{{ $(call getVal '"key" "test.from"') | fromJson }}" --override-data "$(variant machine lite)")"
 check "_dynamic.<platform>.<name>/<variant> beats <name>" "variant" \
-  "$(render "{{ $(call get '"key" "test.from"') | fromJson }}")"
+  "$(render "{{ $(call getVal '"key" "test.from"') | fromJson }}")"
 check "_overrides beats every layer (--override-data)" "override" \
-  "$(render "{{ $(call get '"key" "test.from"') | fromJson }}" --override-data "$(overrides '{"settings":{"test":{"from":"override"}}}')")"
+  "$(render "{{ $(call getVal '"key" "test.from"') | fromJson }}" --override-data "$(overrides '{"settings":{"test":{"from":"override"}}}')")"
 check "maps merge per key (nested too), a list is replaced" \
   '{"from":"variant","items":["c"],"keep":"base","nested":{"a":"base","b":"name"},"size":3}' \
-  "$(render "{{ $(call get '"key" "test"') }}")"
+  "$(render "{{ $(call getVal '"key" "test"') }}")"
 check "integer stays an integer" "3 int64" \
-  "$(render "{{ \$v := $(call get '"key" "test.size"') | fromJson }}{{ \$v }} {{ kindOf \$v }}")"
+  "$(render "{{ \$v := $(call getVal '"key" "test.size"') | fromJson }}{{ \$v }} {{ kindOf \$v }}")"
 check "list stays a list" "c slice" \
-  "$(render "{{ \$v := $(call get '"key" "test.items"') | fromJson }}{{ index \$v 0 }} {{ kindOf \$v }}")"
+  "$(render "{{ \$v := $(call getVal '"key" "test.items"') | fromJson }}{{ index \$v 0 }} {{ kindOf \$v }}")"
 check "default when no layer sets the key" "10" \
-  "$(render "{{ $(call get '"key" "test.missing" "default" 10') | fromJson }}")"
+  "$(render "{{ $(call getVal '"key" "test.missing" "default" 10') | fromJson }}")"
 check "default is not used when a layer sets the key" "3" \
-  "$(render "{{ $(call get '"key" "test.size" "default" 10') | fromJson }}")"
+  "$(render "{{ $(call getVal '"key" "test.size" "default" 10') | fromJson }}")"
 
 log ""
 log "-- failures"
 check_fails "key set by no layer, no default" 'settings.test.missing is not set in any layer' \
-  "{{ $(call get '"key" "test.missing"') }}"
-check_fails "empty key" 'cdata/settings/helpers/get: key is required' "{{ $(call get '"key" ""') }}"
-check_fails "no key" 'cdata/settings/helpers/get: key is required' "{{ $(call get) }}"
-check_fails "key with an empty part" 'cdata/settings/helpers/get: key is required' "{{ $(call get '"key" "test."') }}"
+  "{{ $(call getVal '"key" "test.missing"') }}"
+check_fails "empty key" 'cdata/settings/helpers/getVal: key is required' "{{ $(call getVal '"key" ""') }}"
+check_fails "no key" 'cdata/settings/helpers/getVal: key is required' "{{ $(call getVal) }}"
+check_fails "key with an empty part" 'cdata/settings/helpers/getVal: key is required' "{{ $(call getVal '"key" "test."') }}"
 check_fails "variant without data" 'no data for profile machine/none on test/os (expected _dynamic.test/os.machine/none in .chezmoidata/dynamic/)' \
-  "{{ $(call get '"key" "test.from"') }}" --override-data "$(variant machine none)"
+  "{{ $(call getVal '"key" "test.from"') }}" --override-data "$(variant machine none)"
 check_fails "platform without data" 'no data for platform nope/os' \
-  "{{ $(call get '"key" "test.from"') }}" --override-data "$(overrides '{"settings":{"platform":"nope/os"}}')"
+  "{{ $(call getVal '"key" "test.from"') }}" --override-data "$(overrides '{"settings":{"platform":"nope/os"}}')"
 check_fails "helper called without context" 'cdata helpers need the root data' \
-  '{{ includeTemplate "cdata/settings/helpers/platform" . }}'
+  '{{ includeTemplate "cdata/settings/helpers/getPlatform" . }}'
 
 ## a config that was not written by this source's `chezmoi init` (e.g. from v1)
 write chezmoi.yaml <<<'data: {}'
 check_fails "config without saved answers" '_overrides.settings.platform is not set: run `chezmoi init`' \
-  "{{ $(call platform) }}"
+  "{{ $(call getPlatform) }}"
 
 finish

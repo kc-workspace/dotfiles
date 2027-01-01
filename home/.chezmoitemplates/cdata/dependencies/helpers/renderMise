@@ -8,7 +8,7 @@
     uses mise
   @see cdata/dependencies/helpers/list
   @example
-    ## dependencies hash: {{ includeTemplate "cdata/dependencies/helpers/mise" (dict "context" .) | sha256sum }}
+    ## dependencies hash: {{ includeTemplate "cdata/dependencies/helpers/renderMise" (dict "context" .) | sha256sum }}
 */ -}}
 
 {{- with includeTemplate "cdata/dependencies/helpers/list" (dict "context" .context "installer" "mise") | fromJson -}}

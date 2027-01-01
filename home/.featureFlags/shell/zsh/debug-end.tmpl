@@ -1,5 +1,5 @@
 {{- $flag := dict "context" . "flag" "shell/zsh" -}}
-{{- $profile := includeTemplate "cdata/featureFlags/helpers/spec" (merge (dict "key" "settings.debug.profile") $flag) | fromJson -}}
+{{- $profile := includeTemplate "cdata/featureFlags/helpers/getSpec" (merge (dict "key" "settings.debug.profile") $flag) | fromJson -}}
 {{- /*
   The last line of ~/.zshrc: the `end` line of the current choice of debug.profile (the zsh/zprof
   report of the module debug-start.tmpl loads; the data of each choice, _definitions).

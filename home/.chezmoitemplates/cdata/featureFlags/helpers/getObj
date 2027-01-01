@@ -2,15 +2,16 @@
   Resolved feature flag as an object (layers merged, validated).
 
   @remarks
-    `spec` is the spec of the definition as written; helpers/spec reads the data of a choice. `settings` is flat, keyed
-    by setting name: read a dotted one with index or helpers/setting (`$zsh.settings.history.size` does not work).
+    `spec` is the spec of the definition as written; helpers/getSpec reads the data of a choice. `settings` is flat,
+    keyed by setting name: read a dotted one with index or helpers/getSetting (`$zsh.settings.history.size` does not
+    work).
   @param {map} context - the chezmoi template data (`.`)
   @param {string} flag - flag name, `<namespace>/<name>` ("shell/zsh")
   @returns {json} {"name", "description", "enabled", "value", "settings": {...}, "requires": [...], "spec": {...}}:
     pipe to fromJson
   @see cdata/featureFlags/internal/resolve
   @example
-    {{ $zsh := includeTemplate "cdata/featureFlags/helpers/get" (dict "context" . "flag" "shell/zsh") | fromJson }}
+    {{ $zsh := includeTemplate "cdata/featureFlags/helpers/getObj" (dict "context" . "flag" "shell/zsh") | fromJson }}
     {{ if $zsh.enabled }}{{ $zsh.settings.keymap }} {{ index $zsh.settings "history.size" }}{{ end }}
 */ -}}
 

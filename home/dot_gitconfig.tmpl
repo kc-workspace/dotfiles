@@ -9,30 +9,30 @@
   the abortEmpty condition below.
 */}}
 {{- $config := dict "context" . "flag" "vcs/git" }}
-{{- if not (includeTemplate "cdata/featureFlags/helpers/isEnabled" $config | fromJson) }}{{ abortEmpty }}{{ end }}
+{{- if includeTemplate "cdata/featureFlags/helpers/isDisabled" $config | fromJson }}{{ abortEmpty }}{{ end }}
 {{- if includeTemplate "cdata/featureFlags/helpers/isEnabled" $config | fromJson }}
 
 ## --- vcs/git: plain settings ------------------------------------------------
 
-{{ includeTemplate "cdata/featureFlags/helpers/content" (merge (dict "name" "general-core") $config) | trim }}
+{{ includeTemplate "cdata/featureFlags/helpers/getFile" (merge (dict "name" "general-core") $config) | trim }}
 
-{{ includeTemplate "cdata/featureFlags/helpers/content" (merge (dict "name" "general-init") $config) | trim }}
+{{ includeTemplate "cdata/featureFlags/helpers/getFile" (merge (dict "name" "general-init") $config) | trim }}
 
-{{ includeTemplate "cdata/featureFlags/helpers/content" (merge (dict "name" "general-log") $config) | trim }}
+{{ includeTemplate "cdata/featureFlags/helpers/getFile" (merge (dict "name" "general-log") $config) | trim }}
 
-{{ includeTemplate "cdata/featureFlags/helpers/content" (merge (dict "name" "general-blame") $config) | trim }}
+{{ includeTemplate "cdata/featureFlags/helpers/getFile" (merge (dict "name" "general-blame") $config) | trim }}
 
-{{ includeTemplate "cdata/featureFlags/helpers/content" (merge (dict "name" "general-color") $config) | trim }}
+{{ includeTemplate "cdata/featureFlags/helpers/getFile" (merge (dict "name" "general-color") $config) | trim }}
 
-{{ includeTemplate "cdata/featureFlags/helpers/content" (merge (dict "name" "general-alias") $config) | trim }}
+{{ includeTemplate "cdata/featureFlags/helpers/getFile" (merge (dict "name" "general-alias") $config) | trim }}
 
-{{ includeTemplate "cdata/featureFlags/helpers/content" (merge (dict "name" "general-push") $config) | trim }}
+{{ includeTemplate "cdata/featureFlags/helpers/getFile" (merge (dict "name" "general-push") $config) | trim }}
 
-{{ includeTemplate "cdata/featureFlags/helpers/content" (merge (dict "name" "general-pull") $config) | trim }}
+{{ includeTemplate "cdata/featureFlags/helpers/getFile" (merge (dict "name" "general-pull") $config) | trim }}
 
-{{ includeTemplate "cdata/featureFlags/helpers/content" (merge (dict "name" "general-column") $config) | trim }}
+{{ includeTemplate "cdata/featureFlags/helpers/getFile" (merge (dict "name" "general-column") $config) | trim }}
 
-{{ includeTemplate "cdata/featureFlags/helpers/content" (merge (dict "name" "general-rerere") $config) | trim }}
+{{ includeTemplate "cdata/featureFlags/helpers/getFile" (merge (dict "name" "general-rerere") $config) | trim }}
 
-{{ includeTemplate "cdata/featureFlags/helpers/content" (merge (dict "name" "general-branch") $config) | trim }}
+{{ includeTemplate "cdata/featureFlags/helpers/getFile" (merge (dict "name" "general-branch") $config) | trim }}
 {{- end }}

@@ -7,13 +7,13 @@
     In _definitions.featureFlags.<flag>.spec.value.choices.<method>, a map may carry `excludePlatforms` (a non-empty
     list of platform names, each a key of _definitions.platforms: where the method does not work) and `excludeReason`
     (a string that says why); each needs the other. Called by internal/definition, so it runs for every defined flag,
-    enabled or not; cdata/dependencies/helpers/method reads the keys.
+    enabled or not; cdata/dependencies/helpers/getMethod reads the keys.
   @param {string} flag - flag name, `<namespace>/<name>`
   @param {map} choices - spec.value.choices of the flag
   @param {list} platforms - the names of _definitions.platforms (sorted)
   @returns {none}
   @throws naming the flag and the method
-  @see cdata/dependencies/helpers/method
+  @see cdata/dependencies/helpers/getMethod
   @example
     {{ includeTemplate "cdata/featureFlags/internal/validateInstallSpec"
       (dict "flag" "tools/neovim" "choices" $choices "platforms" $platforms) }}

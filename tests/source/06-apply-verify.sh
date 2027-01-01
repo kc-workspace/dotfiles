@@ -65,7 +65,7 @@ last_line() {
 }
 ## flag_description <flag> - the description of the flag
 flag_description() {
-  render "{{ (includeTemplate \"cdata/featureFlags/helpers/get\" (dict \"context\" . \"flag\" \"$1\") | fromJson).description }}"
+  render "{{ (includeTemplate \"cdata/featureFlags/helpers/getObj\" (dict \"context\" . \"flag\" \"$1\") | fromJson).description }}"
 }
 ## flag_block <output> <flag> - the group line of the flag and the line after it, each followed
 ## by "|" (awk: busybox grep has no --no-group-separator)
@@ -99,19 +99,19 @@ check_passes() {
 
 log ""
 log "-- one block per feature flag"
-## the template names every flag: one helpers/verify call each, in flag name order, so a new flag
+## the template names every flag: one helpers/getVerifyFile call each, in flag name order, so a new flag
 ## without its line fails here instead of going unchecked. Rendered with a written config, removed
 ## after, so the real apply below still detects its platform.
 use_config "linux/alpine" "docker" "lite"
 check "every flag, in flag name order" \
   "$(render '{{ range includeTemplate "cdata/featureFlags/helpers/list" (dict "context" .) | fromJson }}{{ .name }} {{ end }}' 2>/dev/null)" \
-  "$(sed -n 's/^{{ includeTemplate "cdata\/featureFlags\/helpers\/verify" (dict "context" \. "flag" "\([^"]*\)") }}$/\1/p' \
+  "$(sed -n 's/^{{ includeTemplate "cdata\/featureFlags\/helpers\/getVerifyFile" (dict "context" \. "flag" "\([^"]*\)") }}$/\1/p' \
     "$EXP_SRC/dot_local/bin/executable_kdf-verify.sh.tmpl" | tr '\n' ' ')"
-check "verify: a disabled flag gets a note" "kdf_group 'vcs/git: $(render '{{ (includeTemplate "cdata/featureFlags/helpers/get" (dict "context" . "flag" "vcs/git") | fromJson).description }}' 2>/dev/null)'|kdf_note 'disabled, not checked'" \
-  "$(render '{{ includeTemplate "cdata/featureFlags/helpers/verify" (dict "context" . "flag" "vcs/git") }}' \
+check "verify: a disabled flag gets a note" "kdf_group 'vcs/git: $(render '{{ (includeTemplate "cdata/featureFlags/helpers/getObj" (dict "context" . "flag" "vcs/git") | fromJson).description }}' 2>/dev/null)'|kdf_note 'disabled, not checked'" \
+  "$(render '{{ includeTemplate "cdata/featureFlags/helpers/getVerifyFile" (dict "context" . "flag" "vcs/git") }}' \
     --override-data "$(flag_override vcs/git '{"value":false}')" 2>/dev/null | tr '\n' '|')"
 check_fails "verify: an unknown flag" 'feature flag "test/nope"' \
-  '{{ includeTemplate "cdata/featureFlags/helpers/verify" (dict "context" . "flag" "test/nope") }}'
+  '{{ includeTemplate "cdata/featureFlags/helpers/getVerifyFile" (dict "context" . "flag" "test/nope") }}'
 rm -f "$EXP_CFG"
 
 if [ ! -e "$MARKER" ]; then
@@ -146,9 +146,9 @@ check "applied script equals a fresh render" "same" "$(cmp -s "$script" "$applie
 check "applied helpers equal the source" "same" \
   "$(cmp -s "$EXP_DIR/bin/.kdf-utils/report.sh" "$EXP_DIR/dst/$util" && echo same || echo different)"
 check "bash -n" "status=0" "$(bash -n "$applied" 2>&1 && echo status=0)"
-platform="$(render '{{ includeTemplate "cdata/settings/helpers/platform" (dict "context" .) }}')"
-name="$(render '{{ includeTemplate "cdata/settings/helpers/profileName" (dict "context" .) }}')"
-variant="$(render '{{ includeTemplate "cdata/settings/helpers/variant" (dict "context" .) }}')"
+platform="$(render '{{ includeTemplate "cdata/settings/helpers/getPlatform" (dict "context" .) }}')"
+name="$(render '{{ includeTemplate "cdata/settings/helpers/getProfile" (dict "context" .) }}')"
+variant="$(render '{{ includeTemplate "cdata/settings/helpers/getVariant" (dict "context" .) }}')"
 check "filled in: the answers" "platform='$platform' profile_name='$name' profile_variant='$variant' " \
   "$(grep -e '^platform=' -e '^profile_name=' -e '^profile_variant=' "$applied" | tr '\n' ' ')"
 ## the cases run the applied script
@@ -208,11 +208,11 @@ for line in "platform|$platform" "profile name|$name" "profile variant|$variant"
 done
 check "information: chezmoi (path and version, or not on PATH)" "yes" \
   "$([[ "$chezmoi_line" == "not on PATH" || "$chezmoi_line" == /*" (v"*")" ]] && echo yes || echo "no: $chezmoi_line")"
-description="$(render '{{ (includeTemplate "cdata/featureFlags/helpers/get" (dict "context" . "flag" "shell/zsh") | fromJson).description }}')"
+description="$(render '{{ (includeTemplate "cdata/featureFlags/helpers/getObj" (dict "context" . "flag" "shell/zsh") | fromJson).description }}')"
 check "flags: shell/zsh with its description" "yes" "$(has_line "$output" "-- shell/zsh: $description")"
 check "flags: its checks under it" "-- shell/zsh: $description|  file: $vhome/.zshrc|  PASS  exists|" \
   "$(sed -n '/^-- shell\/zsh: /,/^  PASS  exists$/p' <<<"$output" | tr '\n' '|')"
-git_description="$(render '{{ (includeTemplate "cdata/featureFlags/helpers/get" (dict "context" . "flag" "vcs/git") | fromJson).description }}')"
+git_description="$(render '{{ (includeTemplate "cdata/featureFlags/helpers/getObj" (dict "context" . "flag" "vcs/git") | fromJson).description }}')"
 check "flags: vcs/git with its checks under it" "-- vcs/git: $git_description|  file: $vhome/.gitconfig|  PASS  exists|" \
   "$(sed -n '/^-- vcs\/git: /,/^  PASS  exists$/p' <<<"$output" | tr '\n' '|')"
 mkdir -p "$EXP_DIR/xdg/chezmoi"
@@ -473,7 +473,7 @@ log "-- project folders (kamontat/directory, smartertravel/directory)"
 script="$applied"
 check "the apply created ~/Projects/Personal and ~/Projects/Smartertravel" "yes yes" \
   "$([ -d "$EXP_DIR/home/Projects/Personal" ] && echo yes || echo no) $([ -d "$EXP_DIR/home/Projects/Smartertravel" ] && echo yes || echo no)"
-kdesc="$(render '{{ (includeTemplate "cdata/featureFlags/helpers/get" (dict "context" . "flag" "kamontat/directory") | fromJson).description }}')"
+kdesc="$(render '{{ (includeTemplate "cdata/featureFlags/helpers/getObj" (dict "context" . "flag" "kamontat/directory") | fromJson).description }}')"
 reset_home
 output="$(verify)"
 check "flags: kamontat/directory with its check under it" \
@@ -528,8 +528,8 @@ dep_file="dependencies-$system.txt"
 [ "$system" = "brew" ] && dep_file="dependencies-$system.Brewfile"
 reset_home
 output="$(verify)"
-mdesc="$(render '{{ (includeTemplate "cdata/featureFlags/helpers/get" (dict "context" . "flag" "tools/mise") | fromJson).description }}')"
-ndesc="$(render '{{ (includeTemplate "cdata/featureFlags/helpers/get" (dict "context" . "flag" "tools/neovim") | fromJson).description }}')"
+mdesc="$(render '{{ (includeTemplate "cdata/featureFlags/helpers/getObj" (dict "context" . "flag" "tools/mise") | fromJson).description }}')"
+ndesc="$(render '{{ (includeTemplate "cdata/featureFlags/helpers/getObj" (dict "context" . "flag" "tools/neovim") | fromJson).description }}')"
 check "flags: tools/mise with its checks under it" \
   "-- tools/mise: $mdesc|  install method: $system|  PASS  mise is installed (PATH or a known location)|  PASS  mise --version|  PASS  ~/.local/share/kdf/$dep_file lists tools/mise|" \
   "$(sed -n '/^-- tools\/mise: /,/lists tools\/mise$/p' <<<"$output" | tr '\n' '|')"

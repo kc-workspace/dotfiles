@@ -56,11 +56,11 @@ if [ -s "$zsh_rc" ]; then
   kdf_check "no template text left" "0" "$(grep -c -e '{{ "{{" }}' -e '<no value>' "$zsh_rc")"
   kdf_check "zsh -n" "status=0" "$(zsh -n "$zsh_rc" 2>&1 && echo status=0)"
 {{- $flag := dict "context" . "flag" "shell/zsh" }}
-{{- $trace := includeTemplate "cdata/featureFlags/helpers/setting" (merge (dict "key" "debug.trace" "type" "string") $flag) | fromJson }}
-{{- $profile := includeTemplate "cdata/featureFlags/helpers/setting" (merge (dict "key" "debug.profile" "type" "string") $flag) | fromJson }}
+{{- $trace := includeTemplate "cdata/featureFlags/helpers/getSetting" (merge (dict "key" "debug.trace" "type" "string") $flag) | fromJson }}
+{{- $profile := includeTemplate "cdata/featureFlags/helpers/getSetting" (merge (dict "key" "debug.profile" "type" "string") $flag) | fromJson }}
 {{- /* `output`: the data of the choices that make zsh print debug output (_definitions) */}}
-{{- $traceSpec := includeTemplate "cdata/featureFlags/helpers/spec" (merge (dict "key" "settings.debug.trace") $flag) | fromJson }}
-{{- $profileSpec := includeTemplate "cdata/featureFlags/helpers/spec" (merge (dict "key" "settings.debug.profile") $flag) | fromJson }}
+{{- $traceSpec := includeTemplate "cdata/featureFlags/helpers/getSpec" (merge (dict "key" "settings.debug.trace") $flag) | fromJson }}
+{{- $profileSpec := includeTemplate "cdata/featureFlags/helpers/getSpec" (merge (dict "key" "settings.debug.profile") $flag) | fromJson }}
 {{- if or (get $traceSpec "output") (get $profileSpec "output") }}
   ## debug.trace or debug.profile prints debug output (enable), so the checks that read
   ## the output of zsh cannot pass
@@ -78,14 +78,14 @@ if [ -s "$zsh_rc" ]; then
   (while its flag is enabled) is checked with that tool instead, because the tools part wins
   (m, mr: only when mise was found, so that check falls back to settings.aliases).
 */}}
-{{- $aliases := includeTemplate "cdata/featureFlags/helpers/setting" (merge (dict "key" "aliases" "type" "map") $flag) | fromJson }}
+{{- $aliases := includeTemplate "cdata/featureFlags/helpers/getSetting" (merge (dict "key" "aliases" "type" "map") $flag) | fromJson }}
 {{- $mise := includeTemplate "cdata/featureFlags/helpers/isEnabled" (dict "context" . "flag" "tools/mise") | fromJson }}
 {{- $neovim := includeTemplate "cdata/featureFlags/helpers/isEnabled" (dict "context" . "flag" "tools/neovim") | fromJson }}
 {{- $tools := list }}
 {{- if $mise }}{{ $tools = concat $tools (list "m" "mr") }}{{ end }}
 {{- if $neovim }}{{ $tools = append $tools "v" }}{{ end }}
 {{- $expected := dict }}
-{{- $spec := includeTemplate "cdata/featureFlags/helpers/get" $flag | fromJson }}
+{{- $spec := includeTemplate "cdata/featureFlags/helpers/getObj" $flag | fromJson }}
 {{- range $name, $default := (index $spec.spec.settings "aliases").default }}{{ $_ := set $expected $name "" }}{{ end }}
 {{- range $name, $command := $aliases }}{{ $_ := set $expected $name $command }}{{ end }}
 {{- $names := list }}

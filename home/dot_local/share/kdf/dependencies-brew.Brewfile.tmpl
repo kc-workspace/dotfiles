@@ -5,7 +5,7 @@
   State file of the brew script (AGENTS.md, Scripts): chezmoi diff shows changes as +/- lines.
   abortEmpty while no flag uses brew: no file, and chezmoi removes an old one.
 */}}
-{{- $packages := includeTemplate "cdata/dependencies/helpers/brew" (dict "context" .) }}
+{{- $packages := includeTemplate "cdata/dependencies/helpers/renderBrew" (dict "context" .) }}
 {{- if not $packages }}{{ abortEmpty }}{{ end }}
 
 {{ $packages | trimSuffix "\n" }}

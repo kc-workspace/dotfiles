@@ -51,13 +51,13 @@ check_contains "integer setting: history.size" "$rendered" 'export HISTSIZE=1000
 check_contains "integer setting: history.size (SAVEHIST)" "$rendered" 'export SAVEHIST=1000'
 check_contains "boolean setting: history.shared" "$rendered" 'setopt HIST_IGNORE_ALL_DUPS SHARE_HISTORY'
 check "string setting: keymap auto sets no keymap" "0" "$(grep -cE '^bindkey -[ev]$' <<<"$rendered")"
-keymap_spec='{{ includeTemplate "cdata/featureFlags/helpers/spec" (dict "context" . "flag" "shell/zsh" "key" "settings.keymap") }}'
+keymap_spec='{{ includeTemplate "cdata/featureFlags/helpers/getSpec" (dict "context" . "flag" "shell/zsh" "key" "settings.keymap") }}'
 check "keymap spec: auto has no data" "{}" "$(render "$keymap_spec")"
 check "keymap spec: emacs selects bindkey -e" '{"bindkey":"-e"}' "$(render "$keymap_spec" --override-data "$(setting '{"keymap":"emacs"}')")"
 check "keymap spec: vi selects bindkey -v" '{"bindkey":"-v"}' "$(render "$keymap_spec" --override-data "$(setting '{"keymap":"vi"}')")"
 check_contains "string setting: keymap emacs sets bindkey -e" "$(zshrc --override-data "$(setting '{"keymap":"emacs"}')")" 'bindkey -e'
 check "title.mode spec is a list: no data" "[]" \
-  "$(render '[{{ includeTemplate "cdata/featureFlags/helpers/spec" (dict "context" . "flag" "shell/zsh" "key" "settings.title.mode") }}]')"
+  "$(render '[{{ includeTemplate "cdata/featureFlags/helpers/getSpec" (dict "context" . "flag" "shell/zsh" "key" "settings.title.mode") }}]')"
 check_contains "string setting: title.mode path sets the title" "$rendered" 'precmd_functions+=(__ztitle)'
 check_contains "list setting: title.pathPrefixes" "$rendered" '  "[TMP]:/tmp"'
 check "list setting: paths is empty, nothing added" "0" "$(grep -c 'settings.paths' <<<"$rendered")"
@@ -216,6 +216,8 @@ done
 check "several (20 keys): in key order" "$order_expected" "$(alias_lines "{\"aliases\":{${order_json#,}}}")"
 check "an empty command: nothing (no unalias)" "alias -- e='exit'|" \
   "$(alias_lines '{"aliases":{"c":"","e":"exit","gone":""}}')"
+check "every command empty: no alias, no settings.aliases part" "|0" \
+  "$(alias_lines '{"aliases":{"c":"","e":""}}')|$(zshrc --override-data "$(setting '{"aliases":{"c":"","e":""}}')" | grep -c 'settings.aliases, in key order')"
 check "no unalias at all" "0" \
   "$(zshrc --override-data "$(setting '{"aliases":{"c":"","e":"","gone":""}}')" | grep -c '^unalias ')"
 check "never an empty alias" "0" \
@@ -298,7 +300,7 @@ for combination in "darwin machine full" "linux/ubuntu machine lite" "linux/debi
   check_contains "$combination: the same lookup as the install script" \
     "$(zshrc --override-data "$(profile_override $combination)")" "$mise_lookup"
 done
-script_lookup="$(grep -F 'cdata/dependencies/helpers/locations' "$EXP_SRC/.chezmoiscripts/run_onchange_after_dependencies-mise.sh.tmpl" | sed -e 's/^ *for [a-z_]* in //' -e 's/; do$//')"
+script_lookup="$(grep -F 'cdata/dependencies/helpers/getLocations' "$EXP_SRC/.chezmoiscripts/run_onchange_after_dependencies-mise.sh.tmpl" | sed -e 's/^ *for [a-z_]* in //' -e 's/; do$//')"
 check "the lookup comes from the helper the install script uses" "yes" \
   "$(grep -qF "for __zrc_mise in \${^path}/mise $script_lookup ''; do" "$EXP_SRC/.featureFlags/shell/zsh/tools-mise.tmpl" && echo yes || echo no)"
 

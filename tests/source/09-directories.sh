@@ -2,7 +2,7 @@
 
 ## config/directories, kamontat/directory, smartertravel/directory: the project folders
 ## (~/<root>/<name>) that home/.chezmoiscripts/run_onchange_after_directories.sh.tmpl creates, one
-## `mkdir -p` per enabled group flag, and the checks of cdata/directories/helpers/path.
+## `mkdir -p` per enabled group flag, and the checks of cdata/directories/helpers/getPath.
 ## Rendering (and running the rendered script on a temp HOME) works everywhere. The apply path
 ## needs the sandbox marker, so it runs only in the sandbox; on the host every target, scripts
 ## included, is ignored (01).
@@ -29,11 +29,11 @@ mkdirs() {
 path_of() {
   local flag="$1"
   shift
-  render "{{ includeTemplate \"cdata/directories/helpers/path\" (dict \"context\" . \"flag\" \"$flag\") }}" "$@"
+  render "{{ includeTemplate \"cdata/directories/helpers/getPath\" (dict \"context\" . \"flag\" \"$flag\") }}" "$@"
 }
 ## path_fails <name> <expected message part> <flag> <override json>
 path_fails() {
-  check_fails "$1" "$2" "{{ includeTemplate \"cdata/directories/helpers/path\" (dict \"context\" . \"flag\" \"$3\") }}" \
+  check_fails "$1" "$2" "{{ includeTemplate \"cdata/directories/helpers/getPath\" (dict \"context\" . \"flag\" \"$3\") }}" \
     --override-data "$4"
 }
 ## run_script <home> <rendered script> - run it with bash on a temp HOME; "status=<n>"
@@ -89,7 +89,7 @@ done
 use_config "linux/alpine" "docker" "minimal"
 
 log ""
-log "-- cdata/directories/helpers/path"
+log "-- cdata/directories/helpers/getPath"
 check "kamontat/directory" '{"path":"Projects/Personal","shortName":"ps"}' "$(path_of kamontat/directory)"
 check "smartertravel/directory" '{"path":"Projects/Smartertravel","shortName":"st"}' "$(path_of smartertravel/directory)"
 check "settings from a later layer" '{"path":"src/kc/home.v2_x-y","shortName":"me2"}' \

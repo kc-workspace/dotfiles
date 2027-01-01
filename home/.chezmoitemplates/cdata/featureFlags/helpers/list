@@ -1,11 +1,11 @@
 {{- /*
-  Every defined feature flag, resolved (as helpers/get returns it), sorted by name.
+  Every defined feature flag, resolved (as helpers/getObj returns it), sorted by name.
 
   @param {map} context - the chezmoi template data (`.`)
   @param {bool} [enabled] - true or false: only the flags in that state
   @returns {json} [{"name", "description", "enabled", "value", "settings": {...}, "requires": [...]}, ...]: pipe to
     fromJson
-  @see cdata/featureFlags/helpers/get
+  @see cdata/featureFlags/helpers/getObj
   @example
     {{ range includeTemplate "cdata/featureFlags/helpers/list" (dict "context" . "enabled" true) | fromJson }}
       {{ .name }}: {{ .description }}

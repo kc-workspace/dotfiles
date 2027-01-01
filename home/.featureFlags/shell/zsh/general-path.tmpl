@@ -1,4 +1,4 @@
-{{- $paths := includeTemplate "cdata/featureFlags/helpers/setting" (dict "context" . "flag" "shell/zsh" "key" "paths" "type" "list") | fromJson -}}
+{{- $paths := includeTemplate "cdata/featureFlags/helpers/getSetting" (dict "context" . "flag" "shell/zsh" "key" "paths" "type" "list") | fromJson -}}
 {{- includeTemplate "zshrc/helpers/h2" "Zsh PATH" }}
 
 ## PATH helpers; always check before adding to avoid duplicates

@@ -14,7 +14,7 @@
 {{- else }}
 {{- /* patterns for the sandbox go here; flags only through the cdata helpers (.chezmoitemplates/cdata/) */ -}}
 {{- /* every flag entry of every layer is checked here once per chezmoi command (typo names, bad values) */ -}}
-{{- includeTemplate "cdata/featureFlags/helpers/validateAll" (dict "context" .) -}}
+{{- includeTemplate "cdata/featureFlags/helpers/validate" (dict "context" .) -}}
 {{- /*
   A target of a disabled flag is not ignored here: its template calls abortEmpty (~/.zshrc,
   ~/.gitconfig, the install scripts and their state files), so chezmoi removes the file or does

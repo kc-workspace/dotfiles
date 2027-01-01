@@ -60,10 +60,11 @@ on every pull request. Its publish switch (`enabled=false` in `prepare`) stays o
 guard is removed: the `release` target never gets the marker, and its apply stays commented out;
 `tests/source/10-docker.sh` and `12-release.sh` fail otherwise.
 
-Every flag has one `cdata/featureFlags/helpers/verify` line in the kdf-verify.sh template, in flag
-name order (`tests/source/06-apply-verify.sh` fails on a missing one). When a flag starts to manage
-a new target, add its checks to its verify file (`home/.featureFlags/<namespace>/<name>/_verify.tmpl`,
-read by that helper while the flag is enabled) and their cases to `tests/source/06-apply-verify.sh`.
+Every flag has one `cdata/featureFlags/helpers/getVerifyFile` line in the kdf-verify.sh template,
+in flag name order (`tests/source/06-apply-verify.sh` fails on a missing one). When a flag starts to
+manage a new target, add its checks to its verify file
+(`home/.featureFlags/<namespace>/<name>/_verify.tmpl`, read by that helper while the flag is
+enabled) and their cases to `tests/source/06-apply-verify.sh`.
 
 ## Feature flags
 
@@ -72,7 +73,7 @@ read by that helper while the flag is enabled) and their cases to `tests/source/
 - A flag is `{value, settings}`. `value` is a boolean, integer or string. A setting is one of those,
   a list of them, or a map of them (scalars only inside, keys without a dot). A setting name is 1
   to 3 parts joined by a dot; related settings share a setting group, the parts before the last
-  (`history.size`, `title.mode`). The spec, every layer and `helpers/setting` use the same dotted
+  (`history.size`, `title.mode`). The spec, every layer and `helpers/getSetting` use the same dotted
   name, never a nested map, and a setting name is never also a setting group.
 - The definition declares the value and every setting in `spec`, the only place for defaults:
   `spec.value` is `{type: bool | int | str, default, choices?}`; a setting under `spec.settings`
@@ -103,10 +104,10 @@ read by that helper while the flag is enabled) and their cases to `tests/source/
   Install scripts stay `run_onchange_after_dependencies-<installer>.sh`, and each platform's
   installers stay in sort order (system installer first), so the scripts run in that order.
 - Content of a flag (file parts, snippets) lives in `home/.featureFlags/<namespace>/<name>/` and
-  is read with `cdata/featureFlags/helpers/content`. `home/.chezmoitemplates/` holds logic only.
+  is read with `cdata/featureFlags/helpers/getFile`. `home/.chezmoitemplates/` holds logic only.
   The flag directory is flat: `<file>.<ext>` only, grouped by a name prefix (`general-alias.tmpl`,
   `cleanup-compinit.tmpl`), never sub-directories. A name with a leading `_` is reserved for a file
-  that a kdf command reads (`_verify.tmpl`, through `helpers/verify`); `content` refuses it.
+  that a kdf command reads (`_verify.tmpl`, through `helpers/getVerifyFile`); `getFile` refuses it.
 - Steps to add one are in [CONTRIBUTING.md](CONTRIBUTING.md#add-a-feature-flag).
 
 ## Data files (`home/.chezmoidata`)
@@ -120,7 +121,7 @@ read by that helper while the flag is enabled) and their cases to `tests/source/
 ## Templates
 
 - Managed templates and `.chezmoiignore` read flags and settings only through
-  `home/.chezmoitemplates/cdata/*/helpers/`. Only `cdata/*/internal/` (and `validateAll`) read
+  `home/.chezmoitemplates/cdata/*/helpers/`. Only `cdata/*/internal/` (and `validate`) read
   `_definitions`, `_base`, `_dynamic` and `_overrides`.
 - No hard-coded platform, profile or variant checks: use the `cdata/settings/helpers/`.
 - A managed template calls a helper once per file, with the name written out

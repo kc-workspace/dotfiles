@@ -14,16 +14,16 @@
     name       is not letters, digits, `.`, `_` and `-` only, or is `.` / `..`
     shortName  is not lowercase letters and digits only
   @example
-    {{ $dir := includeTemplate "cdata/directories/helpers/path" (dict "context" . "flag" "kamontat/directory")
+    {{ $dir := includeTemplate "cdata/directories/helpers/getPath" (dict "context" . "flag" "kamontat/directory")
       | fromJson }}
     mkdir -p "$HOME"/{{ $dir.path | squote }}
 */ -}}
 
 {{- $context := .context -}}
 {{- $flag := .flag -}}
-{{- $root := includeTemplate "cdata/featureFlags/helpers/setting" (dict "context" $context "flag" "config/directories" "key" "root" "type" "string") | fromJson -}}
-{{- $name := includeTemplate "cdata/featureFlags/helpers/setting" (dict "context" $context "flag" $flag "key" "name" "type" "string") | fromJson -}}
-{{- $short := includeTemplate "cdata/featureFlags/helpers/setting" (dict "context" $context "flag" $flag "key" "shortName" "type" "string") | fromJson -}}
+{{- $root := includeTemplate "cdata/featureFlags/helpers/getSetting" (dict "context" $context "flag" "config/directories" "key" "root" "type" "string") | fromJson -}}
+{{- $name := includeTemplate "cdata/featureFlags/helpers/getSetting" (dict "context" $context "flag" $flag "key" "name" "type" "string") | fromJson -}}
+{{- $short := includeTemplate "cdata/featureFlags/helpers/getSetting" (dict "context" $context "flag" $flag "key" "shortName" "type" "string") | fromJson -}}
 {{- $segments := splitList "/" $root -}}
 {{- $bad := false -}}
 {{- range $segments -}}

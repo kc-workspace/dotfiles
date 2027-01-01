@@ -7,7 +7,7 @@
   @returns {text} "<package>  # flag: <flag>" lines, comments aligned; nothing while no flag uses apk
   @see cdata/dependencies/helpers/list
   @example
-    ## dependencies hash: {{ includeTemplate "cdata/dependencies/helpers/apk" (dict "context" .) | sha256sum }}
+    ## dependencies hash: {{ includeTemplate "cdata/dependencies/helpers/renderApk" (dict "context" .) | sha256sum }}
 */ -}}
 
 {{- $list := includeTemplate "cdata/dependencies/helpers/list" (dict "context" .context "installer" "apk") | fromJson -}}

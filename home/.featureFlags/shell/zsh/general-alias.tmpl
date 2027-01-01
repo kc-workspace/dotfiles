@@ -1,4 +1,4 @@
-{{- $aliases := includeTemplate "cdata/featureFlags/helpers/setting" (dict "context" . "flag" "shell/zsh" "key" "aliases" "type" "map") | fromJson -}}
+{{- $aliases := includeTemplate "cdata/featureFlags/helpers/getSetting" (dict "context" . "flag" "shell/zsh" "key" "aliases" "type" "map") | fromJson -}}
 {{- /*
   Every alias comes from settings.aliases (spec default: c, e), in key order. An empty command
   renders nothing (never `alias x=''`). The tools-* parts render later, so their aliases (m, mr,
@@ -12,9 +12,7 @@
 */ -}}
 {{- $reserved := list "!" "[[" "{" "}" "case" "coproc" "declare" "do" "done" "elif" "else" "end" "esac" "export" "fi" "float" "for" "foreach" "function" "if" "integer" "local" "nocorrect" "readonly" "repeat" "select" "then" "time" "typeset" "until" "while" "[" -}}
 {{- includeTemplate "zshrc/helpers/h2" "Zsh alias" }}
-{{- if $aliases }}
-
-## shell/zsh settings.aliases, in key order
+{{- $lines := list }}
 {{- range $name := keys $aliases | sortAlpha }}
 {{- $command := get $aliases $name | toString }}
 {{- if not (regexMatch "^[^=\\s\\p{Cc}\\p{Cf}\\p{Z}'\"`\\\\]+$" $name) }}
@@ -26,8 +24,14 @@
 {{- $word := $name }}
 {{- if not (regexMatch "^[A-Za-z0-9_.@%+,:/-]+$" $name) }}{{ $word = printf "'%s'" $name }}{{ end }}
 {{- if $command }}
-alias -- {{ $word }}={{ $command | replace "'" "'\\''" | printf "'%s'" }}
+{{- $lines = append $lines (printf "alias -- %s=%s" $word ($command | replace "'" "'\\''" | printf "'%s'")) }}
 {{- end }}
+{{- end }}
+{{- if $lines }}
+
+## shell/zsh settings.aliases, in key order
+{{- range $lines }}
+{{ . }}
 {{- end }}
 {{- end }}
 

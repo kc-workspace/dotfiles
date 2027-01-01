@@ -128,7 +128,7 @@ docker buildx bake --file docker/docker-bake.hcl alpine --set alpine.platform=li
 ### home/: the source directory
 
 - `.chezmoi.yaml.tmpl`: the config template. Host guard, then the init answers.
-- `.chezmoiignore`: host guard (`**` without the sandbox marker) and `validateAll`. Targets of
+- `.chezmoiignore`: host guard (`**` without the sandbox marker) and `validate`. Targets of
   disabled flags use `abortEmpty` instead ([Add a feature flag](#add-a-feature-flag)).
 - `dot_zshrc.tmpl`: `~/.zshrc` (`shell/zsh`), built from flag content.
 - `dot_gitconfig.tmpl`: `~/.gitconfig` (`vcs/git`).
@@ -154,13 +154,14 @@ docker buildx bake --file docker/docker-bake.hcl alpine --set alpine.platform=li
   - `dynamic/<platform>.yaml`: the `_dynamic.<platform>.<profile name>` and
     `_dynamic.<platform>.<profile>` data layers.
 - `.chezmoitemplates/`: logic only:
-  - `cdata/featureFlags/helpers/`: `get`, `list`, `isEnabled`, `value`, `setting`, `spec`,
-    `content`, `verify`, `validateAll`.
-  - `cdata/settings/helpers/`: `platform`, `profileName`, `variant`, `get`.
-  - `cdata/directories/helpers/`: `path`, `list`, `render`.
-  - `cdata/dependencies/helpers/`: `method`, `list`, `locations`, and one per
-    dependencies installer (`brew`, `apt`, `apk`, `mise`).
-  - `cdata/*/internal/`: internal templates. Only these and `validateAll` read data layers.
+  - `cdata/featureFlags/helpers/`: `getObj`, `getVal`, `getSetting`, `getSpec`, `getFile`,
+    `getEnabledFile`, `getDisabledFile`, `getVerifyFile`, `isEnabled`, `isDisabled`, `list`,
+    `validate`.
+  - `cdata/settings/helpers/`: `getPlatform`, `getProfile`, `getVariant`, `getVal`.
+  - `cdata/directories/helpers/`: `getPath`, `list`, `render`.
+  - `cdata/dependencies/helpers/`: `getMethod`, `getLocations`, `list`, and one per
+    dependencies installer (`renderBrew`, `renderApt`, `renderApk`, `renderMise`).
+  - `cdata/*/internal/`: internal templates. Only these and `validate` read data layers.
   - `zshrc/helpers/`: `h1`, `h2`, `h3` headings of `~/.zshrc`.
   - `scripts/helpers/log`: the `log` function of chezmoi scripts (`[kdf <script>] <message>`).
 
@@ -252,7 +253,7 @@ Feature flag rules:
 - An integer stays an integer (`2.0` is `2`); `2.5` fails.
 - Flag setting: a scalar, a list of scalars, or a map of scalars (keys without a dot).
 - Setting name: 1 to 3 parts joined by a dot (`history.size`); the parts before the last are its
-  setting group. The same dotted name in the flag spec, every data layer and `helpers/setting`,
+  setting group. The same dotted name in the flag spec, every data layer and `helpers/getSetting`,
   never a nested map. A setting name is never also a setting group (`title` and `title.mode`).
 - A flag setting keeps its declared type in every data layer; list and map items their `items`.
 - Plural names for lists (`paths`), singular for one value (`keymap`).
@@ -321,57 +322,59 @@ The render fails, naming the feature flag and the data layer, when:
 ```text
 {{ $flag := dict "context" . "flag" "shell/zsh" }}
 {{ if includeTemplate "cdata/featureFlags/helpers/isEnabled" $flag | fromJson }}...{{ end }}
-{{ $zsh := includeTemplate "cdata/featureFlags/helpers/get" $flag | fromJson }}  {{/* .enabled .value .settings .requires .spec */}}
+{{ $zsh := includeTemplate "cdata/featureFlags/helpers/getObj" $flag | fromJson }}  {{/* .enabled .value .settings .requires .spec */}}
 {{ range includeTemplate "cdata/featureFlags/helpers/list" (dict "context" . "enabled" true) | fromJson }}{{ .name }}{{ end }}
-{{ $value := includeTemplate "cdata/featureFlags/helpers/value" $flag | fromJson }}
-{{ $size := includeTemplate "cdata/featureFlags/helpers/setting" (dict "context" . "flag" "shell/zsh" "key" "history.size" "type" "integer") | fromJson }}
-{{ with includeTemplate "cdata/featureFlags/helpers/spec" (dict "context" . "flag" "tools/neovim" "key" "value") }}{{ $data := fromJson . }}{{ end }}
-{{ includeTemplate "cdata/featureFlags/helpers/content" (dict "context" . "flag" "shell/zsh" "name" "general-history") }}
-{{ includeTemplate "cdata/featureFlags/helpers/verify" (dict "context" . "flag" "shell/zsh") }}
+{{ $value := includeTemplate "cdata/featureFlags/helpers/getVal" $flag | fromJson }}
+{{ $size := includeTemplate "cdata/featureFlags/helpers/getSetting" (dict "context" . "flag" "shell/zsh" "key" "history.size" "type" "integer") | fromJson }}
+{{ with includeTemplate "cdata/featureFlags/helpers/getSpec" (dict "context" . "flag" "tools/neovim" "key" "value") }}{{ $data := fromJson . }}{{ end }}
+{{ includeTemplate "cdata/featureFlags/helpers/getFile" (dict "context" . "flag" "shell/zsh" "name" "general-history") }}
+{{ includeTemplate "cdata/featureFlags/helpers/getVerifyFile" (dict "context" . "flag" "shell/zsh") }}
 
-{{ includeTemplate "cdata/settings/helpers/platform" (dict "context" .) }}
-{{ includeTemplate "cdata/settings/helpers/profileName" (dict "context" .) }}
-{{ includeTemplate "cdata/settings/helpers/variant" (dict "context" .) }}
-{{ $x := includeTemplate "cdata/settings/helpers/get" (dict "context" . "key" "a.b" "default" 1) | fromJson }}
+{{ includeTemplate "cdata/settings/helpers/getPlatform" (dict "context" .) }}
+{{ includeTemplate "cdata/settings/helpers/getProfile" (dict "context" .) }}
+{{ includeTemplate "cdata/settings/helpers/getVariant" (dict "context" .) }}
+{{ $x := includeTemplate "cdata/settings/helpers/getVal" (dict "context" . "key" "a.b" "default" 1) | fromJson }}
 
-{{ $dir := includeTemplate "cdata/directories/helpers/path" (dict "context" . "flag" "kamontat/directory") | fromJson }}
+{{ $dir := includeTemplate "cdata/directories/helpers/getPath" (dict "context" . "flag" "kamontat/directory") | fromJson }}
 {{ range includeTemplate "cdata/directories/helpers/list" (dict "context" .) | fromJson }}{{ .flag }} {{ .path }}{{ end }}
 {{ includeTemplate "cdata/directories/helpers/render" (dict "context" .) }}
 
-{{ $method := includeTemplate "cdata/dependencies/helpers/method" (dict "context" . "flag" "tools/neovim") | fromJson }}
+{{ $method := includeTemplate "cdata/dependencies/helpers/getMethod" (dict "context" . "flag" "tools/neovim") | fromJson }}
 {{ range includeTemplate "cdata/dependencies/helpers/list" (dict "context" . "installer" "apk") | fromJson }}{{ .flag }} {{ .name }}{{ end }}
-{{ includeTemplate "cdata/dependencies/helpers/apk" (dict "context" .) }}
+{{ includeTemplate "cdata/dependencies/helpers/renderApk" (dict "context" .) }}
 ```
 
 ### Feature flag template helpers
 
-- `get`: the resolved feature flag (`.enabled .value .settings .requires .spec`). `.settings` is
-  flat, keyed by setting name: `index $flag.settings "history.size"`, not `.settings.history.size`
-  (or use `setting`).
-- `isEnabled`, `value`: whether it is an enabled flag, its flag value.
-- `setting`: one flag setting by setting name (`history.size`); with `type` (`boolean`,
+- `getObj`: the resolved feature flag (`.enabled .value .settings .requires .spec`). `.settings`
+  is flat, keyed by setting name: `index $flag.settings "history.size"`, not
+  `.settings.history.size` (or use `getSetting`).
+- `isEnabled`, `isDisabled`, `getVal`: whether it is an enabled flag, a disabled flag, its flag
+  value.
+- `getSetting`: one flag setting by setting name (`history.size`); with `type` (`boolean`,
   `integer`, `string`, `list`, `map`, or `bool`, `int`, `str`) it fails on another type.
-- `spec`: the data of the current choice (map `choices`). Empty for list `choices` or a disabled
+- `getSpec`: the data of the current choice (map `choices`). Empty for list `choices` or a disabled
   flag; fails without `choices`.
-- `content`: one file of flag content, `home/.featureFlags/<namespace>/<name>/<file>`:
+- `getFile`: one file of flag content, `home/.featureFlags/<namespace>/<name>/<file>`:
   - `<file>.tmpl` is rendered; `<file>.txt` or `<file>` is included as is.
-  - Empty for a disabled flag.
+  - Rendered whether the flag is enabled or not.
   - `"optional" true`: a missing file renders nothing.
   - Refuses a name with a leading `_` (reserved: `_verify`).
-- `verify`: the `kdf-verify.sh` block of one feature flag: a group line, then its flag verify
+- `getEnabledFile`, `getDisabledFile`: `getFile`, but empty while the flag is disabled (enabled).
+- `getVerifyFile`: the `kdf-verify.sh` block of one feature flag: a group line, then its flag verify
   file's checks, or a note (none, or disabled).
 - `list`: every defined feature flag, sorted; `"enabled"` filters enabled or disabled.
-- `validateAll`: checks every feature flag entry of every data layer. Called once from
+- `validate`: checks every feature flag entry of every data layer. Called once from
   `.chezmoiignore`: `apply`, `diff`, `status`, `managed` fail on a bad entry.
 
 ### Settings template helpers
 
-- `platform`, `profileName`, `variant`: the init answers, as plain strings.
-- `get`: `settings.<key>` through the data layers, with a default.
+- `getPlatform`, `getProfile`, `getVariant`: the init answers, as plain strings.
+- `getVal`: `settings.<key>` through the data layers, with a default.
 
 ### Directories template helpers
 
-- `path`: `{"path": "<project root>/<name>", "shortName": "..."}` of one project folder flag.
+- `getPath`: `{"path": "<project root>/<name>", "shortName": "..."}` of one project folder flag.
   - Project root segments and `name`: letters, digits, `.`, `_`, `-`; not `.` or `..`.
   - `shortName`: lowercase letters and digits.
   - Anything else fails (the zsh title and the script state file need safe names).
@@ -380,11 +383,12 @@ The render fails, naming the feature flag and the data layer, when:
 
 ### Dependencies template helpers
 
-- `method`: the install method of one install flag on this platform (`true` resolved, `""` for a
+- `getMethod`: the install method of one install flag on this platform (`true` resolved, `""` for a
   disabled flag).
 - `list`: `[{"flag", "name", "extrepo"}]` for one dependencies installer, fixed order.
-- `locations`: known install paths of a command, as shell words.
-- `<dependencies installer>`: the lines of its script state file (comments aligned).
+- `getLocations`: known install paths of a command, as shell words.
+- `render<Dependencies installer>` (`renderApk`, ...): the lines of its script state file
+  (comments aligned).
 
 ## Chezmoi scripts and script state files
 
@@ -439,7 +443,11 @@ The `mise` dependencies script finds `mise` on `PATH`, then in the Homebrew pref
    branch of `home/.chezmoiignore`.
 5. Add tests to the source suite (see `04-shell-zsh.sh`).
 6. Add its line to `home/dot_local/bin/executable_kdf-verify.sh.tmpl`, in flag name order:
-   `{{ includeTemplate "cdata/featureFlags/helpers/verify" (dict "context" . "flag" "<flag>") }}`.
+
+   ```text
+   {{ includeTemplate "cdata/featureFlags/helpers/getVerifyFile" (dict "context" . "flag" "<flag>") }}
+   ```
+
    Add its flag verify file (`_verify.tmpl`) and its cases in `tests/source/06-apply-verify.sh`:
    - bash, using `kdf_check <name> <expected> <actual>`, `kdf_skip <name> <reason>`,
      `kdf_note <text>`;

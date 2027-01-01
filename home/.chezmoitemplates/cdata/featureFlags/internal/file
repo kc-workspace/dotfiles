@@ -7,7 +7,7 @@
       <name>.tmpl   rendered as a template with the root data as `.`
       <name>.txt    included as is
       <name>        included as is
-    Callers check `name` and the flag: helpers/content (flag content), helpers/verify (`_verify`).
+    Callers check `name` and the flag: helpers/getFile (flag content), helpers/getVerifyFile (`_verify`).
   @param {map} context - the chezmoi template data (`.`)
   @param {string} flag - flag name, `<namespace>/<name>` ("shell/zsh")
   @param {string} name - file name, without directory or extension ("general-history", "_verify")

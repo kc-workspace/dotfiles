@@ -6,26 +6,26 @@
 {{- /* debug lines (settings debug.trace, debug.profile): debug-start first, debug-end last */}}
 {{- $zsh := dict "context" . "flag" "shell/zsh" }}
 {{- /* flag disabled: abortEmpty, so there is no ~/.zshrc (chezmoi removes an existing one); parts live in .featureFlags/<flag>/ */}}
-{{- if not (includeTemplate "cdata/featureFlags/helpers/isEnabled" $zsh | fromJson) }}{{ abortEmpty }}{{ end }}
-{{- includeTemplate "cdata/featureFlags/helpers/content" (merge (dict "name" "debug-start") $zsh) }}
+{{- if includeTemplate "cdata/featureFlags/helpers/isDisabled" $zsh | fromJson }}{{ abortEmpty }}{{ end }}
+{{- includeTemplate "cdata/featureFlags/helpers/getFile" (merge (dict "name" "debug-start") $zsh) }}
 {{- /* same sections and order as the ~/.zshrc of the current mac (alphabetical); compinit runs last */}}
 {{ includeTemplate "zshrc/helpers/h1" "Zsh configuration" }}
-{{- includeTemplate "cdata/featureFlags/helpers/content" (merge (dict "name" "general-alias") $zsh) }}
-{{- includeTemplate "cdata/featureFlags/helpers/content" (merge (dict "name" "general-bind") $zsh) }}
-{{- includeTemplate "cdata/featureFlags/helpers/content" (merge (dict "name" "general-completion") $zsh) }}
-{{- includeTemplate "cdata/featureFlags/helpers/content" (merge (dict "name" "general-env") $zsh) }}
-{{- includeTemplate "cdata/featureFlags/helpers/content" (merge (dict "name" "general-history") $zsh) }}
-{{- includeTemplate "cdata/featureFlags/helpers/content" (merge (dict "name" "general-path") $zsh) }}
-{{- includeTemplate "cdata/featureFlags/helpers/content" (merge (dict "name" "general-title") $zsh) }}
+{{- includeTemplate "cdata/featureFlags/helpers/getFile" (merge (dict "name" "general-alias") $zsh) }}
+{{- includeTemplate "cdata/featureFlags/helpers/getFile" (merge (dict "name" "general-bind") $zsh) }}
+{{- includeTemplate "cdata/featureFlags/helpers/getFile" (merge (dict "name" "general-completion") $zsh) }}
+{{- includeTemplate "cdata/featureFlags/helpers/getFile" (merge (dict "name" "general-env") $zsh) }}
+{{- includeTemplate "cdata/featureFlags/helpers/getFile" (merge (dict "name" "general-history") $zsh) }}
+{{- includeTemplate "cdata/featureFlags/helpers/getFile" (merge (dict "name" "general-path") $zsh) }}
+{{- includeTemplate "cdata/featureFlags/helpers/getFile" (merge (dict "name" "general-title") $zsh) }}
 {{- /* tools: one block per tools/* flag that the shell reads, rendered only while it is enabled, in flag name order; after PATH, before compinit */}}
 {{- if includeTemplate "cdata/featureFlags/helpers/isEnabled" (dict "context" . "flag" "tools/mise") | fromJson }}
-{{- includeTemplate "cdata/featureFlags/helpers/content" (merge (dict "name" "tools-mise") $zsh) }}
+{{- includeTemplate "cdata/featureFlags/helpers/getFile" (merge (dict "name" "tools-mise") $zsh) }}
 {{- end }}
 {{- if includeTemplate "cdata/featureFlags/helpers/isEnabled" (dict "context" . "flag" "tools/neovim") | fromJson }}
-{{- includeTemplate "cdata/featureFlags/helpers/content" (merge (dict "name" "tools-neovim") $zsh) }}
+{{- includeTemplate "cdata/featureFlags/helpers/getFile" (merge (dict "name" "tools-neovim") $zsh) }}
 {{- end }}
 {{- /* every part before ends with a blank line, so the heading's own blank line is dropped here */}}
 {{- includeTemplate "zshrc/helpers/h1" "Cleanup" | trimPrefix "\n" }}
-{{- includeTemplate "cdata/featureFlags/helpers/content" (merge (dict "name" "cleanup-compinit") $zsh) }}
-{{- includeTemplate "cdata/featureFlags/helpers/content" (merge (dict "name" "cleanup-env") $zsh) }}
-{{- includeTemplate "cdata/featureFlags/helpers/content" (merge (dict "name" "debug-end") $zsh) -}}
+{{- includeTemplate "cdata/featureFlags/helpers/getFile" (merge (dict "name" "cleanup-compinit") $zsh) }}
+{{- includeTemplate "cdata/featureFlags/helpers/getFile" (merge (dict "name" "cleanup-env") $zsh) }}
+{{- includeTemplate "cdata/featureFlags/helpers/getFile" (merge (dict "name" "debug-end") $zsh) -}}

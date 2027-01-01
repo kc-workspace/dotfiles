@@ -192,7 +192,7 @@ log "-- flag off"
 rendered="$(gitconfig --override-data "$off")"
 check "only the header, no section" "0" "$(grep -c -e '^\[' -e 'vcs/git' <<<"$rendered")"
 check "kdf-verify: a note, no checks" "kdf_note 'disabled, not checked'" \
-  "$(render '{{ includeTemplate "cdata/featureFlags/helpers/verify" (dict "context" . "flag" "vcs/git") }}' --override-data "$off" | tail -n 1)"
+  "$(render '{{ includeTemplate "cdata/featureFlags/helpers/getVerifyFile" (dict "context" . "flag" "vcs/git") }}' --override-data "$off" | tail -n 1)"
 
 log ""
 log "-- flag off: abortEmpty, no file (chezmoi removes an existing one)"

@@ -4,7 +4,7 @@
   @internal
   @remarks
     spec.value is { type: bool | int | str, default, choices? }; spec.settings is checked by definitionSettings. The
-    defaults are not checked against the spec here: resolve and validateAll check them as the first layer
+    defaults are not checked against the spec here: resolve and helpers/validate check them as the first layer
     (internal/validate), like any other layer. A tools/*, apps/* or packages/* flag needs value.type str and
     value.choices, a map from each install method to its package (validateInstallSpec checks the data of each method).
   @param {string} flag - flag name, `<namespace>/<name>`

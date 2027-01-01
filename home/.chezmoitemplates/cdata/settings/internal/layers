@@ -1,7 +1,7 @@
 {{- /*
   The data layers in lookup order (later wins), each with the value found at `path`.
 
-  @internal only the `internal` templates of cdata (and featureFlags/helpers/validateAll) read the raw data; managed
+  @internal only the `internal` templates of cdata (and featureFlags/helpers/validate) read the raw data; managed
     templates go through the `helpers` templates
   @param {map} context - the chezmoi template data (`.`)
   @param {list} path - the keys to look up in each layer

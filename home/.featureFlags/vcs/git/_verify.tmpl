@@ -5,8 +5,8 @@
 ## with a fresh render: tests/source/07-vcs-git.sh does that on the apply path.
 
 {{ $flag := dict "context" . "flag" "vcs/git" -}}
-{{- $editor := includeTemplate "cdata/featureFlags/helpers/setting" (merge (dict "key" "editor" "type" "string") $flag) | fromJson -}}
-{{- $branch := includeTemplate "cdata/featureFlags/helpers/setting" (merge (dict "key" "defaultBranch" "type" "string") $flag) | fromJson -}}
+{{- $editor := includeTemplate "cdata/featureFlags/helpers/getSetting" (merge (dict "key" "editor" "type" "string") $flag) | fromJson -}}
+{{- $branch := includeTemplate "cdata/featureFlags/helpers/getSetting" (merge (dict "key" "defaultBranch" "type" "string") $flag) | fromJson -}}
 {{- /* shell single quotes: each ' becomes '\'' so any value is safe */ -}}
 gitcfg_file="$HOME/.gitconfig"
 gitcfg_editor={{ $editor | replace "'" "'\\''" | printf "'%s'" }}

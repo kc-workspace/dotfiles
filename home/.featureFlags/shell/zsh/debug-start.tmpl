@@ -1,6 +1,6 @@
 {{- $flag := dict "context" . "flag" "shell/zsh" -}}
-{{- $trace := includeTemplate "cdata/featureFlags/helpers/spec" (merge (dict "key" "settings.debug.trace") $flag) | fromJson -}}
-{{- $profile := includeTemplate "cdata/featureFlags/helpers/spec" (merge (dict "key" "settings.debug.profile") $flag) | fromJson -}}
+{{- $trace := includeTemplate "cdata/featureFlags/helpers/getSpec" (merge (dict "key" "settings.debug.trace") $flag) | fromJson -}}
+{{- $profile := includeTemplate "cdata/featureFlags/helpers/getSpec" (merge (dict "key" "settings.debug.profile") $flag) | fromJson -}}
 {{- /*
   The first lines of ~/.zshrc, after the header: the `start` line of the current choice of
   debug.trace, then of debug.profile (the data of each choice, _definitions; none has no line).

@@ -5,7 +5,8 @@
   @remarks
     The value is off (false, 0 or "", whatever spec.value.type is), or of spec.value.type and in spec.value.choices
     when it has some. A tools/*, apps/* or packages/* flag also takes `true`: it picks the installer
-    (cdata/dependencies/helpers/method, which also checks the platform). The settings are checked by validateSettings.
+    (cdata/dependencies/helpers/getMethod, which also checks the platform). The settings are checked by
+    validateSettings.
   @param {string} flag - flag name, `<namespace>/<name>`
   @param {string} layer - path of the entry, for error messages ("_base.featureFlags.shell/zsh")
   @param {map} entry - { value?: boolean | integer | string, settings?: { <setting name>: <setting> } }
@@ -43,7 +44,7 @@
   {{- end -}}
   {{- $valueSpec := get $spec "value" -}}
   {{- $off := has ($value | toJson) (list "false" "0" "\"\"") -}}
-  {{- /* tools/*, apps/*, packages/*: true picks the installer (cdata/dependencies/helpers/method) */ -}}
+  {{- /* tools/*, apps/*, packages/*: true picks the installer (cdata/dependencies/helpers/getMethod) */ -}}
   {{- $installPick := and $install (kindIs "bool" $value) $value -}}
   {{- if not (or $off $installPick) -}}
     {{- $or := "" -}}

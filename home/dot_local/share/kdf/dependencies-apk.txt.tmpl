@@ -5,7 +5,7 @@
   State file of the apk script (AGENTS.md, Scripts): chezmoi diff shows changes as +/- lines.
   abortEmpty while no flag uses apk: no file, and chezmoi removes an old one.
 */}}
-{{- $packages := includeTemplate "cdata/dependencies/helpers/apk" (dict "context" .) }}
+{{- $packages := includeTemplate "cdata/dependencies/helpers/renderApk" (dict "context" .) }}
 {{- if not $packages }}{{ abortEmpty }}{{ end }}
 
 {{ $packages | trimSuffix "\n" }}
