@@ -1,25 +1,24 @@
 # Contributing
 
-How to work on this repository: set up, layout, data model, tests, linters and CI. Terms follow
-[README, Terminology](README.md#terminology): use them as written there. Rules for agents (and a
-short checklist for people): [AGENTS.md](AGENTS.md).
+Set up, layout, data model, tests, linters and CI. Terms:
+[README, Terminology](README.md#terminology), as written there. Rules for agents (and a checklist
+for people): [AGENTS.md](AGENTS.md).
 
 ## Getting started
 
 ### Safety first
 
-This repository is sandbox-only for now, behind a temporary [host guard](README.md#host-guard).
-Run chezmoi only through the behavior suite, the source suite or inside a sandbox container,
-never against your real home, `~/.config/chezmoi` or `~/.local/share/chezmoi`. Never create the
-sandbox marker on a real machine.
+Sandbox-only for now, behind a temporary [host guard](README.md#host-guard). Run chezmoi only
+through the two suites or in a sandbox container, never against your real home,
+`~/.config/chezmoi` or `~/.local/share/chezmoi`. Never create the sandbox marker on a real machine.
 
 ### Prerequisites
 
 - git, bash, zsh.
 - [mise](https://mise.jdx.dev): installs chezmoi and the linters, runs the mise tasks.
 - [docker](https://www.docker.com): the sandbox container.
-- uv (or pipx) and node, from your global mise config or `PATH`: mise needs them for yamllint
-  (`pypi`) and markdownlint-cli (`npm`).
+- uv (or pipx) and node, from your global mise config or `PATH`: mise installs yamllint (`pypi`)
+  and markdownlint-cli (`npm`) with them.
 
 ### Set up
 
@@ -41,21 +40,21 @@ mise run sandbox:stop
 
 ### Daily loop
 
-1. Branch from `main`. The legacy v1 dotfiles are on the branch `v1`; v2 work never goes there.
-2. Edit on the host. The sandbox container syncs changes within a second.
+1. Branch from `main` (the legacy v1 dotfiles live on `v1`; no v2 work there).
+2. Edit on the host; the sandbox container syncs within a second.
 3. In the sandbox container: `chezmoi diff && chezmoi apply`, then `kdf-verify.sh`.
 4. Add or update tests in the source suite or the behavior suite.
 5. Run both suites and `mise run linters` on the host.
-6. Run the source suite in a sandbox container (the apply path) when the change touches data,
-   templates or any managed target:
+6. When the change touches data, templates or a managed target, run the source suite in a
+   sandbox container (the apply path):
 
    ```shell
    mise run sandbox:start alpine --apply </dev/null
    docker exec kdf-sandbox-alpine-docker bash .local/share/chezmoi/tests/source/run-all.sh
    ```
 
-7. Update README.md when a feature flag or a known issue changes, this file when the layout or a
-   template helper changes.
+7. Update README.md for a feature flag or known issue change, this file for a layout or template
+   helper change.
 8. Commit with [conventional commits](https://www.conventionalcommits.org), signed.
 
 ## Repository layout
@@ -98,13 +97,13 @@ mise run sandbox:stop
 ### docker/
 
 `debian.Dockerfile` (ubuntu, debian) and `alpine.Dockerfile`, each with its
-`<name>.Dockerfile.dockerignore`, built with the repository root as context. Only the OS block
-differs: everything from `## ---- shared ----` on is the same in both. Three targets:
+`<name>.Dockerfile.dockerignore`; the build context is the repository root. Only the OS block
+differs: from `## ---- shared ----` on both are the same. Three targets:
 
 - `base`: the OS, user `kamontat` with sudo, chezmoi. Nothing applied.
 - `sandbox`: `base` plus the sandbox marker, for a sandbox container.
 - `release`: `base` plus the source directory, for the dotfiles image. No sandbox marker, so its
-  `chezmoi init --apply` line stays commented out until the host guard is removed.
+  `chezmoi init --apply` stays commented out until the host guard goes.
 
 `docker-bake.hcl` builds the `release` target of each distro for `linux/amd64` and `linux/arm64`:
 
@@ -129,30 +128,28 @@ docker buildx bake --file docker/docker-bake.hcl alpine --set alpine.platform=li
 ### home/: the source directory
 
 - `.chezmoi.yaml.tmpl`: the config template. Host guard, then the init answers.
-- `.chezmoiignore`: host guard (`**` without the sandbox marker), `validateAll`. A managed
-  target of a disabled flag is not ignored here: its template calls `abortEmpty` (see
-  [Add a feature flag](#add-a-feature-flag)).
+- `.chezmoiignore`: host guard (`**` without the sandbox marker) and `validateAll`. Targets of
+  disabled flags use `abortEmpty` instead ([Add a feature flag](#add-a-feature-flag)).
 - `dot_zshrc.tmpl`: `~/.zshrc` (`shell/zsh`), built from flag content.
 - `dot_gitconfig.tmpl`: `~/.gitconfig` (`vcs/git`).
 - `dot_local/bin/executable_kdf-verify.sh.tmpl`: the kdf command `kdf-verify.sh`.
-- `dot_local/bin/dot_kdf-utils/`: `~/.local/bin/.kdf-utils/*.sh`, shell helpers the kdf commands
-  source.
+- `dot_local/bin/dot_kdf-utils/`: `~/.local/bin/.kdf-utils/*.sh`, shell helpers of the kdf
+  commands.
 - `dot_local/share/kdf/`: script state files, one per chezmoi script:
   - `directories.txt.tmpl`: the project folders of the enabled project folder flags.
   - `dependencies-<dependencies installer>.<ext>.tmpl`: packages per dependencies installer
     (`brew` `.Brewfile`, `apt` and `apk` `.txt`, `mise` `.toml`).
-- `.chezmoiscripts/`: chezmoi scripts. Each keeps a hash of its script state file plus the
-  commands.
+- `.chezmoiscripts/`: chezmoi scripts, each its script state file's hash plus the commands.
   - `run_onchange_after_directories.sh.tmpl`: the directories script.
   - `run_onchange_after_dependencies-<dependencies installer>.sh.tmpl`: the dependencies scripts.
-- `.featureFlags/<namespace>/<name>/`: flag content and the flag verify file (`_verify.tmpl`;
-  a leading `_` is reserved, not flag content). Flat, no sub-folders.
+- `.featureFlags/<namespace>/<name>/`: flag content and the flag verify file (`_verify.tmpl`,
+  reserved `_` name). Flat, no sub-folders.
 - `.chezmoidata/`: the data layers and definitions:
-  - `_definitions/profiles.yaml`: profile names, their profile variants, the default profile
-    variant.
+  - `_definitions/profiles.yaml`: profile names, their profile variants and default.
   - `_definitions/platforms.yaml`: dependencies installers per platform, in the order install
     method `true` tries them.
-  - `_definitions/featureFlags/<namespace>.yaml`: flag definitions, one file per namespace.
+  - `_definitions/featureFlags/<namespace>.yaml`: flag definitions, one file per namespace;
+    `_example.yaml`: every form, commented out.
   - `_base.yaml`: the `_base` data layer.
   - `dynamic/<platform>.yaml`: the `_dynamic.<platform>.<profile name>` and
     `_dynamic.<platform>.<profile>` data layers.
@@ -165,8 +162,7 @@ docker buildx bake --file docker/docker-bake.hcl alpine --set alpine.platform=li
     dependencies installer (`brew`, `apt`, `apk`, `mise`).
   - `cdata/*/internal/`: internal templates. Only these and `validateAll` read data layers.
   - `zshrc/helpers/`: `h1`, `h2`, `h3` headings of `~/.zshrc`.
-  - `scripts/helpers/log`: the `log` function of a chezmoi script; every step prints
-    `[kdf <script>] <message>`.
+  - `scripts/helpers/log`: the `log` function of chezmoi scripts (`[kdf <script>] <message>`).
 
 ## Data model
 
@@ -181,20 +177,22 @@ docker buildx bake --file docker/docker-bake.hcl alpine --set alpine.platform=li
 4. Fails when the data layer `_dynamic.<platform>.<profile>` does not exist.
 5. Saves the init answers in `chezmoi.yaml` under `data._overrides.settings`.
 
-Without a TTY, `--promptDefaults` takes the defaults and `--promptString` sets init answers.
-Change a saved init answer with `--prompt --promptString "variant=lite"` (behavior suite tests 06,
-07). Invalid values fail with the allowed list.
+Without a TTY: `--promptDefaults` takes the defaults, `--promptString` sets init answers. Change a
+saved one with `--prompt --promptString "variant=lite"` (behavior suite tests 06, 07). An invalid
+value fails with the allowed list.
 
 ### Data layers
 
 Later wins: flag spec defaults < `_base` < `_dynamic.<platform>.<profile name>` <
-`_dynamic.<platform>.<profile>` < `_overrides`. Maps merge per key, nested maps too; scalars and
-lists are replaced. Flag settings merge per setting name, and a later data layer replaces each
-flag setting as a whole, a map too. Inside one data layer chezmoi has already merged maps deep
-(several data files of the layer; `_overrides` in `chezmoi.yaml` and `--override-data`), so a map
-flag setting set twice there is the union of both. Every profile name and profile key of a
-platform stays in `dynamic/<platform>.yaml`, even when empty: `chezmoi init` fails for a profile
-without its data layer.
+`_dynamic.<platform>.<profile>` < `_overrides`.
+
+- Maps merge per key, nested too; scalars and lists are replaced.
+- Flag settings merge per setting name; a later data layer replaces a flag setting whole, maps
+  too.
+- Inside one data layer chezmoi merges maps deep first (its data files; `_overrides` in
+  `chezmoi.yaml` plus `--override-data`): a map flag setting set twice there is the union.
+- Every profile name and profile key stays in `dynamic/<platform>.yaml`, even empty: `chezmoi
+  init` fails for a profile without its data layer.
 
 ### Feature flags
 
@@ -294,14 +292,12 @@ The render fails, naming the feature flag and the data layer, when:
 - Templates and `.chezmoiignore` read feature flags and settings only through template helpers.
 - No hard-coded platform, profile name or profile variant checks: use `cdata/settings/helpers/`.
 - One explicit `if` block per feature flag; never loop over the feature flag list.
-- One helper call per file: a template that joins flag content calls the helper once for each
-  file, with its name written out (`"name" "general-alias"`), never in a `range` over a list of
-  names (`tests/source/02-feature-flags.sh`).
+- One helper call per file, the name written out (`"name" "general-alias"`), never a `range`
+  over names (`tests/source/02-feature-flags.sh`).
 - Every template helper takes `(dict "context" . ...)`.
-- A template helper starts with a TSDoc-style doc comment (a summary, then `@internal`,
-  `@remarks`, `@param`, `@returns`, `@throws`, `@see`, `@example` in that order), a blank line,
-  then code. The full format is in [AGENTS.md](AGENTS.md#templates), checked by
-  `tests/source/13-helper-docs.sh`:
+- A template helper starts with a TSDoc-style doc comment (summary, then `@internal`, `@remarks`,
+  `@param`, `@returns`, `@throws`, `@see`, `@example` in that order), a blank line, then code.
+  Format: [AGENTS.md](AGENTS.md#templates), checked by `tests/source/13-helper-docs.sh`:
 
   ```gotemplate
   {{- /*
@@ -353,22 +349,20 @@ The render fails, naming the feature flag and the data layer, when:
   flat, keyed by setting name: `index $flag.settings "history.size"`, not `.settings.history.size`
   (or use `setting`).
 - `isEnabled`, `value`: whether it is an enabled flag, its flag value.
-- `setting`: one flag setting by setting name (`history.size`); `type` (`boolean`, `integer`,
-  `string`, `list`, `map`, or the flag spec names `bool`, `int`, `str`) makes it fail on another
-  type.
-- `spec`: fixed data of the current choice from map `choices` in the flag spec. Empty for list
-  `choices` or a disabled flag. Fails when the key has no `choices`.
+- `setting`: one flag setting by setting name (`history.size`); with `type` (`boolean`,
+  `integer`, `string`, `list`, `map`, or `bool`, `int`, `str`) it fails on another type.
+- `spec`: the data of the current choice (map `choices`). Empty for list `choices` or a disabled
+  flag; fails without `choices`.
 - `content`: one file of flag content, `home/.featureFlags/<namespace>/<name>/<file>`:
   - `<file>.tmpl` is rendered; `<file>.txt` or `<file>` is included as is.
   - Empty for a disabled flag.
   - `"optional" true`: a missing file renders nothing.
   - Refuses a name with a leading `_` (reserved: `_verify`).
-- `verify`: the `kdf-verify.sh` block of one feature flag: a group line, then the checks of its
-  flag verify file (`_verify.tmpl`), or a note (no flag verify file, or disabled).
-- `list`: every feature flag with a flag definition, sorted; `"enabled"` keeps enabled or
-  disabled flags only.
+- `verify`: the `kdf-verify.sh` block of one feature flag: a group line, then its flag verify
+  file's checks, or a note (none, or disabled).
+- `list`: every defined feature flag, sorted; `"enabled"` filters enabled or disabled.
 - `validateAll`: checks every feature flag entry of every data layer. Called once from
-  `.chezmoiignore`, so `apply`, `diff`, `status`, `managed` fail on a bad entry.
+  `.chezmoiignore`: `apply`, `diff`, `status`, `managed` fail on a bad entry.
 
 ### Settings template helpers
 
@@ -380,9 +374,9 @@ The render fails, naming the feature flag and the data layer, when:
 - `path`: `{"path": "<project root>/<name>", "shortName": "..."}` of one project folder flag.
   - Project root segments and `name`: letters, digits, `.`, `_`, `-`; not `.` or `..`.
   - `shortName`: lowercase letters and digits.
-  - Anything else fails the render (the zsh title and the script state file need safe names).
+  - Anything else fails (the zsh title and the script state file need safe names).
 - `list`: `[{"flag", "path"}]` of enabled project folder flags, fixed order.
-- `render`: the lines of `directories.txt` (`<project folder>  # flag: <flag>`).
+- `render`: the lines of `directories.txt` (`<project folder>  # flag: <flag>`, aligned).
 
 ### Dependencies template helpers
 
@@ -390,28 +384,27 @@ The render fails, naming the feature flag and the data layer, when:
   disabled flag).
 - `list`: `[{"flag", "name", "extrepo"}]` for one dependencies installer, fixed order.
 - `locations`: known install paths of a command, as shell words.
-- `<dependencies installer>`: the lines of that dependencies installer's script state file.
+- `<dependencies installer>`: the lines of its script state file (comments aligned).
 
 ## Chezmoi scripts and script state files
 
 `chezmoi diff` shows a changed `run_onchange_` chezmoi script as a whole new file (behavior suite
 test 13). So each chezmoi script writes its data to its own script state file under
-`~/.local/share/kdf/`, which gives a real `+`/`-` diff. The script state file is named after the
-chezmoi script without `run_`, `once_`, `onchange_`, `before_`, `after_` and `.tmpl` (the
-directories script writes `directories.txt`).
+`~/.local/share/kdf/`, which diffs line by line. The name is the script's without `run_`,
+`once_`, `onchange_`, `before_`, `after_` and `.tmpl` (directories script: `directories.txt`).
 
-A chezmoi script and its script state file render from one template helper, so they cannot
-disagree. The chezmoi script keeps only a `sha256sum` of that data (so it runs again when the data
-changes) plus the commands. Every chezmoi script is `after_`, so the script state files exist
-first.
+- Script and script state file render from one template helper, so they cannot disagree.
+- The script keeps only a `sha256sum` of that data (it reruns when the data changes) plus the
+  commands, and logs each step through `scripts/helpers/log`.
+- Every chezmoi script is `after_`: the script state files exist first.
 
 ## Installs
 
-The flag value of an install flag is its install method: `true` picks the first dependencies
-installer of the platform that the install flag supports, a string names one. Its flag spec has
-`value.type: str`, and `value.choices` maps each install method to the package (a name, or a map
-with `name` and, for `apt`, `extrepo`). To exclude an install method on a platform, give it
-`excludePlatforms` and `excludeReason`: `true` skips it there, and naming it fails with the reason.
+An install flag's flag value is its install method: `true` picks the platform's first
+dependencies installer the flag supports, a string names one. Flag spec: `value.type: str`;
+`value.choices` maps each install method to the package (a name, or a map with `name` and, for
+`apt`, `extrepo`). `excludePlatforms` with `excludeReason` drops a method on some platforms: `true`
+skips it there, naming it fails with the reason.
 
 The render fails when:
 
@@ -420,38 +413,34 @@ The render fails when:
 - the install method is `mise` and `tools/mise` is a disabled flag;
 - the dependencies installer has no dependencies script yet (`zinit`).
 
-Dependencies scripts run in name order: `dependencies-apk`, `-apt` and `-brew` sort before
-`-mise`, which sorts before `-zinit`, so the system dependencies installer always runs first. A new
-dependencies installer must keep this (`tests/source/11-installs.sh`). Each dependencies script
-installs only what is missing:
+Dependencies scripts run in name order: `-apk`, `-apt`, `-brew` < `-mise` < `-zinit`, so the
+system dependencies installer runs first. A new dependencies installer must keep this
+(`tests/source/11-installs.sh`). Each installs only what is missing:
 
 - `apk`: `apk info -e`, then `apk add`.
 - `apt`: `dpkg-query`, then `apt-get update`, `extrepo enable`, `apt-get install`.
 - `brew`: `brew bundle install --no-upgrade` (Homebrew is installed before chezmoi).
 - `mise`: `mise use --global <tool>@latest`, with the XDG folders `~/.zshrc` exports.
 
-The `mise` dependencies script looks for `mise` on `PATH`, then in the Homebrew prefixes and
+The `mise` dependencies script finds `mise` on `PATH`, then in the Homebrew prefixes and
 `~/.local/bin`.
 
 ## Add a feature flag
 
 1. Add its flag definition to `home/.chezmoidata/_definitions/featureFlags/<namespace>.yaml`:
-   description and a flag spec: the flag value and every flag setting with its type and default,
-   choices where a choice has named values. `_example.yaml` next to it shows every form, all
-   commented out.
+   description and flag spec (type and default of the flag value and each flag setting, choices
+   for named values). `_example.yaml` there shows every form.
 2. Enable it in `_base.yaml` or `dynamic/<platform>.yaml`.
 3. Put its flag content in `home/.featureFlags/<namespace>/<name>/`, files grouped by prefix
-   (`general-alias.tmpl`). Add the managed target under the source directory, reading the feature
-   flag through template helpers.
-4. Render the managed target empty while it is a disabled flag: `{{ abortEmpty }}` at the top of
-   its template, so chezmoi writes no file, removes an existing one and does not run a script
-   (`tests/chezmoi/14-abort-empty.sh`). Only when `abortEmpty` cannot do it (a folder, a target
-   that must stay as it is), add a line in the sandbox-marker branch of `home/.chezmoiignore`.
+   (`general-alias.tmpl`). Add the managed target, reading the flag through template helpers.
+4. While the flag is disabled, call `{{ abortEmpty }}` at the top of the target's template: no
+   file, an existing one removed, no script run (`tests/chezmoi/14-abort-empty.sh`). Only when
+   `abortEmpty` cannot (a folder, a target that must stay), add a line in the sandbox-marker
+   branch of `home/.chezmoiignore`.
 5. Add tests to the source suite (see `04-shell-zsh.sh`).
 6. Add its line to `home/dot_local/bin/executable_kdf-verify.sh.tmpl`, in flag name order:
    `{{ includeTemplate "cdata/featureFlags/helpers/verify" (dict "context" . "flag" "<flag>") }}`.
-   Add its flag verify file, `home/.featureFlags/<namespace>/<name>/_verify.tmpl`, and its cases
-   in `tests/source/06-apply-verify.sh`:
+   Add its flag verify file (`_verify.tmpl`) and its cases in `tests/source/06-apply-verify.sh`:
    - bash, using `kdf_check <name> <expected> <actual>`, `kdf_skip <name> <reason>`,
      `kdf_note <text>`;
    - never `exit`, `return` or `set -e`;
@@ -479,7 +468,7 @@ The `mise` dependencies script looks for `mise` on `PATH`, then in the Homebrew 
 
 ### Comments
 
-- `{{/* */}}`: internal notes about the source directory. Not installed.
+- `{{/* */}}`: internal notes. Not installed.
 - `##`: documentation. Installed with the managed target.
 - `#`: commented-out code and tool directives only.
 
@@ -511,28 +500,29 @@ bash tests/chezmoi/08-prompt-gated-by-flag.sh # one behavior suite test
 bash tests/source/run-all.sh                  # source suite
 ```
 
-Both suites use an isolated temp source directory, destination, config and state, so they are
-safe on any machine. On the host the sandbox marker is missing and the apply path is skipped; run
-it in a sandbox container. Every behavior change comes with a test.
+Both suites use an isolated temp source directory, destination, config and state: safe on any
+machine. The host has no sandbox marker, so the apply path is skipped; run it in a sandbox
+container. Every behavior change comes with a test.
 
 ### Behavior suite
 
-Pins the chezmoi behavior this repository relies on (merge order, `init` data, prompts, verify).
-Each test, and what to do when one fails, is in
+Pins the chezmoi behavior this repository relies on (merge order, `init` data, prompts, verify,
+`abortEmpty`). Each test and what to do when it fails:
 [`tests/chezmoi/README.md`](tests/chezmoi/README.md).
 
 ### Source suite
 
-- `01-host-guard.sh`: without the sandbox marker nothing is managed (with it: the opposite).
+- `01-host-guard.sh`: without the sandbox marker nothing is managed; with it, everything.
 - `02-feature-flags.sh`: feature flag template helpers, data layers, types, every validation
-  failure.
+  failure, `_example.yaml`.
 - `03-settings.sh`: settings template helpers.
 - `04-shell-zsh.sh`: `~/.zshrc` per flag setting, `zsh -n`, title prefixes, mise activation.
 - `05-data-resolves.sh`: every data layer valid; every feature flag resolves for every profile.
 - `06-apply-verify.sh`: `kdf-verify.sh`, every check passing and failing.
 - `07-vcs-git.sh`: `~/.gitconfig` keys and flag settings.
 - `08-ci-linters.sh`: workflow triggers, jobs, MegaLinter setup, linter mise tasks, mise layout.
-- `09-directories.sh`: project folder flags, their script state file, the directories script.
+- `09-directories.sh`: project folder flags, their script state file, the directories script
+  and its logs.
 - `10-docker.sh`: Dockerfiles, shared section, sandbox marker only in `sandbox`, the `release`
   target, `docker-bake.hcl`.
 - `11-installs.sh`: install flags, dependencies installers, install methods, script state files,
@@ -544,16 +534,15 @@ Each test, and what to do when one fails, is in
 
 ### kdf-verify.sh
 
-Rendered from `home/dot_local/bin/executable_kdf-verify.sh.tmpl`; its report helpers (sections,
-PASS / FAIL / SKIP lines, colors) are in `home/dot_local/bin/dot_kdf-utils/report.sh`. It calls
-chezmoi only for its version, so it works after `--purge-binary`. It checks the shape of each
-managed target, not a byte match (CI runs `chezmoi verify` for that), and refuses to run without
-the sandbox marker.
+Rendered from `home/dot_local/bin/executable_kdf-verify.sh.tmpl`; report helpers (sections,
+PASS / FAIL / SKIP, colors) in `home/dot_local/bin/dot_kdf-utils/report.sh`. Calls chezmoi only for
+its version, so it works after `--purge-binary`. Checks the shape of each managed target, not the
+bytes (CI's `chezmoi verify` does that). Refuses to run without the sandbox marker.
 
 ## CI
 
-`.github/workflows/main.yaml` runs on `ubuntu-latest` for pull requests into, and pushes to,
-`main`. It has three jobs:
+`.github/workflows/main.yaml`, on `ubuntu-latest`, for pull requests into and pushes to `main`.
+Jobs:
 
 - `lite`: a pull request, profile `actions/lite`. Required check.
 - `full`: a push, profile `actions/full`. Required check.
@@ -584,7 +573,7 @@ mise run sandbox:stop ubuntu actions
 
 ## Release workflow
 
-`.github/workflows/release.yaml` builds the dotfiles image of each distro and makes the release.
+`.github/workflows/release.yaml` builds each distro's dotfiles image and makes the release.
 
 - Triggers: pull requests into `main` (build only), every Monday 01:00 UTC, and by hand
   (`workflow_dispatch`).
@@ -593,20 +582,19 @@ mise run sandbox:stop ubuntu actions
 
 Jobs:
 
-1. `prepare`: resolves the next version (`.github/actions/resolve-version`) and the publish
-   switch.
-2. `image`: one run per distro of the bake workflow of
+1. `prepare`: the next version (`.github/actions/resolve-version`) and the publish switch.
+2. `image`: per distro, the bake workflow of
    [docker/github-builder](https://github.com/docker/github-builder) (target `release`, native
    amd64 and arm64 runners). Pushes to `ghcr.io/kc-workspace/dotfiles` and `kamontat/dotfiles`
-   only when the publish switch says so. Tags: README, [Dotfiles image](README.md#dotfiles-image).
-3. `release`: only when the publish switch says so. Release note with git-cliff, git tag and
-   GitHub release (`gh release create`), then `CHANGELOG.md` prepended and pushed to `main`.
+   only with the publish switch on. Tags: README, [Dotfiles image](README.md#dotfiles-image).
+3. `release`: only with the publish switch on. Release note (git-cliff), git tag, GitHub release
+   (`gh release create`), then `CHANGELOG.md` prepended and pushed to `main`.
 
 The publish switch is `enabled=false` in the step "Decide publish" of `prepare`. With
-`enabled=true`, a run on `main` that is not a pull request pushes and releases. Turn it on only
-together with the host guard removal and the uncommented apply of the `release` target.
+`enabled=true`, a non-pull-request run on `main` pushes and releases. Turn it on only with the host
+guard removal and the uncommented apply of the `release` target.
 
-Secrets the release workflow needs once the publish switch is on:
+Secrets needed once the publish switch is on:
 
 - `DH_USERNAME`, `DH_TOKEN`: Docker Hub login for `kamontat/dotfiles`.
 - `GH_TOKEN`: a user allowed to bypass the `main` ruleset, to push `CHANGELOG.md`.
@@ -632,16 +620,16 @@ mise run linters:pins       # MegaLinter pins (needs GitHub and docker)
 
 ### Rules
 
-Fix what a linter reports. Turn a rule off for the whole repository in its config, with the reason
-above it; an inline directive is for one line or one file, with its reason next to it. MegaLinter
-settings live only in `.mega-linter.yml`, never as `env:` or `with:` in the workflow.
+Fix what a linter reports. Turn a rule off repository-wide in its config, reason above it; an
+inline directive covers one line or file, reason next to it. MegaLinter settings live only in
+`.mega-linter.yml`, never as `env:` or `with:` in the workflow.
 
 ### Pins
 
-`.mise/config.toml` pins the linter versions of the MegaLinter image CI runs. Two checks keep them
-in step: `tests/source/08-ci-linters.sh` (the config names the action's tag) and `linters:pins`,
-the first step of `lint` (commit, image and versions match). When Dependabot moves the action,
-update the tag and versions in `.mise/config.toml`; the image prints them:
+`.mise/config.toml` pins the linter versions of CI's MegaLinter image. Two checks keep them in
+step: `tests/source/08-ci-linters.sh` (the config names the action's tag) and `linters:pins`, the
+first step of `lint` (commit, image, versions). When Dependabot moves the action, update the tag
+and versions in `.mise/config.toml`; the image prints them:
 
 ```shell
 docker run --rm --entrypoint sh ghcr.io/oxsecurity/megalinter-documentation:v10.2.0 -c \
