@@ -188,36 +188,42 @@ zshrc_fails "history.shared: not a boolean" 'setting "history.shared" must be bo
 zshrc_fails "paths: not a list" 'setting "paths" must be list (_definitions.featureFlags.shell/zsh.spec.settings.paths.type list), got string' '{"paths":"/opt/bin"}'
 
 log ""
-log "-- aliases: built-ins c, e, then settings.aliases (general-alias.tmpl)"
+log "-- aliases: settings.aliases, spec default c, e (general-alias.tmpl)"
 ## alias_lines [settings json] - the alias lines of the Zsh alias section, each followed by "|"
 alias_lines() {
   local args=()
   [ -n "${1:-}" ] && args=(--override-data "$(setting "$1")")
   zshrc ${args[@]+"${args[@]}"} | sed -n '/^### Zsh alias$/,/^### H2/p' | grep -E '^(un)?alias ' | tr '\n' '|'
 }
-check "default: the built-ins only" 'alias c="clear"|alias e="exit"|' "$(alias_lines)"
-check "default: no settings.aliases part" "0" "$(zshrc | grep -c 'settings.aliases, in key order')"
-check "added: after the built-ins, the command in single quotes" \
-  "alias c=\"clear\"|alias e=\"exit\"|alias -- ll='ls -l'|" "$(alias_lines '{"aliases":{"ll":"ls -l"}}')"
+check "default: c, e from the spec default, in single quotes" "alias -- c='clear'|alias -- e='exit'|" "$(alias_lines)"
+check "default: the settings.aliases part" "1" "$(zshrc | grep -c '^## shell/zsh settings.aliases, in key order$')"
+check "no hard-coded alias left in the template" "0" \
+  "$(grep -cE '^(un)?alias [^-]' "$EXP_SRC/.featureFlags/shell/zsh/general-alias.tmpl")"
+check "a layer replaces the whole map: c, e gone" "alias -- ll='ls -l'|" "$(alias_lines '{"aliases":{"ll":"ls -l"}}')"
+check "a layer that repeats c, e keeps them" "alias -- c='clear'|alias -- e='exit'|alias -- ll='ls -l'|" \
+  "$(alias_lines '{"aliases":{"c":"clear","e":"exit","ll":"ls -l"}}')"
+base_aliases='{"_base":{"featureFlags":{"shell/zsh":{"settings":{"aliases":{"c":"clear","ll":"ls -l"}}}}}}'
+check "a _base layer replaces the spec default (e omitted: gone)" "alias -- c='clear'|alias -- ll='ls -l'|" \
+  "$(zshrc --override-data "$base_aliases" | sed -n '/^### Zsh alias$/,/^### H2/p' | grep -E '^(un)?alias ' | tr '\n' '|')"
+check "an empty map: no alias, no settings.aliases part" "|0" \
+  "$(alias_lines '{"aliases":{}}')|$(zshrc --override-data "$(setting '{"aliases":{}}')" | grep -c 'settings.aliases, in key order')"
 ## 20 keys: without the sort, Go map order would come out sorted about once in 20! renders
-order_json="" order_expected='alias c="clear"|alias e="exit"|'
+order_json="" order_expected=""
 for n in 01 02 03 04 05 06 07 08 09 10 11 12 13 14 15 16 17 18 19 20; do
   order_json="$order_json,\"k$n\":\"cmd$n\""
   order_expected="${order_expected}alias -- k$n='cmd$n'|"
 done
 check "several (20 keys): in key order" "$order_expected" "$(alias_lines "{\"aliases\":{${order_json#,}}}")"
-check "override of c: after the built-in" "alias c=\"clear\"|alias e=\"exit\"|alias -- c='clear -x'|" \
-  "$(alias_lines '{"aliases":{"c":"clear -x"}}')"
-check "empty command of a built-in: unalias" 'alias c="clear"|alias e="exit"|unalias c|' \
-  "$(alias_lines '{"aliases":{"c":""}}')"
-check "empty command of another name: nothing" 'alias c="clear"|alias e="exit"|' \
-  "$(alias_lines '{"aliases":{"gone":""}}')"
+check "an empty command: nothing (no unalias)" "alias -- e='exit'|" \
+  "$(alias_lines '{"aliases":{"c":"","e":"exit","gone":""}}')"
+check "no unalias at all" "0" \
+  "$(zshrc --override-data "$(setting '{"aliases":{"c":"","e":"","gone":""}}')" | grep -c '^unalias ')"
 check "never an empty alias" "0" \
   "$(zshrc --override-data "$(setting '{"aliases":{"c":"","e":"","gone":""}}')" | grep -cE "^alias .*=(''|\"\")$")"
 check "quotes and \$: single quotes, each ' as '\\''" \
-  "alias c=\"clear\"|alias e=\"exit\"|alias -- q='echo \"it'\\''s \$HOME\" \`date\`'|" \
+  "alias -- q='echo \"it'\\''s \$HOME\" \`date\`'|" \
   "$(alias_lines '{"aliases":{"q":"echo \"it'"'"'s $HOME\" `date`"}}')"
-check "a name with shell characters: in single quotes, a bare name when safe" "alias c=\"clear\"|alias e=\"exit\"|alias -- -d='date'|alias -- 'a;b'='true'|" \
+check "a name with shell characters: in single quotes, a bare name when safe" "alias -- -d='date'|alias -- 'a;b'='true'|" \
   "$(alias_lines '{"aliases":{"a;b":"true","-d":"date"}}')"
 invalid="is not a valid zsh alias name (not empty; no =, quote, backtick, backslash, whitespace, control or invisible character)"
 zshrc_fails "aliases: a name with a space" "setting \"aliases\": \"a b\" $invalid" '{"aliases":{"a b":"x"}}'
@@ -254,7 +260,7 @@ if command -v zsh >/dev/null; then
   mkdir -p "$ahome"
   ## tools off: the tool aliases have their own cases below
   zshrc --override-data '{"_overrides":{"featureFlags":{"tools/mise":{"value":false},"tools/neovim":{"value":false},"shell/zsh":{"settings":{"aliases":{"c":"","e":"exit 3","ll":"ls -l","q":"print -r -- \"it'"'"'s $HOME\"","a;b":"print semi","gone":""}}}}}}' >"$ahome/.zshrc"
-  check "zsh: each alias as set, c removed, gone not set" \
+  check "zsh: each alias as set, c empty (not set), gone not set" \
     "'a;b'='print semi'|c: none|e='exit 3'|ll='ls -l'|q='print -r -- \"it'\\''s \$HOME\"'|gone: none|status=0" \
     "$(zsh_run "$ahome" 'for n in "a;b" c e ll q gone; do alias -- $n || print -r -- "$n: none"; done' | tr '\n' '|')"
   check "zsh: the quoted command runs as written, \$HOME expanded when used" "it's $ahome|status=0" \

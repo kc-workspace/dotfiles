@@ -72,8 +72,9 @@ if [ -s "$zsh_rc" ]; then
   kdf_check "runs to the end: helpers are removed, compinit ran" "0 1 status=0" \
     "$(zsh_run 'print -rn -- "$+functions[__zrc_path_prepend] $+functions[compdef] "')"
 {{- /*
-  Aliases: what zsh_run has against what each alias should be. The built-ins of general-alias.tmpl
-  with settings.aliases on top (an empty command: not set); a name that a tools part sets later
+  Aliases: what zsh_run has against what each alias should be: each key of settings.aliases (an
+  empty command: not set), and each key of its spec default (c, e) that a layer left out (not
+  set: a layer replaces the whole map); a name that a tools part sets later
   (while its flag is enabled) is checked with that tool instead, because the tools part wins
   (m, mr: only when mise was found, so that check falls back to settings.aliases).
 */}}
@@ -83,8 +84,9 @@ if [ -s "$zsh_rc" ]; then
 {{- $tools := list }}
 {{- if $mise }}{{ $tools = concat $tools (list "m" "mr") }}{{ end }}
 {{- if $neovim }}{{ $tools = append $tools "v" }}{{ end }}
-{{- /* a loop, not merge: merge lets a built-in fill in an empty command */}}
-{{- $expected := dict "c" "clear" "e" "exit" }}
+{{- $expected := dict }}
+{{- $spec := includeTemplate "cdata/featureFlags/helpers/get" $flag | fromJson }}
+{{- range $name, $default := (index $spec.spec.settings "aliases").default }}{{ $_ := set $expected $name "" }}{{ end }}
 {{- range $name, $command := $aliases }}{{ $_ := set $expected $name $command }}{{ end }}
 {{- $names := list }}
 {{- $pairs := list }}
@@ -94,8 +96,9 @@ if [ -s "$zsh_rc" ]; then
 {{- $pairs = append $pairs (printf "%s %s" ($name | replace "'" "'\\''" | printf "'%s'") (get $expected $name | toString | replace "'" "'\\''" | printf "'%s'")) }}
 {{- end }}
 {{- end }}
-  ## aliases c, e (general-alias.tmpl) and settings.aliases, in key order; an empty command: not set
-  kdf_check "aliases: built-ins and settings.aliases" \
+  ## settings.aliases (general-alias.tmpl) and the names of its default, in key order; an empty
+  ## command or a default name left out: not set
+  kdf_check "aliases: settings.aliases" \
     "$(zsh_aliases_expected {{ join " " $pairs }})" \
     "$(zsh_aliases {{ join " " $names }})"
 {{- if $mise }}

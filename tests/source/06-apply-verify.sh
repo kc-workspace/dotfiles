@@ -305,7 +305,7 @@ end="runs to the end: helpers are removed, compinit ran;"
 managed="managed file: missing lines (header, sections, final compinit);"
 active="mise is active (tools/mise);"
 ## every check that runs zsh, in the order of the shell/zsh verify file
-zsh_checks="${start}${end}aliases: built-ins and settings.aliases;${active}aliases m, mr (tools/mise);alias v (tools/neovim);"
+zsh_checks="${start}${end}aliases: settings.aliases;${active}aliases m, mr (tools/mise);alias v (tools/neovim);"
 reset_home && rm "$vhome/.zshrc"
 check_fails_on "missing" "exists;"
 output="$(verify)"
@@ -322,10 +322,10 @@ check_fails_on "returns before the end" "$start$end"
 reset_home && edit "$vhome/.zshrc" '/ activate zsh)"$/d'
 check_fails_on "mise activation removed (tools/mise): mise not active, so m and mr should not be set" \
   "${active}aliases m, mr (tools/mise);"
-reset_home && edit "$vhome/.zshrc" '/^alias e="exit"$/d'
-check_fails_on "built-in alias e removed" "aliases: built-ins and settings.aliases;"
+reset_home && edit "$vhome/.zshrc" "/^alias -- e='exit'\$/d"
+check_fails_on "alias e of the spec default removed" "aliases: settings.aliases;"
 reset_home && echo 'alias c="clear -x"' >>"$vhome/.zshrc"
-check_fails_on "built-in alias c changed" "aliases: built-ins and settings.aliases;"
+check_fails_on "alias c of the spec default changed" "aliases: settings.aliases;"
 reset_home && edit "$vhome/.zshrc" '/^  alias mr="mise task run"$/d'
 check_fails_on "alias mr removed (tools/mise)" "aliases m, mr (tools/mise);"
 reset_home && edit "$vhome/.zshrc" '/^alias v="nvim"$/d'
@@ -343,7 +343,7 @@ check "one fake header line: rejected as not the managed file" "status 1, yes" \
 
 log ""
 log "-- shell/zsh settings.aliases: checked as configured"
-## c removed, e overridden, a command with quotes and $, an empty command for another name, and
+## c empty, e overridden, a command with quotes and $, an empty command for another name, and
 ## keys m, mr and v that the tools parts override (checked with tools/mise and tools/neovim)
 aliases_json='{"settings":{"aliases":{"c":"","e":"exit 3","q":"print -r -- \"it'"'"'s $HOME\"","gone":"","m":"other","mr":"","v":"vim"}}}'
 render_bin "$EXP_DIR/zshaliases" --override-data "$(flag_override shell/zsh "$aliases_json")"
@@ -352,11 +352,11 @@ check "rendered with settings.aliases: bash -n" "status=0" "$(bash -n "$script" 
 check "the names it checks, in key order; m, mr with tools/mise, v with tools/neovim" "\"\$(zsh_aliases 'c' 'e' 'gone' 'q')\"|" \
   "$(grep -o "\"\$(zsh_aliases '[^)]*)\"" "$script" | tr '\n' '|')"
 reset_home
-check_fails_on "the applied ~/.zshrc (no settings.aliases): the aliases check fails" "aliases: built-ins and settings.aliases;"
+check_fails_on "the applied ~/.zshrc (no settings.aliases): the aliases check fails" "aliases: settings.aliases;"
 cz execute-template --override-data "$(flag_override shell/zsh "$aliases_json")" <"$EXP_SRC/dot_zshrc.tmpl" >"$vhome/.zshrc"
 check_passes "a ~/.zshrc rendered with the same settings.aliases" "31 passed, 0 failed, 3 skipped"
-edit "$vhome/.zshrc" '/^unalias c$/d'
-check_fails_on "unalias c removed: c is still set" "aliases: built-ins and settings.aliases;"
+echo 'alias c="clear"' >>"$vhome/.zshrc"
+check_fails_on "an empty command set anyway: c is set" "aliases: settings.aliases;"
 cz execute-template --override-data "$(flag_override shell/zsh "$aliases_json")" <"$EXP_SRC/dot_zshrc.tmpl" >"$vhome/.zshrc"
 edit "$vhome/.zshrc" '/^alias v="nvim"$/d'
 check_fails_on "alias v of the tools part removed: v is the key's vim, checked with tools/neovim" "alias v (tools/neovim);"
@@ -381,6 +381,18 @@ check "mise not found: m, mr as settings.aliases makes them, only the mise check
 edit "$vhome/.zshrc" '/^alias -- m=/d'
 check_fails_on "mise not found, the key m removed: the m, mr check fails too" \
   "mise is active (tools/mise);aliases m, mr (tools/mise);mise is installed (PATH or a known location);mise --version;" PATH="$nomise"
+## a layer that replaces the map and leaves out c, e: they are checked as not set
+dropped_json='{"settings":{"aliases":{"ll":"ls -l"}}}'
+render_bin "$EXP_DIR/zshdropped" --override-data "$(flag_override shell/zsh "$dropped_json")"
+script="$EXP_DIR/zshdropped/kdf-verify.sh"
+check "c, e left out: still checked, with ll" "\"\$(zsh_aliases 'c' 'e' 'll')\"|" \
+  "$(grep -o "\"\$(zsh_aliases '[^)]*)\"" "$script" | tr '\n' '|')"
+check "c, e left out: expected not set" "yes" \
+  "$(grep -qF "zsh_aliases_expected 'c' '' 'e' '' 'll' 'ls -l'" "$script" && echo yes || echo no)"
+reset_home
+check_fails_on "c, e left out, the applied ~/.zshrc (c, e set): the aliases check fails" "aliases: settings.aliases;"
+cz execute-template --override-data "$(flag_override shell/zsh "$dropped_json")" <"$EXP_SRC/dot_zshrc.tmpl" >"$vhome/.zshrc"
+check_passes "c, e left out: a ~/.zshrc rendered with the same map" "31 passed, 0 failed, 3 skipped"
 script="$applied"
 
 log ""

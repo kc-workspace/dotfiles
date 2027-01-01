@@ -271,14 +271,14 @@ Core zsh config: `~/.zshrc` with env, `PATH`, history, aliases, key bindings, co
 terminal title. No plugins. Runs `mise activate zsh` while `tools/mise` is enabled. Enabled on
 every profile.
 
-Aliases: `c` (`clear`) and `e` (`exit`) always; `m` (`mise`) and `mr` (`mise task run`) while
-`tools/mise` is enabled and mise is found; `v` (`nvim`) while `tools/neovim` is enabled.
+Aliases: those of the setting `aliases` (default `c` for `clear`, `e` for `exit`); `m` (`mise`)
+and `mr` (`mise task run`) while `tools/mise` is enabled and mise is found; `v` (`nvim`) while
+`tools/neovim` is enabled.
 
 Flag settings:
 
-- `aliases`: extra aliases, alias name to command (default none). They come after `c` and `e`, in
-  name order, so a name `c` or `e` replaces that alias, and an empty command removes it (an empty
-  command for any other name adds nothing). The command is written as given, in single quotes.
+- `aliases`: alias name to command (default `c: clear`, `e: exit`), in name order. The command is
+  written as given, in single quotes; an empty command adds nothing.
   These names fail the render:
   - an empty name, or one with `=`, a quote (`'`, `"`), a backtick, a backslash, whitespace
     (Unicode too, such as U+00A0), or a control or invisible (format) character;
@@ -290,7 +290,8 @@ Flag settings:
 
   The tool aliases come later in `~/.zshrc`, so they win over a name of theirs: `m`, `mr` while
   `tools/mise` is enabled and mise is found, `v` while `tools/neovim` is enabled.
-  A later data layer replaces the whole map; inside one data layer the maps merge:
+  A data layer that sets `aliases` replaces the whole map, the default included, so it repeats `c`
+  and `e` to keep them; inside one data layer the maps merge. Keep `c`, `e` and add `ll`:
 
   ```yaml
   _base:
@@ -298,8 +299,21 @@ Flag settings:
       shell/zsh:
         settings:
           aliases:
+            c: clear
+            e: exit
             ll: ls -l
-            c: ""
+  ```
+
+  Drop `e`: leave it out, or set it to `""`:
+
+  ```yaml
+  _base:
+    featureFlags:
+      shell/zsh:
+        settings:
+          aliases:
+            c: clear
+            e: ""
   ```
 
   An alias applies to the lines of `~/.zshrc` after it too, so a name that one of them runs

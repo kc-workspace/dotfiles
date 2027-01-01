@@ -1,10 +1,8 @@
 {{- $aliases := includeTemplate "cdata/featureFlags/helpers/setting" (dict "context" . "flag" "shell/zsh" "key" "aliases" "type" "map") | fromJson -}}
 {{- /*
-  The built-ins below stay hard-coded; settings.aliases only adds to them. Its keys render after
-  them, in key order, so a key with the name of a built-in overrides it. An empty command removes
-  a built-in (unalias) and renders nothing for any other name (never `alias x=''`). The tools-*
-  parts render later, so their aliases (m, mr, v) win over a key with the same name while they
-  render (tools-mise: only when mise was found).
+  Every alias comes from settings.aliases (spec default: c, e), in key order. An empty command
+  renders nothing (never `alias x=''`). The tools-* parts render later, so their aliases (m, mr,
+  v) win over a key with the same name while they render (tools-mise: only when mise was found).
   A name is written bare when it has only letters, digits and _ . @ % + , : / -, else in single
   quotes; the command is always in single quotes, each ' written as '\''.
   Refused names: empty; =, a quote (' " `), a backslash, whitespace (Unicode too), a control or
@@ -12,17 +10,11 @@
   ~/.zshrc too, so those would break its syntax or its tests. The reserved words are the list of
   the zsh manual (Shell Grammar, Reserved Words; zsh 5.9: zsh -fc 'print -l ${(k)reswords}').
 */ -}}
-{{- $builtins := list "c" "e" -}}
 {{- $reserved := list "!" "[[" "{" "}" "case" "coproc" "declare" "do" "done" "elif" "else" "end" "esac" "export" "fi" "float" "for" "foreach" "function" "if" "integer" "local" "nocorrect" "readonly" "repeat" "select" "then" "time" "typeset" "until" "while" "[" -}}
 {{- includeTemplate "zshrc/helpers/h2" "Zsh alias" }}
-
-## generic aliases
-alias c="clear"
-alias e="exit"
 {{- if $aliases }}
 
-## shell/zsh settings.aliases, in key order: a key named like a generic alias overrides it, an
-## empty command removes it
+## shell/zsh settings.aliases, in key order
 {{- range $name := keys $aliases | sortAlpha }}
 {{- $command := get $aliases $name | toString }}
 {{- if not (regexMatch "^[^=\\s\\p{Cc}\\p{Cf}\\p{Z}'\"`\\\\]+$" $name) }}
@@ -35,8 +27,6 @@ alias e="exit"
 {{- if not (regexMatch "^[A-Za-z0-9_.@%+,:/-]+$" $name) }}{{ $word = printf "'%s'" $name }}{{ end }}
 {{- if $command }}
 alias -- {{ $word }}={{ $command | replace "'" "'\\''" | printf "'%s'" }}
-{{- else if has $name $builtins }}
-unalias {{ $name }}
 {{- end }}
 {{- end }}
 {{- end }}
