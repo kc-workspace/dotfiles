@@ -546,7 +546,7 @@ check_fails "helper called without context" 'cdata/featureFlags helpers need (di
   '{{ includeTemplate "cdata/featureFlags/helpers/getObj" "test/plain" }}'
 
 log ""
-log "-- list: every defined flag, resolved, sorted by name"
+log "-- list: the names of the defined flags, sorted, filtered by enabled and namespace"
 ## list resolves every defined flag: a fixture without the failing ones above (requires loops)
 write src/.chezmoidata/zz-test.yaml <<'YAML'
 _definitions:
@@ -574,23 +574,34 @@ _dynamic:
     machine/full: {}
 YAML
 list() { printf 'includeTemplate "cdata/featureFlags/helpers/list" (dict "context" . %s) | fromJson' "$1"; }
-check "list: names, sorted" "config/directories kamontat/directory shell/zsh smartertravel/directory test/a-off test/b-on test/c-int tools/mise tools/neovim vcs/git " \
-  "$(render "{{ range $(list '') }}{{ .name }} {{ end }}")"
-check "list: resolved like get (enabled, value, description)" \
-  "config/directories=true:true kamontat/directory=true:true shell/zsh=true:true smartertravel/directory=true:true test/a-off=false:false:a is off test/b-on=true:true:b is on test/c-int=true:2: tools/mise=true:true tools/neovim=true:true vcs/git=true:true " \
-  "$(render "{{ range $(list '') }}{{ .name }}={{ .enabled }}:{{ .value }}{{ if hasPrefix \"test/\" .name }}:{{ .description }}{{ end }} {{ end }}")"
+check "list: names, sorted" '["config/directories","kamontat/directory","shell/zsh","smartertravel/directory","test/a-off","test/b-on","test/c-int","tools/mise","tools/neovim","vcs/git"]' \
+  "$(render "{{ $(list '') | toJson }}")"
+check "list: names only (strings), read the object with getObj" "string a is off" \
+  "$(render "{{ \$n := index ($(list '"namespace" "test"')) 0 }}{{ kindOf \$n }} {{ (includeTemplate \"cdata/featureFlags/helpers/getObj\" (dict \"context\" . \"flag\" \$n) | fromJson).description }}")"
 check "list enabled true: only enabled" "config/directories kamontat/directory shell/zsh smartertravel/directory test/b-on test/c-int tools/mise tools/neovim vcs/git " \
-  "$(render "{{ range $(list '"enabled" true') }}{{ .name }} {{ end }}")"
+  "$(render "{{ range $(list '"enabled" true') }}{{ . }} {{ end }}")"
 check "list enabled false: only disabled" "test/a-off " \
-  "$(render "{{ range $(list '"enabled" false') }}{{ .name }} {{ end }}")"
+  "$(render "{{ range $(list '"enabled" false') }}{{ . }} {{ end }}")"
+check "list namespace: only that namespace" "tools/mise tools/neovim " \
+  "$(render "{{ range $(list '"namespace" "tools"') }}{{ . }} {{ end }}")"
+check "list namespace: the whole first part, not a prefix of it" "[]" \
+  "$(render "{{ $(list '"namespace" "tool"') | toJson }}")"
+check "list namespace and enabled: both filters" "test/b-on test/c-int |test/a-off " \
+  "$(render "{{ range $(list '"namespace" "test" "enabled" true') }}{{ . }} {{ end }}|{{ range $(list '"namespace" "test" "enabled" false') }}{{ . }} {{ end }}")"
+check "list namespace: an unknown namespace is empty" "[]" \
+  "$(render "{{ $(list '"namespace" "nope"') | toJson }}")"
 check "list: follows the layers" "config/directories kamontat/directory shell/zsh smartertravel/directory test/a-off test/c-int tools/mise tools/neovim vcs/git " \
-  "$(render "{{ range $(list '"enabled" true') }}{{ .name }} {{ end }}" \
+  "$(render "{{ range $(list '"enabled" true') }}{{ . }} {{ end }}" \
     --override-data '{"_overrides":{"featureFlags":{"test/a-off":{"value":true},"test/b-on":{"value":false}}}}')"
 check "list: empty when nothing matches" "[]" \
   "$(render '{{ includeTemplate "cdata/featureFlags/helpers/list" (dict "context" . "enabled" false) }}' \
     --override-data "$(flag_override test/a-off '{"value":true}')")"
 check_fails "list: enabled must be a boolean" 'cdata/featureFlags/helpers/list: enabled must be true or false' \
   "{{ $(list '"enabled" "yes"') }}"
+check_fails "list: namespace without /" 'cdata/featureFlags/helpers/list: namespace must be a namespace name without `/`' \
+  "{{ $(list '"namespace" "tools/mise"') }}"
+check_fails "list: namespace not empty" 'cdata/featureFlags/helpers/list: namespace must be' "{{ $(list '"namespace" ""') }}"
+check_fails "list: namespace is a string" 'cdata/featureFlags/helpers/list: namespace must be' "{{ $(list '"namespace" 1') }}"
 validate_flags='{{ includeTemplate "cdata/featureFlags/helpers/validate" (dict "context" .) }}'
 check "validate: passes on this data" "[]" "$(render "[$validate_flags]")"
 check_fails "validate: a spec is checked in an inactive layer" 'feature flag "shell/zsh" (_dynamic.test/other.machine.featureFlags.shell/zsh): setting "keymap" must be one of "auto", "emacs", "vi" (_definitions.featureFlags.shell/zsh.spec.settings.keymap.choices), got "nano"' \

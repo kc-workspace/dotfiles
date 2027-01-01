@@ -124,6 +124,11 @@ enabled) and their cases to `tests/source/06-apply-verify.sh`.
   `home/.chezmoitemplates/cdata/*/helpers/`. Only `cdata/*/internal/` (and `validate`) read
   `_definitions`, `_base`, `_dynamic` and `_overrides`.
 - No hard-coded platform, profile or variant checks: use the `cdata/settings/helpers/`.
+- Helper names (`cdata/*/helpers/`): `get<Thing>` returns a value or an object (`getVal`,
+  `getObj`, `getFile`), `is<State>` a boolean (`isEnabled`), `list` names, and a helper that acts
+  keeps its verb (`render`, `renderApk`, `validate`). Exception: `cdata/directories/helpers/list`
+  and `cdata/dependencies/helpers/list` return objects (`[{"flag", "path"}]`,
+  `[{"flag", "name", "extrepo"}]`). `internal/` helpers are not bound by this.
 - A managed template calls a helper once per file, with the name written out
   (`"name" "general-alias"`), never in a `range` over a list of names: easier to read
   (`tests/source/02-feature-flags.sh`).

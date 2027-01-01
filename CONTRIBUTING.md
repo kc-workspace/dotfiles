@@ -153,7 +153,7 @@ docker buildx bake --file docker/docker-bake.hcl alpine --set alpine.platform=li
   - `_base.yaml`: the `_base` data layer.
   - `dynamic/<platform>.yaml`: the `_dynamic.<platform>.<profile name>` and
     `_dynamic.<platform>.<profile>` data layers.
-- `.chezmoitemplates/`: logic only:
+- `.chezmoitemplates/`: logic only (helper names: [Templates in AGENTS.md](AGENTS.md#templates)):
   - `cdata/featureFlags/helpers/`: `getObj`, `getVal`, `getSetting`, `getSpec`, `getFile`,
     `getEnabledFile`, `getDisabledFile`, `getVerifyFile`, `isEnabled`, `isDisabled`, `list`,
     `validate`.
@@ -323,7 +323,7 @@ The render fails, naming the feature flag and the data layer, when:
 {{ $flag := dict "context" . "flag" "shell/zsh" }}
 {{ if includeTemplate "cdata/featureFlags/helpers/isEnabled" $flag | fromJson }}...{{ end }}
 {{ $zsh := includeTemplate "cdata/featureFlags/helpers/getObj" $flag | fromJson }}  {{/* .enabled .value .settings .requires .spec */}}
-{{ range includeTemplate "cdata/featureFlags/helpers/list" (dict "context" . "enabled" true) | fromJson }}{{ .name }}{{ end }}
+{{ range includeTemplate "cdata/featureFlags/helpers/list" (dict "context" . "enabled" true "namespace" "tools") | fromJson }}{{ . }}{{ end }}
 {{ $value := includeTemplate "cdata/featureFlags/helpers/getVal" $flag | fromJson }}
 {{ $size := includeTemplate "cdata/featureFlags/helpers/getSetting" (dict "context" . "flag" "shell/zsh" "key" "history.size" "type" "integer") | fromJson }}
 {{ with includeTemplate "cdata/featureFlags/helpers/getSpec" (dict "context" . "flag" "tools/neovim" "key" "value") }}{{ $data := fromJson . }}{{ end }}
@@ -363,7 +363,8 @@ The render fails, naming the feature flag and the data layer, when:
 - `getEnabledFile`, `getDisabledFile`: `getFile`, but empty while the flag is disabled (enabled).
 - `getVerifyFile`: the `kdf-verify.sh` block of one feature flag: a group line, then its flag verify
   file's checks, or a note (none, or disabled).
-- `list`: every defined feature flag, sorted; `"enabled"` filters enabled or disabled.
+- `list`: the names of the defined feature flags, sorted; `"enabled"` keeps the enabled or the
+  disabled ones, `"namespace"` the ones of one namespace (`"tools"`). Read a flag with `getObj`.
 - `validate`: checks every feature flag entry of every data layer. Called once from
   `.chezmoiignore`: `apply`, `diff`, `status`, `managed` fail on a bad entry.
 

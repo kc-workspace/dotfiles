@@ -104,7 +104,7 @@ log "-- one block per feature flag"
 ## after, so the real apply below still detects its platform.
 use_config "linux/alpine" "docker" "lite"
 check "every flag, in flag name order" \
-  "$(render '{{ range includeTemplate "cdata/featureFlags/helpers/list" (dict "context" .) | fromJson }}{{ .name }} {{ end }}' 2>/dev/null)" \
+  "$(render '{{ range includeTemplate "cdata/featureFlags/helpers/list" (dict "context" .) | fromJson }}{{ . }} {{ end }}' 2>/dev/null)" \
   "$(sed -n 's/^{{ includeTemplate "cdata\/featureFlags\/helpers\/getVerifyFile" (dict "context" \. "flag" "\([^"]*\)") }}$/\1/p' \
     "$EXP_SRC/dot_local/bin/executable_kdf-verify.sh.tmpl" | tr '\n' ' ')"
 check "verify: a disabled flag gets a note" "kdf_group 'vcs/git: $(render '{{ (includeTemplate "cdata/featureFlags/helpers/getObj" (dict "context" . "flag" "vcs/git") | fromJson).description }}' 2>/dev/null)'|kdf_note 'disabled, not checked'" \
