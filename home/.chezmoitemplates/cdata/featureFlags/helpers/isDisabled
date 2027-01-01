@@ -1,0 +1,14 @@
+{{- /*
+  Is the feature flag disabled? The opposite of helpers/isEnabled: disabled when its value is false, 0 or "".
+
+  @param {map} context - the chezmoi template data (`.`)
+  @param {string} flag - flag name, `<namespace>/<name>` ("shell/zsh")
+  @returns {json} `true` / `false`: pipe to fromJson (the bare string "false" is truthy in a template)
+  @see cdata/featureFlags/helpers/isEnabled
+  @example
+    {{ if includeTemplate "cdata/featureFlags/helpers/isDisabled" (dict "context" . "flag" "tools/mise") | fromJson }}
+      ...
+    {{ end }}
+*/ -}}
+
+{{- not (includeTemplate "cdata/featureFlags/internal/resolve" . | fromJson).enabled | toJson -}}

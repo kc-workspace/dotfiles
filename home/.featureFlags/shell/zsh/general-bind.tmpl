@@ -1,6 +1,6 @@
-{{- $keymap := includeTemplate "cdata/featureFlags/helpers/setting" (dict "context" . "flag" "shell/zsh" "key" "keymap" "type" "string") | fromJson -}}
+{{- $keymap := includeTemplate "cdata/featureFlags/helpers/getSetting" (dict "context" . "flag" "shell/zsh" "key" "keymap" "type" "string") | fromJson -}}
 {{- /* the choices of keymap (_definitions) are auto, emacs and vi; .bindkey is the option of each */ -}}
-{{- $bind := includeTemplate "cdata/featureFlags/helpers/spec" (dict "context" . "flag" "shell/zsh" "key" "settings.keymap") | fromJson -}}
+{{- $bind := includeTemplate "cdata/featureFlags/helpers/getSpec" (dict "context" . "flag" "shell/zsh" "key" "settings.keymap") | fromJson -}}
 {{- $keys := dict -}}
 {{- $_ := set $keys "^[[C" "vi-forward-char" -}}{{/* arrow-right */}}
 {{- $_ := set $keys "^[[D" "vi-backward-char" -}}{{/* arrow-left */}}

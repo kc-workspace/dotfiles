@@ -4,7 +4,7 @@
   @param {map} context - the chezmoi template data (`.`)
   @returns {text} darwin | linux/ubuntu | linux/debian | linux/alpine (no fromJson)
   @example
-    {{ if eq (includeTemplate "cdata/settings/helpers/platform" (dict "context" .)) "darwin" }}...{{ end }}
+    {{ if eq (includeTemplate "cdata/settings/helpers/getPlatform" (dict "context" .)) "darwin" }}...{{ end }}
 */ -}}
 
 {{- (includeTemplate "cdata/settings/internal/selectors" . | fromJson).platform -}}

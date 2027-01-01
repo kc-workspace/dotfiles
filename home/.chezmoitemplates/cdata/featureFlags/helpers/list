@@ -1,19 +1,33 @@
 {{- /*
-  Every defined feature flag, resolved (as helpers/get returns it), sorted by name.
+  The names of the defined feature flags, sorted, optionally only those in one state or of one namespace.
 
+  @remarks
+    Only names: read a flag's object with helpers/getObj per name. Every flag is resolved (and so checked) to know
+    its state, even with no filter.
   @param {map} context - the chezmoi template data (`.`)
-  @param {bool} [enabled] - true or false: only the flags in that state
-  @returns {json} [{"name", "description", "enabled", "value", "settings": {...}, "requires": [...]}, ...]: pipe to
-    fromJson
-  @see cdata/featureFlags/helpers/get
+  @param {bool} [enabled] - true or false: only the flags in that state (omitted: every flag)
+  @param {string} [namespace] - only the flags of this namespace, the part before `/` ("tools"; omitted: every one);
+    lowercase letters, digits and `-`, as in a flag name. A valid namespace that no flag has gives []
+  @returns {json} ["shell/zsh", "tools/mise", ...]: pipe to fromJson
+  @throws on a key other than context, enabled and namespace; when `enabled` is given and is not a boolean; when
+    `namespace` is given and is not a string of lowercase letters, digits and `-`
+  @see cdata/featureFlags/helpers/getObj
   @example
     {{ range includeTemplate "cdata/featureFlags/helpers/list" (dict "context" . "enabled" true) | fromJson }}
-      {{ .name }}: {{ .description }}
+      {{ $flag := includeTemplate "cdata/featureFlags/helpers/getObj" (dict "context" $ "flag" .) | fromJson }}
+      {{ . }}: {{ $flag.description }}
     {{ end }}
+  @example
+    {{ includeTemplate "cdata/featureFlags/helpers/list" (dict "context" . "namespace" "tools") }}
+    -> ["tools/mise","tools/neovim"]
 */ -}}
 
 {{- if or (not (kindIs "map" .)) (not (kindIs "map" (get . "context"))) -}}
   {{- fail "cdata helpers need the root data: pass (dict \"context\" . ...)" -}}
+{{- end -}}
+{{- $unknown := without (keys . | sortAlpha) "context" "enabled" "namespace" -}}
+{{- if $unknown -}}
+  {{- fail (printf "cdata/featureFlags/helpers/list: unknown key %s (keys: context, enabled, namespace)" (join ", " $unknown | quote)) -}}
 {{- end -}}
 {{- $context := .context -}}
 {{- $filter := hasKey . "enabled" -}}
@@ -21,11 +35,16 @@
 {{- if and $filter (not (kindIs "bool" $state)) -}}
   {{- fail "cdata/featureFlags/helpers/list: enabled must be true or false when given" -}}
 {{- end -}}
-{{- $flags := list -}}
+{{- $byNamespace := hasKey . "namespace" -}}
+{{- $namespace := get . "namespace" -}}
+{{- if and $byNamespace (or (not (kindIs "string" $namespace)) (not (regexMatch "^[a-z0-9-]+$" (toString $namespace)))) -}}
+  {{- fail (printf "cdata/featureFlags/helpers/list: namespace must be lowercase letters, digits and `-` (the first part of a flag name, \"tools\"), got %s" (toJson $namespace)) -}}
+{{- end -}}
+{{- $names := list -}}
 {{- range includeTemplate "cdata/featureFlags/internal/names" . | fromJson -}}
   {{- $flag := includeTemplate "cdata/featureFlags/internal/resolve" (dict "context" $context "flag" .) | fromJson -}}
-  {{- if or (not $filter) (eq $flag.enabled $state) -}}
-    {{- $flags = append $flags $flag -}}
+  {{- if and (or (not $filter) (eq $flag.enabled $state)) (or (not $byNamespace) (hasPrefix (printf "%s/" $namespace) $flag.name)) -}}
+    {{- $names = append $names $flag.name -}}
   {{- end -}}
 {{- end -}}
-{{- $flags | toJson -}}
+{{- $names | toJson -}}

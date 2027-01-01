@@ -1,6 +1,6 @@
 {{- $flag := dict "context" . "flag" "shell/zsh" -}}
-{{- $mode := includeTemplate "cdata/featureFlags/helpers/setting" (merge (dict "key" "title.mode" "type" "string") $flag) | fromJson -}}
-{{- $prefixes := includeTemplate "cdata/featureFlags/helpers/setting" (merge (dict "key" "title.pathPrefixes" "type" "list") $flag) | fromJson -}}
+{{- $mode := includeTemplate "cdata/featureFlags/helpers/getSetting" (merge (dict "key" "title.mode" "type" "string") $flag) | fromJson -}}
+{{- $prefixes := includeTemplate "cdata/featureFlags/helpers/getSetting" (merge (dict "key" "title.pathPrefixes" "type" "list") $flag) | fromJson -}}
 {{- $kamontat := dict "context" . "flag" "kamontat/directory" -}}
 {{- $smartertravel := dict "context" . "flag" "smartertravel/directory" -}}
 {{- /* the choices of title.mode (_definitions) are none and path */ -}}
@@ -17,11 +17,11 @@ __ztitle_mapping=(
   in a setting stays literal. title.pathPrefixes entries are expanded by zsh, as documented.
 */ -}}
 {{- if includeTemplate "cdata/featureFlags/helpers/isEnabled" $kamontat | fromJson }}
-{{- $dir := includeTemplate "cdata/directories/helpers/path" $kamontat | fromJson }}
+{{- $dir := includeTemplate "cdata/directories/helpers/getPath" $kamontat | fromJson }}
   "[{{ upper $dir.shortName }}]:$HOME"{{ printf "/%s" $dir.path | replace "'" "'\\''" | printf "'%s'" }}
 {{- end }}
 {{- if includeTemplate "cdata/featureFlags/helpers/isEnabled" $smartertravel | fromJson }}
-{{- $dir := includeTemplate "cdata/directories/helpers/path" $smartertravel | fromJson }}
+{{- $dir := includeTemplate "cdata/directories/helpers/getPath" $smartertravel | fromJson }}
   "[{{ upper $dir.shortName }}]:$HOME"{{ printf "/%s" $dir.path | replace "'" "'\\''" | printf "'%s'" }}
 {{- end }}
 {{- range $prefixes }}

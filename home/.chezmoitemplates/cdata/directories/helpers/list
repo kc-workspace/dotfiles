@@ -3,12 +3,13 @@
 
   @remarks
     A fixed order (kamontat/directory, then smartertravel/directory): one explicit block per flag, never a loop over
-    the flag list; a new group flag adds its own block here.
+    the flag list; a new group flag adds its own block here. Objects, not names: an exception to the `list` naming
+    rule (AGENTS.md, Templates), since each folder needs its flag.
   @param {map} context - the chezmoi template data (`.`)
   @returns {json} [{"flag": "kamontat/directory", "path": "Projects/Personal"}, ...], the folder relative to $HOME:
     pipe to fromJson. An empty list while no group flag is enabled.
-  @throws when a flag has a bad setting (see cdata/directories/helpers/path)
-  @see cdata/directories/helpers/path
+  @throws when a flag has a bad setting (see cdata/directories/helpers/getPath)
+  @see cdata/directories/helpers/getPath
   @example
     {{ range includeTemplate "cdata/directories/helpers/list" (dict "context" .) | fromJson }}
       {{ .flag }}: {{ .path }}
@@ -19,12 +20,12 @@
 {{- $list := list -}}
 {{- $kamontat := dict "context" $context "flag" "kamontat/directory" -}}
 {{- if includeTemplate "cdata/featureFlags/helpers/isEnabled" $kamontat | fromJson -}}
-  {{- $dir := includeTemplate "cdata/directories/helpers/path" $kamontat | fromJson -}}
+  {{- $dir := includeTemplate "cdata/directories/helpers/getPath" $kamontat | fromJson -}}
   {{- $list = append $list (dict "flag" "kamontat/directory" "path" $dir.path) -}}
 {{- end -}}
 {{- $smartertravel := dict "context" $context "flag" "smartertravel/directory" -}}
 {{- if includeTemplate "cdata/featureFlags/helpers/isEnabled" $smartertravel | fromJson -}}
-  {{- $dir := includeTemplate "cdata/directories/helpers/path" $smartertravel | fromJson -}}
+  {{- $dir := includeTemplate "cdata/directories/helpers/getPath" $smartertravel | fromJson -}}
   {{- $list = append $list (dict "flag" "smartertravel/directory" "path" $dir.path) -}}
 {{- end -}}
 {{- $list | toJson -}}

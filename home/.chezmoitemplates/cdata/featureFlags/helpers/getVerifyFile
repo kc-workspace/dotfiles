@@ -12,7 +12,7 @@
   @throws when the flag is not defined
   @see cdata/featureFlags/internal/file
   @example
-    {{ includeTemplate "cdata/featureFlags/helpers/verify" (dict "context" . "flag" "shell/zsh") }}
+    {{ includeTemplate "cdata/featureFlags/helpers/getVerifyFile" (dict "context" . "flag" "shell/zsh") }}
 */ -}}
 
 {{- $flag := includeTemplate "cdata/featureFlags/internal/resolve" . | fromJson -}}

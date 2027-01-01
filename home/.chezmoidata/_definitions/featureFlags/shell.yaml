@@ -8,6 +8,15 @@ _definitions:
           type: bool
           default: false
         settings:
+          ## aliases: the key is the alias name, the value is the command (quoted for zsh);
+          ## rendered in key order; an empty command is skipped; a layer that sets it replaces
+          ## the whole map, this default included (repeat c and e to keep them)
+          aliases:
+            type: map
+            items: str
+            default:
+              c: clear
+              e: exit
           ## `set -x` first in ~/.zshrc (traces every command)
           ## each choice carries its line (`start`); `output: true` when zsh prints debug output
           debug.trace:

@@ -5,7 +5,7 @@
 ## installer of the platform that the flag supports, a string names one), and per installer the
 ## state file ~/.local/share/kdf/dependencies-<installer>.<ext> and the script
 ## home/.chezmoiscripts/run_onchange_after_dependencies-<installer>.sh.tmpl, both rendered from
-## cdata/dependencies/helpers/<installer>. Rendering works everywhere. The apply path needs the
+## cdata/dependencies/helpers/render<Installer>. Rendering works everywhere. The apply path needs the
 ## sandbox marker (and installs for real with the platform's package manager), so it runs only in
 ## the sandbox; on the host every target, scripts included, is ignored (01).
 
@@ -29,12 +29,16 @@ state() {
 state_lines() {
   state "$@" | grep -v -e '^## ~' -e '^## [a-zA-Z(`"]' -e '^$' | tr '\n' '|'
 }
-## lines_of <installer> [chezmoi args...] - what cdata/dependencies/helpers/<installer> renders,
+## render_helper <installer> - the name of its render helper (apk: renderApk)
+render_helper() {
+  printf 'render%s%s' "$(printf '%s' "${1:0:1}" | tr '[:lower:]' '[:upper:]')" "${1:1}"
+}
+## lines_of <installer> [chezmoi args...] - what cdata/dependencies/helpers/render<Installer> renders,
 ## each line followed by "|"
 lines_of() {
   local installer="$1" out
   shift
-  out="$(render "{{ includeTemplate \"cdata/dependencies/helpers/$installer\" (dict \"context\" .) }}" "$@")"
+  out="$(render "{{ includeTemplate \"cdata/dependencies/helpers/$(render_helper "$installer")\" (dict \"context\" .) }}" "$@")"
   [ -z "$out" ] || printf '%s\n' "$out" | tr '\n' '|'
 }
 ## script <installer> [chezmoi args...] - render the real script template of the installer
@@ -47,7 +51,7 @@ script() {
 method() {
   local flag="$1"
   shift
-  render "{{ includeTemplate \"cdata/dependencies/helpers/method\" (dict \"context\" . \"flag\" \"$flag\") }}" "$@"
+  render "{{ includeTemplate \"cdata/dependencies/helpers/getMethod\" (dict \"context\" . \"flag\" \"$flag\") }}" "$@"
 }
 ## used [chezmoi args...] - the installers of the platform that an enabled flag installs with, in
 ## platform order (JSON)
@@ -150,18 +154,18 @@ for platform in "darwin machine full" "linux/ubuntu docker lite"; do
 done
 check "a string names the method: apk" '"apk"' \
   "$(method tools/neovim --override-data "$(flag_override tools/neovim '{"value":"apk"}')")"
-check "helpers/get keeps the value as written (true)" "true" \
-  "$(render '{{ (includeTemplate "cdata/featureFlags/helpers/get" (dict "context" . "flag" "tools/neovim") | fromJson).value }}')"
+check "helpers/getObj keeps the value as written (true)" "true" \
+  "$(render '{{ (includeTemplate "cdata/featureFlags/helpers/getObj" (dict "context" . "flag" "tools/neovim") | fromJson).value }}')"
 
 log ""
 log "-- install method: failures"
 check_fails "a method the flag does not support (not in spec.value.choices)" \
   'feature flag "tools/neovim" (_overrides.featureFlags.tools/neovim): value must be off (false, 0 or ""), true (the first installer of the platform that the flag supports) or one of "apk", "apt", "brew", "mise" (_definitions.featureFlags.tools/neovim.spec.value.choices), got "pip"' \
-  '{{ includeTemplate "cdata/featureFlags/helpers/validateAll" (dict "context" .) }}' \
+  '{{ includeTemplate "cdata/featureFlags/helpers/validate" (dict "context" .) }}' \
   --override-data "$(flag_override tools/neovim '{"value":"pip"}')"
 check_fails "a method the flag does not support, in an inactive layer" \
   'feature flag "tools/mise" (_dynamic.darwin.machine.featureFlags.tools/mise): value must be off' \
-  '{{ includeTemplate "cdata/featureFlags/helpers/validateAll" (dict "context" .) }}' \
+  '{{ includeTemplate "cdata/featureFlags/helpers/validate" (dict "context" .) }}' \
   --override-data '{"_dynamic":{"darwin":{"machine":{"featureFlags":{"tools/mise":{"value":"mise"}}}}}}'
 check_fails "a method not available on the platform: brew on alpine" \
   'feature flag "tools/neovim": install method "brew" is not an installer of platform "linux/alpine" (apk, mise, zinit); use true or one of those that the flag supports (apk, apt, brew, mise)' \
@@ -173,7 +177,7 @@ check_fails "a method not available on the platform: apt on darwin" \
   --override-data '{"_overrides":{"settings":{"platform":"darwin","profile":{"name":"machine","variant":"full"}},"featureFlags":{"tools/neovim":{"value":"apt"}}}}'
 check_fails "true with no installer of the platform the flag supports" \
   'feature flag "tools/neovim": value true picks the first installer of platform "linux/alpine" (zinit) that the flag supports (apk, apt, brew, mise), and there is none' \
-  '{{ includeTemplate "cdata/dependencies/helpers/method" (dict "context" . "flag" "tools/neovim") }}' \
+  '{{ includeTemplate "cdata/dependencies/helpers/getMethod" (dict "context" . "flag" "tools/neovim") }}' \
   --override-data '{"_definitions":{"platforms":{"linux/alpine":{"installers":["zinit"]}}}}'
 check_fails "method mise without tools/mise" \
   'feature flag "tools/neovim" is enabled with install method "mise", which requires "tools/mise", which is disabled' \
@@ -187,14 +191,14 @@ check_fails "tools/neovim mise on alpine: excluded, with the platform and the re
   'feature flag "tools/neovim": install method "mise" does not work on platform "linux/alpine": mise has no musl build of neovim' \
   "$(cat "$EXP_SRC/dot_local/share/kdf/dependencies-apk.txt.tmpl")" \
   --override-data "$(flag_override tools/neovim '{"value":"mise"}')"
-## excludePlatforms / excludeReason: checked by validateAll for every install flag, enabled or not
+## excludePlatforms / excludeReason: checked by helpers/validate for every install flag, enabled or not
 ## (tools/ex stays off); ex_def <apk data json> - --override-data that defines tools/ex with it
 ex_def() {
   printf '{"_definitions":{"featureFlags":{"tools/ex":{"description":"x","spec":{"value":{"type":"str","default":false,"choices":{"brew":"x","apk":%s}}}}}}}' "$1"
 }
 ex_where='feature flag "tools/ex" (_definitions.featureFlags.tools/ex.spec.value.choices.apk)'
-validate_all='{{ includeTemplate "cdata/featureFlags/helpers/validateAll" (dict "context" .) }}'
-check "valid keys on a disabled flag: validateAll passes" "" \
+validate_all='{{ includeTemplate "cdata/featureFlags/helpers/validate" (dict "context" .) }}'
+check "valid keys on a disabled flag: validate passes" "" \
   "$(render "$validate_all" --override-data "$(ex_def '{"name":"x","excludePlatforms":["linux/alpine","darwin"],"excludeReason":"why"}')")"
 ## ex_fails <name> <expected message part> <apk data json>
 ex_fails() {
@@ -223,12 +227,12 @@ ex_fails "excludeReason not a string" 'excludeReason must be a non-empty string 
   '{"name":"x","excludePlatforms":["linux/alpine"],"excludeReason":3}'
 ex_fails "excludeReason a list" 'excludeReason must be a non-empty string that says why, got ["a"]' \
   '{"name":"x","excludePlatforms":["linux/alpine"],"excludeReason":["a"]}'
-check_fails "the real tools/neovim, wrong platform name, flag off: validateAll fails" \
+check_fails "the real tools/neovim, wrong platform name, flag off: validate fails" \
   'feature flag "tools/neovim" (_definitions.featureFlags.tools/neovim.spec.value.choices.mise): excludePlatforms has "alpine", which is not a platform' \
   "$validate_all" \
   --override-data '{"_overrides":{"featureFlags":{"tools/neovim":{"value":false}}},"_definitions":{"featureFlags":{"tools/neovim":{"spec":{"value":{"choices":{"mise":{"excludePlatforms":["alpine"]}}}}}}}}'
-check_fails "the same through helpers/get (resolve)" 'excludePlatforms has "alpine", which is not a platform' \
-  '{{ includeTemplate "cdata/featureFlags/helpers/get" (dict "context" . "flag" "tools/neovim") }}' \
+check_fails "the same through helpers/getObj (resolve)" 'excludePlatforms has "alpine", which is not a platform' \
+  '{{ includeTemplate "cdata/featureFlags/helpers/getObj" (dict "context" . "flag" "tools/neovim") }}' \
   --override-data '{"_definitions":{"featureFlags":{"tools/neovim":{"spec":{"value":{"choices":{"mise":{"excludePlatforms":["alpine"]}}}}}}}}'
 check "on another namespace the keys are plain data (not checked)" "" \
   "$(render "$validate_all" --override-data '{"_definitions":{"featureFlags":{"test/ex":{"description":"x","spec":{"value":{"type":"str","default":false,"choices":{"a":{"excludePlatforms":["alpine"]}}}}}}}}')"
@@ -239,21 +243,21 @@ zinit_named="{\"_definitions\":{\"featureFlags\":{$zinit_flag}},\"_overrides\":{
 for case in "true|$zinit_true" "zinit|$zinit_named"; do
   check_fails "an installer without a script yet (value ${case%%|*})" \
     'feature flag "tools/zx": install method "zinit" has no install script yet (home/.chezmoiscripts/run_onchange_after_dependencies-zinit.sh.tmpl)' \
-    '{{ includeTemplate "cdata/dependencies/helpers/method" (dict "context" . "flag" "tools/zx") }}' --override-data "${case#*|}"
+    '{{ includeTemplate "cdata/dependencies/helpers/getMethod" (dict "context" . "flag" "tools/zx") }}' --override-data "${case#*|}"
 done
 check "the installers with a script are the scripts there" "apk apt brew mise" \
   "$(cd "$EXP_SRC/.chezmoiscripts" && printf '%s\n' run_onchange_after_dependencies-*.sh.tmpl | sed 's/^run_onchange_after_dependencies-\(.*\)\.sh\.tmpl$/\1/' | LC_ALL=C sort | tr '\n' ' ' | sed 's/ $//')"
-check "helpers/method lists the same installers as having a script" "yes" \
-  "$(grep -qF '$scripts := list "apk" "apt" "brew" "mise"' "$EXP_SRC/.chezmoitemplates/cdata/dependencies/helpers/method" && echo yes || echo no)"
+check "helpers/getMethod lists the same installers as having a script" "yes" \
+  "$(grep -qF '$scripts := list "apk" "apt" "brew" "mise"' "$EXP_SRC/.chezmoitemplates/cdata/dependencies/helpers/getMethod" && echo yes || echo no)"
 check "tools/mise off, tools/neovim apk: fine" '["apk"] neovim  # flag: tools/neovim|' \
   "$(used --override-data "$(flag_override tools/mise '{"value":false}')") $(lines_of apk --override-data "$(flag_override tools/mise '{"value":false}')")"
 check_fails "an integer value" \
   'feature flag "tools/neovim" (_overrides.featureFlags.tools/neovim): value must be off (false, 0 or ""), true (the first installer of the platform that the flag supports) or string (_definitions.featureFlags.tools/neovim.spec.value.type str), got integer: 2' \
-  '{{ includeTemplate "cdata/featureFlags/helpers/validateAll" (dict "context" .) }}' \
+  '{{ includeTemplate "cdata/featureFlags/helpers/validate" (dict "context" .) }}' \
   --override-data "$(flag_override tools/neovim '{"value":2}')"
 check_fails "method helper on a flag of another namespace" \
-  'cdata/dependencies/helpers/method: feature flag "shell/zsh" is not a tools/*, apps/* or packages/* flag' \
-  '{{ includeTemplate "cdata/dependencies/helpers/method" (dict "context" . "flag" "shell/zsh") }}'
+  'cdata/dependencies/helpers/getMethod: feature flag "shell/zsh" is not a tools/*, apps/* or packages/* flag' \
+  '{{ includeTemplate "cdata/dependencies/helpers/getMethod" (dict "context" . "flag" "shell/zsh") }}'
 check_fails "a platform without installers" \
   'platform "linux/alpine" has no installers: add _definitions.platforms.linux/alpine.installers' \
   '{{ includeTemplate "cdata/dependencies/internal/installers" (dict "context" .) }}' \
@@ -268,10 +272,10 @@ choice_true="{\"_definitions\":{\"featureFlags\":{$choice}},\"_overrides\":{\"fe
 choice_two="{\"_definitions\":{\"featureFlags\":{$choice}},\"_overrides\":{\"featureFlags\":{\"test/choice\":{\"value\":\"two\"}}}}"
 check_fails "true on a flag of another namespace with value choices" \
   'feature flag "test/choice" (_overrides.featureFlags.test/choice): value must be off (false, 0 or "") or string (_definitions.featureFlags.test/choice.spec.value.type str), got boolean: true; true picks an installer only for tools/*, apps/* and packages/* flags' \
-  '{{ includeTemplate "cdata/featureFlags/helpers/validateAll" (dict "context" .) }}' \
+  '{{ includeTemplate "cdata/featureFlags/helpers/validate" (dict "context" .) }}' \
   --override-data "$choice_true"
 check "a string from its value choices still works there" '"two"' \
-  "$(render '{{ includeTemplate "cdata/featureFlags/helpers/value" (dict "context" . "flag" "test/choice") }}' \
+  "$(render '{{ includeTemplate "cdata/featureFlags/helpers/getVal" (dict "context" . "flag" "test/choice") }}' \
     --override-data "$choice_two")"
 check "true on a bool flag (shell/zsh): enabled as before" "true" \
   "$(render '{{ includeTemplate "cdata/featureFlags/helpers/isEnabled" (dict "context" . "flag" "shell/zsh") }}')"
@@ -279,13 +283,13 @@ for value in '"type":"bool","default":false' '"type":"str","default":false' \
   '"type":"str","default":false,"choices":["brew","apk"]' '"type":"int","default":0,"choices":[1]'; do
   check_fails "an install flag needs type str and map choices ($value)" \
     'feature flag "tools/plain" (_definitions.featureFlags.tools/plain.spec.value): a tools/*, apps/* or packages/* flag needs type str and choices, a map from each install method to its package' \
-    '{{ includeTemplate "cdata/featureFlags/helpers/validateAll" (dict "context" .) }}' \
+    '{{ includeTemplate "cdata/featureFlags/helpers/validate" (dict "context" .) }}' \
     --override-data "{\"_definitions\":{\"featureFlags\":{\"tools/plain\":{\"description\":\"x\",\"spec\":{\"value\":{$value}}}}}}"
 done
 for namespace in apps packages; do
   install_true="{\"_definitions\":{\"featureFlags\":{\"$namespace/x\":{\"description\":\"x\",\"spec\":{\"value\":{\"type\":\"str\",\"default\":true,\"choices\":{\"brew\":\"x\",\"apk\":\"x\"}}}}}}}"
   check "true on an $namespace/* flag: picks the installer" '"apk"' \
-    "$(render "{{ includeTemplate \"cdata/dependencies/helpers/method\" (dict \"context\" . \"flag\" \"$namespace/x\") }}" \
+    "$(render "{{ includeTemplate \"cdata/dependencies/helpers/getMethod\" (dict \"context\" . \"flag\" \"$namespace/x\") }}" \
       --override-data "$install_true")"
 done
 
@@ -349,8 +353,8 @@ check "no template text left" "0" "$(grep -c -e '{{' -e '<no value>' <<<"$render
 check "ends with one newline" "mN" "$(state apk | tail -c 2 | tr '\n' N)"
 for installer in apk apt brew mise; do
   file="$(cd "$EXP_SRC/dot_local/share/kdf" && ls "dependencies-$installer".*.tmpl)"
-  check "state file of $installer: ## header, data from cdata/dependencies/helpers/$installer" "yes yes" \
-    "$(head -n 1 "$EXP_SRC/dot_local/share/kdf/$file" | grep -q "^## ~/.local/share/kdf/${file%.tmpl}: " && echo yes || echo no) $(grep -qF "includeTemplate \"cdata/dependencies/helpers/$installer\"" "$EXP_SRC/dot_local/share/kdf/$file" && echo yes || echo no)"
+  check "state file of $installer: ## header, data from cdata/dependencies/helpers/$(render_helper "$installer")" "yes yes" \
+    "$(head -n 1 "$EXP_SRC/dot_local/share/kdf/$file" | grep -q "^## ~/.local/share/kdf/${file%.tmpl}: " && echo yes || echo no) $(grep -qF "includeTemplate \"cdata/dependencies/helpers/$(render_helper "$installer")\"" "$EXP_SRC/dot_local/share/kdf/$file" && echo yes || echo no)"
 done
 
 log ""
@@ -409,9 +413,9 @@ mv "$mhome/.local/bin/mise" "$mhome/mise.off"
 check "mise: nowhere: fails with a message" "[kdf dependencies-mise] mise is not installed (feature flag tools/mise installs it)|status=1" \
   "$(run_mise_script "$EXP_DIR/nobin" "$rendered")"
 check "kdf-verify mise checks look in the same places" "yes yes" \
-  "$(for f in mise neovim; do grep -qF 'includeTemplate "cdata/dependencies/helpers/locations" (dict "command" "mise")' "$EXP_SRC/.featureFlags/tools/$f/_verify.tmpl" && printf 'yes ' || printf 'no '; done | sed 's/ $//')"
-check_fails "locations: an unknown command" 'cdata/dependencies/helpers/locations: no known locations for command "brew"' \
-  '{{ includeTemplate "cdata/dependencies/helpers/locations" (dict "command" "brew") }}'
+  "$(for f in mise neovim; do grep -qF 'includeTemplate "cdata/dependencies/helpers/getLocations" (dict "command" "mise")' "$EXP_SRC/.featureFlags/tools/$f/_verify.tmpl" && printf 'yes ' || printf 'no '; done | sed 's/ $//')"
+check_fails "locations: an unknown command" 'cdata/dependencies/helpers/getLocations: no known locations for command "brew"' \
+  '{{ includeTemplate "cdata/dependencies/helpers/getLocations" (dict "command" "brew") }}'
 ## the XDG directories of `mise use --global`: those ~/.zshrc exports (shell/zsh general-env), so
 ## the shell's mise reads the config and the installs the script wrote, whatever the caller's are
 zsh_xdg="$(grep -E '^export XDG_(CONFIG|DATA|CACHE)_HOME=' "$EXP_SRC/.featureFlags/shell/zsh/general-env.tmpl" | sed 's/^export //' | tr '\n' ' ')"
@@ -436,7 +440,7 @@ fi
 
 log "-- apply path ($MARKER exists)"
 init_detected >/dev/null
-platform="$(render '{{ includeTemplate "cdata/settings/helpers/platform" (dict "context" .) }}')"
+platform="$(render '{{ includeTemplate "cdata/settings/helpers/getPlatform" (dict "context" .) }}')"
 system="$(render '{{ index (includeTemplate "cdata/dependencies/internal/installers" (dict "context" .) | fromJson) 0 }}')"
 ext="txt"
 [ "$system" = "brew" ] && ext="Brewfile"

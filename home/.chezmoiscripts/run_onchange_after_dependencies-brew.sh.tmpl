@@ -16,7 +16,7 @@
 
 set -euo pipefail
 
-## dependencies hash: {{ includeTemplate "cdata/dependencies/helpers/brew" (dict "context" .) | sha256sum }}
+## dependencies hash: {{ includeTemplate "cdata/dependencies/helpers/renderBrew" (dict "context" .) | sha256sum }}
 brewfile={{ joinPath .chezmoi.destDir ".local/share/kdf/dependencies-brew.Brewfile" | squote }}
 
 {{ includeTemplate "scripts/helpers/log" "dependencies-brew" }}

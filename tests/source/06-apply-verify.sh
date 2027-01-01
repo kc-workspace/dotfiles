@@ -65,7 +65,7 @@ last_line() {
 }
 ## flag_description <flag> - the description of the flag
 flag_description() {
-  render "{{ (includeTemplate \"cdata/featureFlags/helpers/get\" (dict \"context\" . \"flag\" \"$1\") | fromJson).description }}"
+  render "{{ (includeTemplate \"cdata/featureFlags/helpers/getObj\" (dict \"context\" . \"flag\" \"$1\") | fromJson).description }}"
 }
 ## flag_block <output> <flag> - the group line of the flag and the line after it, each followed
 ## by "|" (awk: busybox grep has no --no-group-separator)
@@ -99,19 +99,19 @@ check_passes() {
 
 log ""
 log "-- one block per feature flag"
-## the template names every flag: one helpers/verify call each, in flag name order, so a new flag
+## the template names every flag: one helpers/getVerifyFile call each, in flag name order, so a new flag
 ## without its line fails here instead of going unchecked. Rendered with a written config, removed
 ## after, so the real apply below still detects its platform.
 use_config "linux/alpine" "docker" "lite"
 check "every flag, in flag name order" \
-  "$(render '{{ range includeTemplate "cdata/featureFlags/helpers/list" (dict "context" .) | fromJson }}{{ .name }} {{ end }}' 2>/dev/null)" \
-  "$(sed -n 's/^{{ includeTemplate "cdata\/featureFlags\/helpers\/verify" (dict "context" \. "flag" "\([^"]*\)") }}$/\1/p' \
+  "$(render '{{ range includeTemplate "cdata/featureFlags/helpers/list" (dict "context" .) | fromJson }}{{ . }} {{ end }}' 2>/dev/null)" \
+  "$(sed -n 's/^{{ includeTemplate "cdata\/featureFlags\/helpers\/getVerifyFile" (dict "context" \. "flag" "\([^"]*\)") }}$/\1/p' \
     "$EXP_SRC/dot_local/bin/executable_kdf-verify.sh.tmpl" | tr '\n' ' ')"
-check "verify: a disabled flag gets a note" "kdf_group 'vcs/git: $(render '{{ (includeTemplate "cdata/featureFlags/helpers/get" (dict "context" . "flag" "vcs/git") | fromJson).description }}' 2>/dev/null)'|kdf_note 'disabled, not checked'" \
-  "$(render '{{ includeTemplate "cdata/featureFlags/helpers/verify" (dict "context" . "flag" "vcs/git") }}' \
+check "verify: a disabled flag gets a note" "kdf_group 'vcs/git: $(render '{{ (includeTemplate "cdata/featureFlags/helpers/getObj" (dict "context" . "flag" "vcs/git") | fromJson).description }}' 2>/dev/null)'|kdf_note 'disabled, not checked'" \
+  "$(render '{{ includeTemplate "cdata/featureFlags/helpers/getVerifyFile" (dict "context" . "flag" "vcs/git") }}' \
     --override-data "$(flag_override vcs/git '{"value":false}')" 2>/dev/null | tr '\n' '|')"
 check_fails "verify: an unknown flag" 'feature flag "test/nope"' \
-  '{{ includeTemplate "cdata/featureFlags/helpers/verify" (dict "context" . "flag" "test/nope") }}'
+  '{{ includeTemplate "cdata/featureFlags/helpers/getVerifyFile" (dict "context" . "flag" "test/nope") }}'
 rm -f "$EXP_CFG"
 
 if [ ! -e "$MARKER" ]; then
@@ -146,9 +146,9 @@ check "applied script equals a fresh render" "same" "$(cmp -s "$script" "$applie
 check "applied helpers equal the source" "same" \
   "$(cmp -s "$EXP_DIR/bin/.kdf-utils/report.sh" "$EXP_DIR/dst/$util" && echo same || echo different)"
 check "bash -n" "status=0" "$(bash -n "$applied" 2>&1 && echo status=0)"
-platform="$(render '{{ includeTemplate "cdata/settings/helpers/platform" (dict "context" .) }}')"
-name="$(render '{{ includeTemplate "cdata/settings/helpers/profileName" (dict "context" .) }}')"
-variant="$(render '{{ includeTemplate "cdata/settings/helpers/variant" (dict "context" .) }}')"
+platform="$(render '{{ includeTemplate "cdata/settings/helpers/getPlatform" (dict "context" .) }}')"
+name="$(render '{{ includeTemplate "cdata/settings/helpers/getProfile" (dict "context" .) }}')"
+variant="$(render '{{ includeTemplate "cdata/settings/helpers/getVariant" (dict "context" .) }}')"
 check "filled in: the answers" "platform='$platform' profile_name='$name' profile_variant='$variant' " \
   "$(grep -e '^platform=' -e '^profile_name=' -e '^profile_variant=' "$applied" | tr '\n' ' ')"
 ## the cases run the applied script
@@ -192,8 +192,8 @@ log "-- the applied home"
 reset_home
 output="$(verify)"
 check "verified" "status 0: " "status $(status_of "$output"): $(failed_checks "$output")"
-check "summary: 4 answers + 2 kamontat/directory + 2 smartertravel/directory + 7 vcs/git + 7 shell/zsh (1 for tools/mise) + 3 tools/mise + 3 tools/neovim checks, 3 expect variables skipped" \
-  "28 passed, 0 failed, 3 skipped" "$(summary_of "$output")"
+check "summary: 4 answers + 2 kamontat/directory + 2 smartertravel/directory + 7 vcs/git + 10 shell/zsh (2 for tools/mise, 1 for tools/neovim) + 3 tools/mise + 3 tools/neovim checks, 3 expect variables skipped" \
+  "31 passed, 0 failed, 3 skipped" "$(summary_of "$output")"
 check "last line" "apply verified" "$(last_line "$output")"
 flags="$(render '{{ len (includeTemplate "cdata/featureFlags/helpers/list" (dict "context" . "enabled" true) | fromJson) }} enabled, {{ len (includeTemplate "cdata/featureFlags/helpers/list" (dict "context" . "enabled" false) | fromJson) }} disabled')"
 check "sections, in order" "== Information|== Expected data|== Feature flags ($flags)|== Summary|" \
@@ -208,16 +208,16 @@ for line in "platform|$platform" "profile name|$name" "profile variant|$variant"
 done
 check "information: chezmoi (path and version, or not on PATH)" "yes" \
   "$([[ "$chezmoi_line" == "not on PATH" || "$chezmoi_line" == /*" (v"*")" ]] && echo yes || echo "no: $chezmoi_line")"
-description="$(render '{{ (includeTemplate "cdata/featureFlags/helpers/get" (dict "context" . "flag" "shell/zsh") | fromJson).description }}')"
+description="$(render '{{ (includeTemplate "cdata/featureFlags/helpers/getObj" (dict "context" . "flag" "shell/zsh") | fromJson).description }}')"
 check "flags: shell/zsh with its description" "yes" "$(has_line "$output" "-- shell/zsh: $description")"
 check "flags: its checks under it" "-- shell/zsh: $description|  file: $vhome/.zshrc|  PASS  exists|" \
   "$(sed -n '/^-- shell\/zsh: /,/^  PASS  exists$/p' <<<"$output" | tr '\n' '|')"
-git_description="$(render '{{ (includeTemplate "cdata/featureFlags/helpers/get" (dict "context" . "flag" "vcs/git") | fromJson).description }}')"
+git_description="$(render '{{ (includeTemplate "cdata/featureFlags/helpers/getObj" (dict "context" . "flag" "vcs/git") | fromJson).description }}')"
 check "flags: vcs/git with its checks under it" "-- vcs/git: $git_description|  file: $vhome/.gitconfig|  PASS  exists|" \
   "$(sed -n '/^-- vcs\/git: /,/^  PASS  exists$/p' <<<"$output" | tr '\n' '|')"
 mkdir -p "$EXP_DIR/xdg/chezmoi"
 mv "$vconfig" "$EXP_DIR/xdg/chezmoi/chezmoi.yaml"
-check_passes "config under XDG_CONFIG_HOME" "28 passed, 0 failed, 3 skipped" XDG_CONFIG_HOME="$EXP_DIR/xdg"
+check_passes "config under XDG_CONFIG_HOME" "31 passed, 0 failed, 3 skipped" XDG_CONFIG_HOME="$EXP_DIR/xdg"
 
 log ""
 log "-- through a symlink in another directory"
@@ -243,11 +243,11 @@ p="KDF_VERIFY_EXPECT_PLATFORM" n="KDF_VERIFY_EXPECT_PROFILE_NAME" v="KDF_VERIFY_
 output="$(verify)"
 check "unset: each skipped" "yes yes yes" "$(has_line "$output" "  SKIP  expected platform ($p not set)") $(has_line \
   "$output" "  SKIP  expected profile name ($n not set)") $(has_line "$output" "  SKIP  expected profile variant ($v not set)")"
-check_passes "empty: skipped" "28 passed, 0 failed, 3 skipped" "$p=" "$n=" "$v="
-check_passes "platform alone: matches" "29 passed, 0 failed, 2 skipped" "$p=$platform"
-check_passes "profile name alone: matches" "29 passed, 0 failed, 2 skipped" "$n=$name"
-check_passes "profile variant alone: matches" "29 passed, 0 failed, 2 skipped" "$v=$variant"
-check_passes "all three: match" "31 passed, 0 failed, 0 skipped" "$p=$platform" "$n=$name" "$v=$variant"
+check_passes "empty: skipped" "31 passed, 0 failed, 3 skipped" "$p=" "$n=" "$v="
+check_passes "platform alone: matches" "32 passed, 0 failed, 2 skipped" "$p=$platform"
+check_passes "profile name alone: matches" "32 passed, 0 failed, 2 skipped" "$n=$name"
+check_passes "profile variant alone: matches" "32 passed, 0 failed, 2 skipped" "$v=$variant"
+check_passes "all three: match" "34 passed, 0 failed, 0 skipped" "$p=$platform" "$n=$name" "$v=$variant"
 check_fails_on "platform alone: other" "expected platform ($p);" "$p=other"
 check_fails_on "profile name alone: other" "expected profile name ($n);" "$n=other"
 other_variant="full"
@@ -258,7 +258,7 @@ check_fails_on "all three, variant other: only the variant" "expected profile va
 output="$(verify "$v=$other_variant")"
 check "mismatch: expected and actual" "yes yes" "$(has_line "$output" "        expected: $other_variant") $(has_line \
   "$output" "        actual:   $variant")"
-check "mismatch: summary and last line" "28 passed, 1 failed, 2 skipped|apply verification FAILED" \
+check "mismatch: summary and last line" "31 passed, 1 failed, 2 skipped|apply verification FAILED" \
   "$(summary_of "$output")|$(last_line "$output")"
 
 log ""
@@ -304,6 +304,8 @@ start="zsh -ic exit: no output, status 0;"
 end="runs to the end: helpers are removed, compinit ran;"
 managed="managed file: missing lines (header, sections, final compinit);"
 active="mise is active (tools/mise);"
+## every check that runs zsh, in the order of the shell/zsh verify file
+zsh_checks="${start}${end}aliases: settings.aliases;${active}aliases m, mr (tools/mise);alias v (tools/neovim);"
 reset_home && rm "$vhome/.zshrc"
 check_fails_on "missing" "exists;"
 output="$(verify)"
@@ -311,14 +313,23 @@ check "missing: summary" "21 passed, 1 failed, 4 skipped" "$(summary_of "$output
 reset_home && : >"$vhome/.zshrc"
 check_fails_on "empty" "exists;"
 reset_home && echo 'if then' >>"$vhome/.zshrc"
-check_fails_on "syntax error" "zsh -n;$start$end$active"
+check_fails_on "syntax error" "zsh -n;$zsh_checks"
 reset_home && echo 'echo hello' >>"$vhome/.zshrc"
-check_fails_on "prints output" "$start$end$active"
+check_fails_on "prints output" "$zsh_checks"
 reset_home && edit "$vhome/.zshrc" 's/^### Cleanup$/&\
 return 3/'
 check_fails_on "returns before the end" "$start$end"
 reset_home && edit "$vhome/.zshrc" '/ activate zsh)"$/d'
-check_fails_on "mise activation removed (tools/mise)" "$active"
+check_fails_on "mise activation removed (tools/mise): mise not active, so m and mr should not be set" \
+  "${active}aliases m, mr (tools/mise);"
+reset_home && edit "$vhome/.zshrc" "/^alias -- e='exit'\$/d"
+check_fails_on "alias e of the spec default removed" "aliases: settings.aliases;"
+reset_home && echo 'alias c="clear -x"' >>"$vhome/.zshrc"
+check_fails_on "alias c of the spec default changed" "aliases: settings.aliases;"
+reset_home && edit "$vhome/.zshrc" '/^  alias mr="mise task run"$/d'
+check_fails_on "alias mr removed (tools/mise)" "aliases m, mr (tools/mise);"
+reset_home && edit "$vhome/.zshrc" '/^alias v="nvim"$/d'
+check_fails_on "alias v removed (tools/neovim)" "alias v (tools/neovim);"
 reset_home && edit "$vhome/.zshrc" '/Managed by chezmoi/d'
 check_fails_on "header removed" "$managed"
 reset_home && edit "$vhome/.zshrc" '/^### Cleanup$/d'
@@ -331,13 +342,67 @@ check "one fake header line: rejected as not the managed file" "status 1, yes" \
   "status $(status_of "$output"), $([[ "$(failed_checks "$output")" == "$managed"* ]] && echo yes || echo no)"
 
 log ""
+log "-- shell/zsh settings.aliases: checked as configured"
+## c empty, e overridden, a command with quotes and $, an empty command for another name, and
+## keys m, mr and v that the tools parts override (checked with tools/mise and tools/neovim)
+aliases_json='{"settings":{"aliases":{"c":"","e":"exit 3","q":"print -r -- \"it'"'"'s $HOME\"","gone":"","m":"other","mr":"","v":"vim"}}}'
+render_bin "$EXP_DIR/zshaliases" --override-data "$(flag_override shell/zsh "$aliases_json")"
+script="$EXP_DIR/zshaliases/kdf-verify.sh"
+check "rendered with settings.aliases: bash -n" "status=0" "$(bash -n "$script" 2>&1 && echo status=0)"
+check "the names it checks, in key order; m, mr with tools/mise, v with tools/neovim" "\"\$(zsh_aliases 'c' 'e' 'gone' 'q')\"|" \
+  "$(grep -o "\"\$(zsh_aliases '[^)]*)\"" "$script" | tr '\n' '|')"
+reset_home
+check_fails_on "the applied ~/.zshrc (no settings.aliases): the aliases check fails" "aliases: settings.aliases;"
+cz execute-template --override-data "$(flag_override shell/zsh "$aliases_json")" <"$EXP_SRC/dot_zshrc.tmpl" >"$vhome/.zshrc"
+check_passes "a ~/.zshrc rendered with the same settings.aliases" "31 passed, 0 failed, 3 skipped"
+echo 'alias c="clear"' >>"$vhome/.zshrc"
+check_fails_on "an empty command set anyway: c is set" "aliases: settings.aliases;"
+cz execute-template --override-data "$(flag_override shell/zsh "$aliases_json")" <"$EXP_SRC/dot_zshrc.tmpl" >"$vhome/.zshrc"
+edit "$vhome/.zshrc" '/^alias v="nvim"$/d'
+check_fails_on "alias v of the tools part removed: v is the key's vim, checked with tools/neovim" "alias v (tools/neovim);"
+cz execute-template --override-data "$(flag_override shell/zsh "$aliases_json")" <"$EXP_SRC/dot_zshrc.tmpl" >"$vhome/.zshrc"
+edit "$vhome/.zshrc" '/^  alias m="mise"$/d'
+check_fails_on "alias m of the tools part removed: m is the key's other, checked with tools/mise" "aliases m, mr (tools/mise);"
+## mise not found: tools-mise.tmpl sets no m, mr, so the key m stays and mr is not set
+nomise="$EXP_DIR/nomise"
+mkdir -p "$nomise"
+for dir in /usr/local/sbin /usr/local/bin /usr/sbin /usr/bin /sbin /bin; do
+  for command in "$dir"/*; do
+    [ -e "$command" ] || continue
+    command_name="${command##*/}"
+    [ "$command_name" = mise ] || [ -e "$nomise/$command_name" ] || ln -s "$command" "$nomise/$command_name"
+  done
+done
+cz execute-template --override-data "$(flag_override shell/zsh "$aliases_json")" <"$EXP_SRC/dot_zshrc.tmpl" >"$vhome/.zshrc"
+output="$(verify PATH="$nomise")"
+check "mise not found: m, mr as settings.aliases makes them, only the mise checks fail" \
+  "status 1: mise is active (tools/mise);mise is installed (PATH or a known location);mise --version;" \
+  "status $(status_of "$output"): $(failed_checks "$output")"
+edit "$vhome/.zshrc" '/^alias -- m=/d'
+check_fails_on "mise not found, the key m removed: the m, mr check fails too" \
+  "mise is active (tools/mise);aliases m, mr (tools/mise);mise is installed (PATH or a known location);mise --version;" PATH="$nomise"
+## a layer that replaces the map and leaves out c, e: they are checked as not set
+dropped_json='{"settings":{"aliases":{"ll":"ls -l"}}}'
+render_bin "$EXP_DIR/zshdropped" --override-data "$(flag_override shell/zsh "$dropped_json")"
+script="$EXP_DIR/zshdropped/kdf-verify.sh"
+check "c, e left out: still checked, with ll" "\"\$(zsh_aliases 'c' 'e' 'll')\"|" \
+  "$(grep -o "\"\$(zsh_aliases '[^)]*)\"" "$script" | tr '\n' '|')"
+check "c, e left out: expected not set" "yes" \
+  "$(grep -qF "zsh_aliases_expected 'c' '' 'e' '' 'll' 'ls -l'" "$script" && echo yes || echo no)"
+reset_home
+check_fails_on "c, e left out, the applied ~/.zshrc (c, e set): the aliases check fails" "aliases: settings.aliases;"
+cz execute-template --override-data "$(flag_override shell/zsh "$dropped_json")" <"$EXP_SRC/dot_zshrc.tmpl" >"$vhome/.zshrc"
+check_passes "c, e left out: a ~/.zshrc rendered with the same map" "31 passed, 0 failed, 3 skipped"
+script="$applied"
+
+log ""
 log "-- broken ~/.gitconfig"
 gblock="managed file: vcs/git block;"
 gparse="git config --list;"
 reset_home && rm "$vhome/.gitconfig"
 check_fails_on "missing" "exists;"
 output="$(verify)"
-check "missing: summary" "21 passed, 1 failed, 4 skipped" "$(summary_of "$output")"
+check "missing: summary" "24 passed, 1 failed, 4 skipped" "$(summary_of "$output")"
 reset_home && : >"$vhome/.gitconfig"
 check_fails_on "empty" "exists;"
 reset_home && echo '[core' >>"$vhome/.gitconfig"
@@ -369,7 +434,7 @@ render_bin "$EXP_DIR/nogit" --override-data "$(flag_override vcs/git '{"value":f
 script="$EXP_DIR/nogit/kdf-verify.sh"
 reset_home && rm "$vhome/.gitconfig"
 output="$(verify)"
-check ".gitconfig missing: verified" "status 0: 21 passed, 0 failed, 3 skipped" \
+check ".gitconfig missing: verified" "status 0: 24 passed, 0 failed, 3 skipped" \
   "status $(status_of "$output"): $(summary_of "$output")"
 check "listed as disabled" "-- vcs/git: $(flag_description vcs/git)|  disabled, not checked|" \
   "$(flag_block "$output" vcs/git)"
@@ -408,7 +473,7 @@ log "-- project folders (kamontat/directory, smartertravel/directory)"
 script="$applied"
 check "the apply created ~/Projects/Personal and ~/Projects/Smartertravel" "yes yes" \
   "$([ -d "$EXP_DIR/home/Projects/Personal" ] && echo yes || echo no) $([ -d "$EXP_DIR/home/Projects/Smartertravel" ] && echo yes || echo no)"
-kdesc="$(render '{{ (includeTemplate "cdata/featureFlags/helpers/get" (dict "context" . "flag" "kamontat/directory") | fromJson).description }}')"
+kdesc="$(render '{{ (includeTemplate "cdata/featureFlags/helpers/getObj" (dict "context" . "flag" "kamontat/directory") | fromJson).description }}')"
 reset_home
 output="$(verify)"
 check "flags: kamontat/directory with its check under it" \
@@ -419,7 +484,7 @@ check "flags: config/directories has no checks" "yes" \
 reset_home && rm -r "$vhome/Projects/Personal"
 check_fails_on "~/Projects/Personal removed" "~/Projects/Personal is a directory;"
 output="$(verify)"
-check "removed: summary" "27 passed, 1 failed, 3 skipped" "$(summary_of "$output")"
+check "removed: summary" "30 passed, 1 failed, 3 skipped" "$(summary_of "$output")"
 reset_home && rm "$vhome/.local/share/kdf/directories.txt"
 check_fails_on "state file missing" \
   "~/.local/share/kdf/directories.txt lists Projects/Personal;~/.local/share/kdf/directories.txt lists Projects/Smartertravel;"
@@ -433,7 +498,7 @@ render_bin "$EXP_DIR/nodir" --override-data "$(flag_override kamontat/directory 
 script="$EXP_DIR/nodir/kdf-verify.sh"
 reset_home && rm -r "$vhome/Projects/Personal"
 output="$(verify)"
-check "kamontat/directory disabled, no folder: verified" "status 0: 26 passed, 0 failed, 3 skipped" \
+check "kamontat/directory disabled, no folder: verified" "status 0: 29 passed, 0 failed, 3 skipped" \
   "status $(status_of "$output"): $(summary_of "$output")"
 check "kamontat/directory disabled: listed, not checked" "-- kamontat/directory: $(flag_description kamontat/directory)|  disabled, not checked|" \
   "$(flag_block "$output" kamontat/directory)"
@@ -446,13 +511,13 @@ mkdir -p "$vhome/Projects/Smartertravel"
 check_fails_on "smartertravel/directory: folder there, not in the state file" \
   "~/.local/share/kdf/directories.txt lists Projects/Smartertravel;"
 echo 'Projects/Smartertravel  # flag: smartertravel/directory' >>"$vhome/.local/share/kdf/directories.txt"
-check_passes "smartertravel/directory: folder and line there" "28 passed, 0 failed, 3 skipped"
+check_passes "smartertravel/directory: folder and line there" "31 passed, 0 failed, 3 skipped"
 render_bin "$EXP_DIR/rootdir" --override-data "$(flag_override config/directories '{"settings":{"root":"src/kc.v2_x-y"}}')"
 script="$EXP_DIR/rootdir/kdf-verify.sh"
 check "rendered with another root: bash -n" "status=0" "$(bash -n "$script" 2>&1 && echo status=0)"
 reset_home && mkdir -p "$vhome/src/kc.v2_x-y/Personal" "$vhome/src/kc.v2_x-y/Smartertravel"
 edit "$vhome/.local/share/kdf/directories.txt" 's|^Projects/|src/kc.v2_x-y/|'
-check_passes "another root: the folder there" "28 passed, 0 failed, 3 skipped"
+check_passes "another root: the folder there" "31 passed, 0 failed, 3 skipped"
 script="$applied"
 
 log ""
@@ -463,8 +528,8 @@ dep_file="dependencies-$system.txt"
 [ "$system" = "brew" ] && dep_file="dependencies-$system.Brewfile"
 reset_home
 output="$(verify)"
-mdesc="$(render '{{ (includeTemplate "cdata/featureFlags/helpers/get" (dict "context" . "flag" "tools/mise") | fromJson).description }}')"
-ndesc="$(render '{{ (includeTemplate "cdata/featureFlags/helpers/get" (dict "context" . "flag" "tools/neovim") | fromJson).description }}')"
+mdesc="$(render '{{ (includeTemplate "cdata/featureFlags/helpers/getObj" (dict "context" . "flag" "tools/mise") | fromJson).description }}')"
+ndesc="$(render '{{ (includeTemplate "cdata/featureFlags/helpers/getObj" (dict "context" . "flag" "tools/neovim") | fromJson).description }}')"
 check "flags: tools/mise with its checks under it" \
   "-- tools/mise: $mdesc|  install method: $system|  PASS  mise is installed (PATH or a known location)|  PASS  mise --version|  PASS  ~/.local/share/kdf/$dep_file lists tools/mise|" \
   "$(sed -n '/^-- tools\/mise: /,/lists tools\/mise$/p' <<<"$output" | tr '\n' '|')"
@@ -497,7 +562,7 @@ render_bin "$EXP_DIR/notools" --override-data '{"_overrides":{"featureFlags":{"t
 script="$EXP_DIR/notools/kdf-verify.sh"
 reset_home && rm "$vhome/.local/share/kdf/$dep_file"
 output="$(verify PATH="$nopath")"
-check "both disabled, nothing installed: verified" "status 0: 21 passed, 0 failed, 3 skipped" \
+check "both disabled, nothing installed: verified" "status 0: 22 passed, 0 failed, 3 skipped" \
   "status $(status_of "$output"): $(summary_of "$output")"
 check "both disabled: listed, not checked" \
   "-- tools/mise: $(flag_description tools/mise)|  disabled, not checked|-- tools/neovim: $(flag_description tools/neovim)|  disabled, not checked|" \
@@ -517,6 +582,8 @@ check "tools/neovim with method mise, shell/zsh disabled: no zsh check" "0" \
   "$(grep -c 'interactive zsh' "$EXP_DIR/nvimmisenozsh/kdf-verify.sh")"
 check "tools/mise disabled: no mise check in the shell/zsh checks" "0 1" \
   "$(grep -c 'mise is active' "$EXP_DIR/notools/kdf-verify.sh") $(grep -c '^  kdf_check "mise is active (tools/mise)"' "$applied")"
+check "tools/mise, tools/neovim disabled: no tool alias check in the shell/zsh checks" "0 2" \
+  "$(grep -c -e 'aliases m, mr' -e 'alias v ' "$EXP_DIR/notools/kdf-verify.sh") $(grep -c -e '^  kdf_check "aliases m, mr (tools/mise)"' -e '^  kdf_check "alias v (tools/neovim)"' "$applied")"
 script="$applied"
 
 log ""

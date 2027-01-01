@@ -9,14 +9,14 @@
     Nothing for list choices, and for an off value (false, 0, "") that the map does not list.
   @throws when the key has no choices
   @example
-    {{ with includeTemplate "cdata/featureFlags/helpers/spec" (dict "context" . "flag" "tools/aws" "key" "value") }}
+    {{ with includeTemplate "cdata/featureFlags/helpers/getSpec" (dict "context" . "flag" "tools/aws" "key" "value") }}
       {{ fromJson . }}
     {{ end }}
 */ -}}
 
 {{- $flag := includeTemplate "cdata/featureFlags/internal/resolve" . | fromJson -}}
 {{- $key := get . "key" -}}
-{{- $usage := printf "cdata/featureFlags/helpers/spec: key must be \"value\" or \"settings.<setting>\" (feature flag %q)" $flag.name -}}
+{{- $usage := printf "cdata/featureFlags/helpers/getSpec: key must be \"value\" or \"settings.<setting>\" (feature flag %q)" $flag.name -}}
 {{- if or (not (kindIs "string" $key)) (not $key) -}}
   {{- fail $usage -}}
 {{- end -}}

@@ -1,4 +1,4 @@
-{{- $editor := includeTemplate "cdata/featureFlags/helpers/setting" (dict "context" . "flag" "vcs/git" "key" "editor" "type" "string") | fromJson -}}
+{{- $editor := includeTemplate "cdata/featureFlags/helpers/getSetting" (dict "context" . "flag" "vcs/git" "key" "editor" "type" "string") | fromJson -}}
 {{- /* no control character (newline, CR, NUL, tab, ...): one plain line that git and a shell read as given */ -}}
 {{- if or (not (trim $editor)) (regexMatch "[[:cntrl:]]" $editor) -}}
   {{- fail (printf "feature flag \"vcs/git\": setting \"editor\" must be a command on one line without control characters, got %q" $editor) -}}

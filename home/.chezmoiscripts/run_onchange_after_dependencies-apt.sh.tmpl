@@ -17,7 +17,7 @@
 
 set -euo pipefail
 
-## dependencies hash: {{ includeTemplate "cdata/dependencies/helpers/apt" (dict "context" .) | sha256sum }}
+## dependencies hash: {{ includeTemplate "cdata/dependencies/helpers/renderApt" (dict "context" .) | sha256sum }}
 packages=({{ range $i, $e := $list }}{{ if $i }} {{ end }}{{ $e.name | squote }}{{ end }})
 ## extrepo repositories the packages come from
 repos=({{ range $i, $e := $repos | uniq }}{{ if $i }} {{ end }}{{ $e | squote }}{{ end }})

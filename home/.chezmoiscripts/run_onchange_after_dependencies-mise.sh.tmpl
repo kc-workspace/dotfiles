@@ -15,14 +15,14 @@
 
 set -euo pipefail
 
-## dependencies hash: {{ includeTemplate "cdata/dependencies/helpers/mise" (dict "context" .) | sha256sum }}
+## dependencies hash: {{ includeTemplate "cdata/dependencies/helpers/renderMise" (dict "context" .) | sha256sum }}
 tools=({{ range $i, $e := $list }}{{ if $i }} {{ end }}{{ printf "%s@latest" $e.name | squote }}{{ end }})
 
 {{ includeTemplate "scripts/helpers/log" "dependencies-mise" }}
 
 ## PATH first, then where an installer puts it (brew on a fresh Mac: not on PATH yet)
 mise="$(command -v mise || true)"
-for candidate in {{ includeTemplate "cdata/dependencies/helpers/locations" (dict "command" "mise") }}; do
+for candidate in {{ includeTemplate "cdata/dependencies/helpers/getLocations" (dict "command" "mise") }}; do
   [ -n "$mise" ] || [ ! -x "$candidate" ] || mise="$candidate"
 done
 if [ -z "$mise" ]; then

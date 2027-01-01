@@ -67,9 +67,9 @@ if [ ! -e "$marker" ]; then
   exit 2
 fi
 
-platform={{ includeTemplate "cdata/settings/helpers/platform" (dict "context" .) | squote }}
-profile_name={{ includeTemplate "cdata/settings/helpers/profileName" (dict "context" .) | squote }}
-profile_variant={{ includeTemplate "cdata/settings/helpers/variant" (dict "context" .) | squote }}
+platform={{ includeTemplate "cdata/settings/helpers/getPlatform" (dict "context" .) | squote }}
+profile_name={{ includeTemplate "cdata/settings/helpers/getProfile" (dict "context" .) | squote }}
+profile_variant={{ includeTemplate "cdata/settings/helpers/getVariant" (dict "context" .) | squote }}
 config="${XDG_CONFIG_HOME:-$HOME/.config}/chezmoi/chezmoi.yaml"
 
 ## config_value <key>... - scalar at a path of nested block maps in the config (2 space indent,
@@ -135,13 +135,13 @@ expect "profile variant" KDF_VERIFY_EXPECT_PROFILE_VARIANT "$profile_variant"
 {{- $disabled := includeTemplate "cdata/featureFlags/helpers/list" (dict "context" . "enabled" false) | fromJson }}
 
 kdf_section "Feature flags ({{ len $enabled }} enabled, {{ len $disabled }} disabled)"
-{{ includeTemplate "cdata/featureFlags/helpers/verify" (dict "context" . "flag" "config/directories") }}
-{{ includeTemplate "cdata/featureFlags/helpers/verify" (dict "context" . "flag" "kamontat/directory") }}
-{{ includeTemplate "cdata/featureFlags/helpers/verify" (dict "context" . "flag" "shell/zsh") }}
-{{ includeTemplate "cdata/featureFlags/helpers/verify" (dict "context" . "flag" "smartertravel/directory") }}
-{{ includeTemplate "cdata/featureFlags/helpers/verify" (dict "context" . "flag" "tools/mise") }}
-{{ includeTemplate "cdata/featureFlags/helpers/verify" (dict "context" . "flag" "tools/neovim") }}
-{{ includeTemplate "cdata/featureFlags/helpers/verify" (dict "context" . "flag" "vcs/git") }}
+{{ includeTemplate "cdata/featureFlags/helpers/getVerifyFile" (dict "context" . "flag" "config/directories") }}
+{{ includeTemplate "cdata/featureFlags/helpers/getVerifyFile" (dict "context" . "flag" "kamontat/directory") }}
+{{ includeTemplate "cdata/featureFlags/helpers/getVerifyFile" (dict "context" . "flag" "shell/zsh") }}
+{{ includeTemplate "cdata/featureFlags/helpers/getVerifyFile" (dict "context" . "flag" "smartertravel/directory") }}
+{{ includeTemplate "cdata/featureFlags/helpers/getVerifyFile" (dict "context" . "flag" "tools/mise") }}
+{{ includeTemplate "cdata/featureFlags/helpers/getVerifyFile" (dict "context" . "flag" "tools/neovim") }}
+{{ includeTemplate "cdata/featureFlags/helpers/getVerifyFile" (dict "context" . "flag" "vcs/git") }}
 
 kdf_summary "apply verified" "apply verification FAILED"
 exit $?

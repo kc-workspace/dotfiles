@@ -9,17 +9,17 @@
     need int (until, repeat).
   @throws when `key` is missing, the definition has no such setting, or the value is not `type`
   @example
-    {{ $size := includeTemplate "cdata/featureFlags/helpers/setting"
+    {{ $size := includeTemplate "cdata/featureFlags/helpers/getSetting"
       (dict "context" . "flag" "shell/zsh" "key" "history.size" "type" "integer") | fromJson }}
   @example
-    {{ range includeTemplate "cdata/featureFlags/helpers/setting" (dict "context" . "flag" "shell/zsh" "key" "paths")
+    {{ range includeTemplate "cdata/featureFlags/helpers/getSetting" (dict "context" . "flag" "shell/zsh" "key" "paths")
       | fromJson }}...{{ end }}
 */ -}}
 
 {{- $flag := includeTemplate "cdata/featureFlags/internal/resolve" . | fromJson -}}
 {{- $key := get . "key" -}}
 {{- if or (not (kindIs "string" $key)) (not $key) -}}
-  {{- fail (printf "cdata/featureFlags/helpers/setting: key is required (a setting name of feature flag %q: %s)" $flag.name (keys $flag.settings | sortAlpha | join ", " | default "none")) -}}
+  {{- fail (printf "cdata/featureFlags/helpers/getSetting: key is required (a setting name of feature flag %q: %s)" $flag.name (keys $flag.settings | sortAlpha | join ", " | default "none")) -}}
 {{- end -}}
 {{- if not (hasKey $flag.settings $key) -}}
   {{- fail (printf "feature flag %q has no setting %q (defined: %s)" $flag.name $key (keys $flag.settings | sortAlpha | join ", " | default "none")) -}}
@@ -28,7 +28,7 @@
 {{- with get . "type" -}}
   {{- $type := get (dict "bool" "boolean" "int" "integer" "str" "string") (toString .) | default . -}}
   {{- if not (has $type (list "boolean" "integer" "string" "list" "map")) -}}
-    {{- fail (printf "cdata/featureFlags/helpers/setting: type must be boolean, integer, string, list or map (or bool, int, str), got %q" .) -}}
+    {{- fail (printf "cdata/featureFlags/helpers/getSetting: type must be boolean, integer, string, list or map (or bool, int, str), got %q" .) -}}
   {{- end -}}
   {{- $actual := includeTemplate "cdata/featureFlags/internal/typeOf" $value -}}
   {{- if ne $actual $type -}}

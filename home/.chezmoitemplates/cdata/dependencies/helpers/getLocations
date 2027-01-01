@@ -6,12 +6,12 @@
   @returns {text} shell words for a `for` loop: each path in single quotes, a path under the home as "$HOME"/'...'
   @throws when `command` is not "mise"
   @example
-    for candidate in {{ includeTemplate "cdata/dependencies/helpers/locations" (dict "command" "mise") }}; do ...
+    for candidate in {{ includeTemplate "cdata/dependencies/helpers/getLocations" (dict "command" "mise") }}; do ...
 */ -}}
 
 {{- $paths := dict "mise" (list "/opt/homebrew/bin/mise" "/usr/local/bin/mise" "/home/linuxbrew/.linuxbrew/bin/mise" "~/.local/bin/mise") -}}
 {{- if not (hasKey $paths (toString .command)) -}}
-  {{- fail (printf "cdata/dependencies/helpers/locations: no known locations for command %q (known: %s)" (toString .command) (keys $paths | sortAlpha | join ", ")) -}}
+  {{- fail (printf "cdata/dependencies/helpers/getLocations: no known locations for command %q (known: %s)" (toString .command) (keys $paths | sortAlpha | join ", ")) -}}
 {{- end -}}
 {{- $words := list -}}
 {{- range get $paths .command -}}

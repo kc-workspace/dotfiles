@@ -1,0 +1,20 @@
+{{- /*
+  Content file of a feature flag, only while the flag is disabled: helpers/getFile then, nothing while it is enabled.
+
+  @param {map} context - the chezmoi template data (`.`)
+  @param {string} flag - flag name, `<namespace>/<name>` ("shell/zsh")
+  @param {string} name - file name, without directory or extension ("general-history")
+  @param {bool} [optional] - true: render nothing instead of failing when no file matches
+  @returns {text} the file text as is (no fromJson), or nothing while the flag is enabled
+  @throws as helpers/getFile does (the name is checked in both states)
+  @see cdata/featureFlags/helpers/getFile
+  @see cdata/featureFlags/helpers/getEnabledFile
+  @example
+    {{ includeTemplate "cdata/featureFlags/helpers/getDisabledFile"
+      (dict "context" . "flag" "shell/zsh" "name" "general-history") }}
+*/ -}}
+
+{{- $file := includeTemplate "cdata/featureFlags/helpers/getFile" . -}}
+{{- if includeTemplate "cdata/featureFlags/helpers/isDisabled" . | fromJson -}}
+  {{- $file -}}
+{{- end -}}

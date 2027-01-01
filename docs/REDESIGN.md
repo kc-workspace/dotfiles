@@ -208,21 +208,23 @@ Resolution for flag `F` (built: `home/.chezmoitemplates/cdata/featureFlags/`, te
    too).
 
 Templates read flags only through the helpers (all take `(dict "context" . "flag" "<flag>")`;
-all but `content` return JSON, so pipe to `fromJson`):
+all but the `get*File` helpers return JSON, so pipe to `fromJson`):
 
 | Helper | Returns |
 |---|---|
-| `cdata/featureFlags/helpers/get` | `{name, description, enabled, value, settings, requires, spec}` |
+| `cdata/featureFlags/helpers/getObj` | `{name, description, enabled, value, settings, requires, spec}` |
 | `cdata/featureFlags/helpers/isEnabled` | `true` / `false` |
-| `cdata/featureFlags/helpers/value` | the value |
-| `cdata/featureFlags/helpers/setting` (`"key" "<key>"`, optional `"type" "boolean\|integer\|string\|list\|map"`, or `bool\|int\|str`) | one setting by setting name (`history.size`); a list stays a list; fails on another type when `type` is given |
-| `cdata/featureFlags/helpers/spec` (`"key" "value"` or `"key" "settings.<setting name>"`) | fixed data of the current choice of map choices; nothing for list choices or an off value ([Flag spec](#flag-spec)) |
-| `cdata/featureFlags/helpers/content` (`"name" "<file without extension>"`) | plain text of a content file of the flag; nothing while the flag is disabled |
+| `cdata/featureFlags/helpers/isDisabled` | `true` / `false` (the opposite of `isEnabled`) |
+| `cdata/featureFlags/helpers/getVal` | the value |
+| `cdata/featureFlags/helpers/getSetting` (`"key" "<key>"`, optional `"type" "boolean\|integer\|string\|list\|map"`, or `bool\|int\|str`) | one setting by setting name (`history.size`); a list stays a list; fails on another type when `type` is given |
+| `cdata/featureFlags/helpers/getSpec` (`"key" "value"` or `"key" "settings.<setting name>"`) | fixed data of the current choice of map choices; nothing for list choices or an off value ([Flag spec](#flag-spec)) |
+| `cdata/featureFlags/helpers/getFile` (`"name" "<file without extension>"`) | plain text of a content file of the flag, whether the flag is enabled or not |
+| `cdata/featureFlags/helpers/getEnabledFile`, `getDisabledFile` (same keys as `getFile`) | `getFile`, but nothing while the flag is disabled (enabled) |
 
 Integers come back as `int64`; sprig functions that need `int` (`until`, `repeat`) take `(int $n)`.
 
 Only the `internal/` templates read the raw layers; managed templates go through `helpers/`.
-`cdata/featureFlags/helpers/validateAll` checks every flag name in `_definitions` (naming rules
+`cdata/featureFlags/helpers/validate` checks every flag name in `_definitions` (naming rules
 above) and every `featureFlags` entry of every layer, active or not (name is defined, value /
 settings rules). `.chezmoiignore` calls it once per command, so a
 misspelled flag name in any layer fails `apply` / `diff` / `status` / `managed`.
@@ -244,13 +246,14 @@ home/.featureFlags/shell/zsh/cleanup-compinit.tmpl
 
 The flag directory is flat: files are grouped by a name prefix, not by sub-directories.
 
-`content` looks for `<name>.tmpl` (rendered with the root data as `.`), then `<name>.txt`, then
+`getFile` looks for `<name>.tmpl` (rendered with the root data as `.`), then `<name>.txt`, then
 `<name>` (both included as is). It fails when no file matches, when the flag is not defined and
 when the name has a directory or an extension. A target file is assembled from the content of one or
 more flags, in a fixed order: `home/dot_zshrc.tmpl` lists the parts of `shell/zsh`, and a later
 flag adds its own part from its own directory. Zsh code that reacts to another flag stays a part of
-`shell/zsh`, read in its own `if` block for that flag: `tools-mise` (`mise activate zsh`) only
-while `tools/mise` is enabled. `home/dot_gitconfig.tmpl` has one block per flag
+`shell/zsh`, read in its own `if` block for that flag: `tools-mise` (`mise activate zsh`, aliases
+`m`, `mr`) only while `tools/mise` is enabled, `tools-neovim` (alias `v`) only while `tools/neovim`
+is enabled. `home/dot_gitconfig.tmpl` has one block per flag
 (`vcs/git` today), each rendered only while its flag is enabled, so a later flag of another
 namespace (a group flag such as `kamontat/git`, a user identity) works alone or next to `vcs/git`.
 
@@ -261,9 +264,9 @@ Not built: `conflicts`; encrypted content (`.age`) and 1Password references
 
 Built in `home/.chezmoitemplates/cdata/featureFlags/` (`internal/definition`,
 `definitionSettings`, `validateChoices`, `choicesAllow`, the checks in `validate` and
-`validateSettings`, and `helpers/spec`), tested by `tests/source/02-feature-flags.sh`; first user:
+`validateSettings`, and `helpers/getSpec`), tested by `tests/source/02-feature-flags.sh`; first user:
 `shell/zsh`: `keymap` has map choices (each keymap with its `bindkey` option, read by
-`general-bind.tmpl` through `helpers/spec`), `title.mode` list choices.
+`general-bind.tmpl` through `helpers/getSpec`), `title.mode` list choices.
 
 `spec` declares the flag value and every flag setting: its type, its default and, optionally,
 its choices. Like `description` and `requires`, it lives only in `_definitions`: layers set
@@ -332,9 +335,9 @@ _definitions:
     data.
 - Rendering fails, naming the flag, the layer and the allowed values, when a layer sets a value or
   a setting of another type or outside its choices. The defaults are checked the same way.
-- Templates read the data of the chosen value with `cdata/featureFlags/helpers/spec`
+- Templates read the data of the chosen value with `cdata/featureFlags/helpers/getSpec`
   (`"key" "value"` or `"key" "settings.<setting name>"`): the map value of the current choice, or
-  nothing for list choices (and for an off value). `helpers/get` returns the spec as `spec`.
+  nothing for list choices (and for an off value). `helpers/getObj` returns the spec as `spec`.
 - Empty choices (`[]` or `{}`) fail. An off value in `spec.value.choices` (`0`, `""`) fails,
   also as a map key (YAML `false:` and `0:` become the keys `"false"` and `"0"`). A `bool` value
   or setting has no choices.
@@ -354,10 +357,10 @@ Same layers and the same merge as flags. Built in `home/.chezmoitemplates/cdata/
 
 | Helper | Returns |
 |---|---|
-| `cdata/settings/helpers/platform` | plain string, e.g. `linux/alpine` |
-| `cdata/settings/helpers/profileName` | plain string, e.g. `docker` |
-| `cdata/settings/helpers/variant` | plain string, e.g. `lite` |
-| `cdata/settings/helpers/get` (`"key" "a.b"` or a list of keys, optional `"default"`) | JSON of `settings.<key>` merged over `_base` < `_dynamic.<platform>.<name>` < `<name>/<variant>` < `_overrides`; fails when no layer sets it and no default is given |
+| `cdata/settings/helpers/getPlatform` | plain string, e.g. `linux/alpine` |
+| `cdata/settings/helpers/getProfile` | plain string, e.g. `docker` |
+| `cdata/settings/helpers/getVariant` | plain string, e.g. `lite` |
+| `cdata/settings/helpers/getVal` (`"key" "a.b"` or a list of keys, optional `"default"`) | JSON of `settings.<key>` merged over `_base` < `_dynamic.<platform>.<name>` < `<name>/<variant>` < `_overrides`; fails when no layer sets it and no default is given |
 
 `platform`, `profile.name` and `profile.variant` select the `_dynamic` layers, so they are read
 from `_overrides.settings` (saved by `chezmoi init`) and cannot be set by `_base` or `_dynamic`.
@@ -384,7 +387,7 @@ variant decides them (see [Secrets](#secrets)).
 
 **Built for `tools/*`** (`tools/mise`, `tools/neovim`; tested by `tests/source/11-installs.sh`):
 `_definitions.platforms.<platform>.installers` (`home/.chezmoidata/_definitions/platforms.yaml`),
-the method pick and its checks (`cdata/dependencies/helpers/method`), one state file and one script
+the method pick and its checks (`cdata/dependencies/helpers/getMethod`), one state file and one script
 per installer for brew, apt, apk and mise (`cdata/dependencies/helpers/<installer>`). Not built:
 `apps/*`, `packages/*` and the zinit installer, each with its first flag. Replaces the v1 lists
 per package manager (`dependencies.<manager>.flags.<flag>`) and problem 6: one flag per thing to
@@ -495,10 +498,10 @@ never upgrade or remove.
 - `excludePlatforms` is a non-empty list of platform names, each a key of `_definitions.platforms`
   (`linux/alpine`, not `alpine`; an empty list is malformed, like empty choices: drop both
   keys instead); `excludeReason` is a non-empty string. Each needs the other.
-  Checked for every install flag, enabled or not, by `validateAll` (and whenever the flag is
+  Checked for every install flag, enabled or not, by `helpers/validate` (and whenever the flag is
   resolved); the error names the flag, the method and the known platforms.
 - On an excluded platform, `true` skips the method and naming it fails with the reason
-  (`cdata/dependencies/helpers/method`).
+  (`cdata/dependencies/helpers/getMethod`).
 
 `tools/mise` is installed with brew (darwin), apk (alpine, community repository) and apt on
 debian / ubuntu. mise is not in the Debian or Ubuntu archive: the documented apt install
@@ -513,7 +516,7 @@ an installer of the platform and would need its own update path; the Ubuntu-only
 enabled: `eval "$(mise activate zsh)"`, the form mise documents for `~/.zshrc`
 (<https://mise.jdx.dev/cli/activate.html>), so the tools of the flags with method `mise` are on
 `PATH` in an interactive zsh. mise is found like the install script finds it: the first
-executable file on `PATH` (as `command -v`), then `cdata/dependencies/helpers/locations`; while it
+executable file on `PATH` (as `command -v`), then `cdata/dependencies/helpers/getLocations`; while it
 is not installed the block does nothing.
 
 Why activation and not shims (`mise activate zsh --shims`): `~/.zshrc` runs only in interactive
@@ -606,7 +609,7 @@ Rules (also in AGENTS.md, "Scripts"):
 ```text
 home/
   .chezmoi.yaml.tmpl       # prompts, saves platform / profile.name / profile.variant
-  .chezmoiignore           # host guard; calls validateAll (disabled flags: abortEmpty)
+  .chezmoiignore           # host guard; calls validate (disabled flags: abortEmpty)
   .chezmoidata/
     _definitions/
       profiles.yaml        # names, variants, default variant
@@ -750,7 +753,7 @@ The supported combinations are exactly the keys under `_dynamic.<platform>`, so 
 generated from data.
 
 Built so far, all run by CI through the two suites: the schema rows that apply to the built model
-(`validateAll`, the layer check of the config template) and one render of every defined flag for
+(`helpers/validate`, the layer check of the config template) and one render of every defined flag for
 every `_dynamic` layer combination (`tests/source/05-data-resolves.sh`). The suites run twice in
 each job: without the host guard marker (the guard holds on the runner) and, for the source suite,
 again after the job created it (the apply path). Not built: the generated on / off matrix per flag.

@@ -1,6 +1,37 @@
+{{- $aliases := includeTemplate "cdata/featureFlags/helpers/getSetting" (dict "context" . "flag" "shell/zsh" "key" "aliases" "type" "map") | fromJson -}}
+{{- /*
+  Every alias comes from settings.aliases (spec default: c, e), in key order. An empty command
+  renders nothing (never `alias x=''`). The tools-* parts render later, so their aliases (m, mr,
+  v) win over a key with the same name while they render (tools-mise: only when mise was found).
+  A name is written bare when it has only letters, digits and _ . @ % + , : / -, else in single
+  quotes; the command is always in single quotes, each ' written as '\''.
+  Refused names: empty; =, a quote (' " `), a backslash, whitespace (Unicode too), a control or
+  format (invisible) character; a zsh reserved word, [ or [[: aliases expand in the rest of
+  ~/.zshrc too, so those would break its syntax or its tests. The reserved words are the list of
+  the zsh manual (Shell Grammar, Reserved Words; zsh 5.9: zsh -fc 'print -l ${(k)reswords}').
+*/ -}}
+{{- $reserved := list "!" "[[" "{" "}" "case" "coproc" "declare" "do" "done" "elif" "else" "end" "esac" "export" "fi" "float" "for" "foreach" "function" "if" "integer" "local" "nocorrect" "readonly" "repeat" "select" "then" "time" "typeset" "until" "while" "[" -}}
 {{- includeTemplate "zshrc/helpers/h2" "Zsh alias" }}
+{{- $lines := list }}
+{{- range $name := keys $aliases | sortAlpha }}
+{{- $command := get $aliases $name | toString }}
+{{- if not (regexMatch "^[^=\\s\\p{Cc}\\p{Cf}\\p{Z}'\"`\\\\]+$" $name) }}
+{{- fail (printf "feature flag \"shell/zsh\": setting \"aliases\": %q is not a valid zsh alias name (not empty; no =, quote, backtick, backslash, whitespace, control or invisible character)" $name) }}
+{{- end }}
+{{- if has $name $reserved }}
+{{- fail (printf "feature flag \"shell/zsh\": setting \"aliases\": %q is a zsh reserved word (or [, [[): as an alias it would break the rest of ~/.zshrc" $name) }}
+{{- end }}
+{{- $word := $name }}
+{{- if not (regexMatch "^[A-Za-z0-9_.@%+,:/-]+$" $name) }}{{ $word = printf "'%s'" $name }}{{ end }}
+{{- if $command }}
+{{- $lines = append $lines (printf "alias -- %s=%s" $word ($command | replace "'" "'\\''" | printf "'%s'")) }}
+{{- end }}
+{{- end }}
+{{- if $lines }}
 
-## generic aliases
-alias c="clear"
-alias e="exit"
+## shell/zsh settings.aliases, in key order
+{{- range $lines }}
+{{ . }}
+{{- end }}
+{{- end }}
 

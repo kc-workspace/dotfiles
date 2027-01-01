@@ -14,7 +14,7 @@
 
 set -euo pipefail
 
-## dependencies hash: {{ includeTemplate "cdata/dependencies/helpers/apk" (dict "context" .) | sha256sum }}
+## dependencies hash: {{ includeTemplate "cdata/dependencies/helpers/renderApk" (dict "context" .) | sha256sum }}
 packages=({{ range $i, $e := $list }}{{ if $i }} {{ end }}{{ $e.name | squote }}{{ end }})
 
 {{ includeTemplate "scripts/helpers/log" "dependencies-apk" }}

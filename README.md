@@ -271,8 +271,53 @@ Core zsh config: `~/.zshrc` with env, `PATH`, history, aliases, key bindings, co
 terminal title. No plugins. Runs `mise activate zsh` while `tools/mise` is enabled. Enabled on
 every profile.
 
+Aliases: those of the setting `aliases` (default `c` for `clear`, `e` for `exit`); `m` (`mise`)
+and `mr` (`mise task run`) while `tools/mise` is enabled and mise is found; `v` (`nvim`) while
+`tools/neovim` is enabled.
+
 Flag settings:
 
+- `aliases`: alias name to command (default `c: clear`, `e: exit`), in name order. The command is
+  written as given, in single quotes; an empty command adds nothing.
+  These names fail the render:
+  - an empty name, or one with `=`, a quote (`'`, `"`), a backtick, a backslash, whitespace
+    (Unicode too, such as U+00A0), or a control or invisible (format) character;
+  - a dot: a map key cannot have one (flag setting rule), so `..` cannot be an alias;
+  - a zsh reserved word (`!`, `[[`, `{`, `}`, `case`, `coproc`, `declare`, `do`, `done`, `elif`,
+    `else`, `end`, `esac`, `export`, `fi`, `float`, `for`, `foreach`, `function`, `if`,
+    `integer`, `local`, `nocorrect`, `readonly`, `repeat`, `select`, `then`, `time`, `typeset`,
+    `until`, `while`) or `[`: it would break the lines of `~/.zshrc` after it.
+
+  The tool aliases come later in `~/.zshrc`, so they win over a name of theirs: `m`, `mr` while
+  `tools/mise` is enabled and mise is found, `v` while `tools/neovim` is enabled.
+  A data layer that sets `aliases` replaces the whole map, the default included, so it repeats `c`
+  and `e` to keep them; inside one data layer the maps merge. Keep `c`, `e` and add `ll`:
+
+  ```yaml
+  _base:
+    featureFlags:
+      shell/zsh:
+        settings:
+          aliases:
+            c: clear
+            e: exit
+            ll: ls -l
+  ```
+
+  Drop `e`: leave it out, or set it to `""`:
+
+  ```yaml
+  _base:
+    featureFlags:
+      shell/zsh:
+        settings:
+          aliases:
+            c: clear
+            e: ""
+  ```
+
+  An alias applies to the lines of `~/.zshrc` after it too, so a name that one of them runs
+  (`unset`, `eval`) changes what it does.
 - `debug.trace`: `set -x` first in `~/.zshrc`: `none`, `comment` (default, commented out) or
   `enable`.
 - `debug.profile`: `zmodload zsh/zprof` first and `zprof` last: `none`, `comment` (default) or
@@ -332,14 +377,16 @@ Install flag for [mise](https://mise.jdx.dev), the tool version manager. Also th
 dependencies installer of other install flags. Enabled on every profile except `docker/none`.
 
 Install methods: `true`, `brew` (darwin), `apt` (ubuntu, debian, through `extrepo`) or `apk`
-(alpine). No flag settings.
+(alpine). No flag settings. With `shell/zsh`: `mise activate zsh` and the aliases `m`, `mr` in
+`~/.zshrc`.
 
 #### tools/neovim
 
 Install flag for [Neovim](https://neovim.io) (`nvim`). Enabled on every profile except
 `docker/none`.
 
-Install methods: `true`, `brew`, `apt`, `apk` or `mise` (not on alpine). No flag settings.
+Install methods: `true`, `brew`, `apt`, `apk` or `mise` (not on alpine). No flag settings. With
+`shell/zsh`: the alias `v` in `~/.zshrc`.
 
 #### Not built yet
 

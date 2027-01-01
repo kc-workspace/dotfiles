@@ -13,7 +13,7 @@
   @see cdata/featureFlags/internal/definition
   @see cdata/featureFlags/internal/validate
   @example
-    {{ includeTemplate "cdata/featureFlags/helpers/validateAll" (dict "context" .) }}
+    {{ includeTemplate "cdata/featureFlags/helpers/validate" (dict "context" .) }}
 */ -}}
 
 {{- if or (not (kindIs "map" .)) (not (kindIs "map" (get . "context"))) -}}

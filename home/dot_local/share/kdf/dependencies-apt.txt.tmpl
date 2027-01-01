@@ -5,7 +5,7 @@
   State file of the apt script (AGENTS.md, Scripts): chezmoi diff shows changes as +/- lines.
   abortEmpty while no flag uses apt: no file, and chezmoi removes an old one.
 */}}
-{{- $packages := includeTemplate "cdata/dependencies/helpers/apt" (dict "context" .) }}
+{{- $packages := includeTemplate "cdata/dependencies/helpers/renderApt" (dict "context" .) }}
 {{- if not $packages }}{{ abortEmpty }}{{ end }}
 
 {{ $packages | trimSuffix "\n" }}

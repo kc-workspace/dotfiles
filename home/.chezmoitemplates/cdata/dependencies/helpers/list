@@ -1,19 +1,20 @@
 {{- /*
   What one installer installs: the enabled tools/*, apps/* and packages/* flags whose install method
-  (cdata/dependencies/helpers/method) is that installer, with their package.
+  (cdata/dependencies/helpers/getMethod) is that installer, with their package.
 
   @remarks
     A fixed order (tools/mise, then tools/neovim): one explicit block per flag, never a loop over the flag list; a new
     install flag adds its own block here. The package comes from the flag's spec.value.choices data for the method: a
     string is the package name; a map has `name`, for apt also `extrepo` (the extrepo repository to enable first), and
-    `excludePlatforms` / `excludeReason` (read by helpers/method).
+    `excludePlatforms` / `excludeReason` (read by helpers/getMethod). Objects, not names: an exception to the `list`
+    naming rule (AGENTS.md, Templates), since each package needs its flag.
   @param {map} context - the chezmoi template data (`.`)
   @param {string} installer - the installer name ("apk", "brew")
   @returns {json} [{"flag": "tools/neovim", "name": "neovim", "extrepo": ""}, ...]: pipe to fromJson. An empty list
     when no enabled flag uses the installer (then no state file and no script).
   @throws when `installer` is missing, on other choices data, and on a package name outside letters, digits and
     `+ . _ @ / -`
-  @see cdata/dependencies/helpers/method
+  @see cdata/dependencies/helpers/getMethod
   @example
     {{ range includeTemplate "cdata/dependencies/helpers/list" (dict "context" . "installer" "apk") | fromJson }}
       {{ .name }}
@@ -27,19 +28,19 @@
 {{- end -}}
 {{- $flags := list -}}
 {{- $mise := dict "context" $context "flag" "tools/mise" -}}
-{{- if eq (includeTemplate "cdata/dependencies/helpers/method" $mise | fromJson) $installer -}}
+{{- if eq (includeTemplate "cdata/dependencies/helpers/getMethod" $mise | fromJson) $installer -}}
   {{- $flags = append $flags "tools/mise" -}}
 {{- end -}}
 {{- $neovim := dict "context" $context "flag" "tools/neovim" -}}
-{{- if eq (includeTemplate "cdata/dependencies/helpers/method" $neovim | fromJson) $installer -}}
+{{- if eq (includeTemplate "cdata/dependencies/helpers/getMethod" $neovim | fromJson) $installer -}}
   {{- $flags = append $flags "tools/neovim" -}}
 {{- end -}}
 
 {{- $list := list -}}
 {{- range $flags -}}
   {{- $where := printf "feature flag %q (_definitions.featureFlags.%s.spec.value.choices.%s)" . . $installer -}}
-  {{- /* the data of the method, not of the value: a value true has none (helpers/spec) */ -}}
-  {{- $spec := (includeTemplate "cdata/featureFlags/helpers/get" (dict "context" $context "flag" .) | fromJson).spec -}}
+  {{- /* the data of the method, not of the value: a value true has none (helpers/getSpec) */ -}}
+  {{- $spec := (includeTemplate "cdata/featureFlags/helpers/getObj" (dict "context" $context "flag" .) | fromJson).spec -}}
   {{- $data := get $spec.value.choices $installer -}}
   {{- $name := "" -}}
   {{- $extrepo := "" -}}

@@ -1,9 +1,9 @@
 ## tools/neovim checks of kdf-verify.sh (home/dot_local/bin/executable_kdf-verify.sh.tmpl):
 ## included while the flag is enabled; report helpers from ~/.local/bin/.kdf-utils/report.sh.
-## The install method was filled in at apply time (cdata/dependencies/helpers/method); the apply
+## The install method was filled in at apply time (cdata/dependencies/helpers/getMethod); the apply
 ## script of that installer installs nvim (home/.chezmoiscripts/run_onchange_after_dependencies-*).
 
-{{ $method := includeTemplate "cdata/dependencies/helpers/method" (dict "context" . "flag" "tools/neovim") | fromJson -}}
+{{ $method := includeTemplate "cdata/dependencies/helpers/getMethod" (dict "context" . "flag" "tools/neovim") | fromJson -}}
 {{- $file := printf "dependencies-%s.%s" $method (get (dict "brew" "Brewfile" "mise" "toml") $method | default "txt") -}}
 nvim_method={{ $method | squote }}
 nvim_state="$HOME/.local/share/kdf/{{ $file }}"
@@ -12,7 +12,7 @@ kdf_note "install method: $nvim_method"
 {{ if eq $method "mise" -}}
 ## mise: PATH first, then where an installer puts it (like the apply script dependencies-mise)
 nvim_mise="$(command -v mise || true)"
-for nvim_candidate in {{ includeTemplate "cdata/dependencies/helpers/locations" (dict "command" "mise") }}; do
+for nvim_candidate in {{ includeTemplate "cdata/dependencies/helpers/getLocations" (dict "command" "mise") }}; do
   [ -n "$nvim_mise" ] || [ ! -x "$nvim_candidate" ] || nvim_mise="$nvim_candidate"
 done
 ## nvim_mise_run <args...> - mise from / : only the global config, not the mise config of a

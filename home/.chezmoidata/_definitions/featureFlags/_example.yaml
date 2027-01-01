@@ -70,7 +70,7 @@
 #             type: int
 #             default: 1
 #             choices: [0, 1, 2]
-#           ## map (str only): each choice carries data, read with helpers/spec; `{}` for none
+#           ## map (str only): each choice carries data, read with helpers/getSpec; `{}` for none
 #           keymap:
 #             type: str
 #             default: auto
