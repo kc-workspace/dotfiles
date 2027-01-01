@@ -2,17 +2,17 @@ _definitions:
   featureFlags:
     ## --- vcs ----------------------------------------------------------------
     vcs/git:
-      description: Plain git settings (~/.gitconfig); no identity, signing, credentials or includes
+      description: Plain git settings (~/.gitconfig), no identity or signing
       spec:
         value:
           type: bool
           default: false
         settings:
-          ## core.editor: the command git starts to edit a message ("code --wait")
+          ## core.editor ("code --wait")
           editor:
             type: str
             default: vim
-          ## init.defaultBranch: the first branch of `git init`
+          ## init.defaultBranch
           defaultBranch:
             type: str
             default: main

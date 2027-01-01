@@ -129,8 +129,9 @@ docker buildx bake --file docker/docker-bake.hcl alpine --set alpine.platform=li
 ### home/: the source directory
 
 - `.chezmoi.yaml.tmpl`: the config template. Host guard, then the init answers.
-- `.chezmoiignore`: host guard (`**` without the sandbox marker), managed targets of disabled
-  flags, `validateAll`.
+- `.chezmoiignore`: host guard (`**` without the sandbox marker), `validateAll`. A managed
+  target of a disabled flag is not ignored here: its template calls `abortEmpty` (see
+  [Add a feature flag](#add-a-feature-flag)).
 - `dot_zshrc.tmpl`: `~/.zshrc` (`shell/zsh`), built from flag content.
 - `dot_gitconfig.tmpl`: `~/.gitconfig` (`vcs/git`).
 - `dot_local/bin/executable_kdf-verify.sh.tmpl`: the kdf command `kdf-verify.sh`.
@@ -164,6 +165,8 @@ docker buildx bake --file docker/docker-bake.hcl alpine --set alpine.platform=li
     dependencies installer (`brew`, `apt`, `apk`, `mise`).
   - `cdata/*/internal/`: internal templates. Only these and `validateAll` read data layers.
   - `zshrc/helpers/`: `h1`, `h2`, `h3` headings of `~/.zshrc`.
+  - `scripts/helpers/log`: the `log` function of a chezmoi script; every step prints
+    `[kdf <script>] <message>`.
 
 ## Data model
 
@@ -434,13 +437,16 @@ The `mise` dependencies script looks for `mise` on `PATH`, then in the Homebrew 
 
 1. Add its flag definition to `home/.chezmoidata/_definitions/featureFlags/<namespace>.yaml`:
    description and a flag spec: the flag value and every flag setting with its type and default,
-   choices where a choice has named values.
+   choices where a choice has named values. `_example.yaml` next to it shows every form, all
+   commented out.
 2. Enable it in `_base.yaml` or `dynamic/<platform>.yaml`.
 3. Put its flag content in `home/.featureFlags/<namespace>/<name>/`, files grouped by prefix
    (`general-alias.tmpl`). Add the managed target under the source directory, reading the feature
    flag through template helpers.
-4. Ignore the managed target while it is a disabled flag: a line in the sandbox-marker branch of
-   `home/.chezmoiignore`.
+4. Render the managed target empty while it is a disabled flag: `{{ abortEmpty }}` at the top of
+   its template, so chezmoi writes no file, removes an existing one and does not run a script
+   (`tests/chezmoi/14-abort-empty.sh`). Only when `abortEmpty` cannot do it (a folder, a target
+   that must stay as it is), add a line in the sandbox-marker branch of `home/.chezmoiignore`.
 5. Add tests to the source suite (see `04-shell-zsh.sh`).
 6. Add its line to `home/dot_local/bin/executable_kdf-verify.sh.tmpl`, in flag name order:
    `{{ includeTemplate "cdata/featureFlags/helpers/verify" (dict "context" . "flag" "<flag>") }}`.
@@ -461,7 +467,7 @@ The `mise` dependencies script looks for `mise` on `PATH`, then in the Homebrew 
 - New dependencies installer:
   - template helper `cdata/dependencies/helpers/<dependencies installer>`, script state file,
     dependencies script;
-  - `.chezmoiignore` lines;
+  - `abortEmpty` in both templates while no enabled flag uses it;
   - keep the dependencies script order.
 - Project folder flag:
   - `requires: [config/directories]`, flag settings `name` and `shortName`;

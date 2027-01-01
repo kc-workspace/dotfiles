@@ -4,15 +4,13 @@ _base:
       value: true
     vcs/git:
       value: true
-    ## project folders: both on by default; minimal variants of linux and docker none turn
-    ## them off in dynamic/<platform>.yaml
+    ## project folders: off for minimal and docker/none (dynamic/<platform>.yaml)
     kamontat/directory:
       value: true
     smartertravel/directory:
       value: true
-    ## installs (tools/*): true picks the first installer of the platform the flag supports
-    ## (brew on darwin, apt on debian / ubuntu, apk on alpine); docker none turns them off in
-    ## dynamic/<platform>.yaml (none installs nothing)
+    ## installs: true picks the platform's first installer (brew, apt or apk); off for
+    ## docker/none (dynamic/<platform>.yaml)
     tools/mise:
       value: true
     tools/neovim:

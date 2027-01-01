@@ -1,19 +1,11 @@
 {{- $flag := dict "context" . "flag" "shell/zsh" -}}
-{{- $trace := includeTemplate "cdata/featureFlags/helpers/setting" (merge (dict "key" "debug.trace" "type" "string") $flag) | fromJson -}}
-{{- $profile := includeTemplate "cdata/featureFlags/helpers/setting" (merge (dict "key" "debug.profile" "type" "string") $flag) | fromJson -}}
+{{- $trace := includeTemplate "cdata/featureFlags/helpers/spec" (merge (dict "key" "settings.debug.trace") $flag) | fromJson -}}
+{{- $profile := includeTemplate "cdata/featureFlags/helpers/spec" (merge (dict "key" "settings.debug.profile") $flag) | fromJson -}}
 {{- /*
-  The first lines of ~/.zshrc, after the header. The choices of debug.trace and debug.profile
-  (_definitions) are none (no line), comment (`# ` before the line) and enable (the line as is).
-  Renders nothing when both are none; otherwise a blank line, then the lines.
+  The first lines of ~/.zshrc, after the header: the `start` line of the current choice of
+  debug.trace, then of debug.profile (the data of each choice, _definitions; none has no line).
+  Renders nothing when neither has one; otherwise a blank line, then the lines.
 */ -}}
-{{- $comment := dict "none" "" "comment" "# " "enable" "" -}}
-{{- $lines := list -}}
-{{- if ne $trace "none" -}}
-  {{- $lines = append $lines (printf "%sset -x ## Enabled debug mode" (get $comment $trace)) -}}
-{{- end -}}
-{{- if ne $profile "none" -}}
-  {{- $lines = append $lines (printf "%szmodload zsh/zprof" (get $comment $profile)) -}}
-{{- end -}}
-{{- if $lines -}}
-  {{- printf "\n\n%s" (join "\n" $lines) -}}
+{{- with compact (list (get $trace "start") (get $profile "start")) -}}
+  {{- printf "\n\n%s" (join "\n" .) -}}
 {{- end -}}

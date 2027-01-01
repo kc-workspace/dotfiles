@@ -295,7 +295,7 @@ Flag settings:
   line commented out) or `enable`.
 - `debug.profile`: `zmodload zsh/zprof` at the top and `zprof` at the end of `~/.zshrc`: `none`,
   `comment` (default) or `enable`. With either one `enable`, `kdf-verify.sh` skips the checks
-  that run zsh.
+  that run zsh. Each choice of both carries its lines in the flag spec (map `choices`).
 - `keymap`: `auto` (default, zsh decides), `emacs` or `vi`.
 - `history.shared`: share history between running shells (default `true`).
 - `history.size`: lines kept (default `1000`).
@@ -383,23 +383,27 @@ chezmoi state delete-bucket --bucket=entryState   # every run_onchange_ chezmoi 
 
 Reference: <https://www.chezmoi.io/user-guide/use-scripts-to-perform-actions/>
 
-### Disabling a feature flag leaves its managed targets
+### Disabling a feature flag removes its files, also ones you wrote
 
-A disabled flag's managed targets are ignored, not removed: applied files and folders stay.
+A disabled flag's managed target renders empty (`abortEmpty`), so `apply` removes the file:
+`~/.zshrc` while `shell/zsh` is disabled, `~/.gitconfig` while no flag that writes it is enabled,
+and the script state file of an unused dependencies installer. chezmoi removes the file even when
+it did not write it. Folders stay (the project folders of the `<group>/directory` flags).
 
-Workaround: delete them by hand.
+Workaround: run `chezmoi diff` before `apply` (a removed file shows as `deleted file`), and copy
+a file you want to keep first.
 
-Reference: <https://www.chezmoi.io/reference/special-files/chezmoiignore/>
+Reference: <https://www.chezmoi.io/reference/templates/functions/abortEmpty/>
 
 ### Unused dependencies installer uninstalls nothing
 
-When no enabled flag uses a dependencies installer any more, its packages stay installed and its
-script state file stays as the last record.
+When no enabled flag uses a dependencies installer any more, its packages stay installed, and
+`apply` removes its script state file (`abortEmpty`), the last record of them.
 
-Workaround: delete the script state file, then remove each package it lists.
+Workaround: before the `apply`, read the script state file (or the `-` lines `chezmoi diff` shows
+for it), then remove each package it lists.
 
 ```shell
-rm ~/.local/share/kdf/dependencies-mise.toml
 mise unuse -g <tool>            # or: mise uninstall <tool>
 sudo apt-get remove <package>
 sudo apk del <package>

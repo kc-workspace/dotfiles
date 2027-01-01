@@ -1,9 +1,9 @@
 {{- $flag := dict "context" . "flag" "shell/zsh" -}}
-{{- $profile := includeTemplate "cdata/featureFlags/helpers/setting" (merge (dict "key" "debug.profile" "type" "string") $flag) | fromJson -}}
+{{- $profile := includeTemplate "cdata/featureFlags/helpers/spec" (merge (dict "key" "settings.debug.profile") $flag) | fromJson -}}
 {{- /*
-  The last line of ~/.zshrc: the zsh/zprof report of the module debug-start.tmpl loads. The choices
-  of debug.profile (_definitions) are none (no line), comment (`# ` before the line) and enable.
+  The last line of ~/.zshrc: the `end` line of the current choice of debug.profile (the zsh/zprof
+  report of the module debug-start.tmpl loads; the data of each choice, _definitions).
 */ -}}
-{{- if ne $profile "none" -}}
-  {{- printf "\n%szprof\n" (ternary "# " "" (eq $profile "comment")) -}}
+{{- with get $profile "end" -}}
+  {{- printf "\n%s\n" . -}}
 {{- end -}}

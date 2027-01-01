@@ -1,11 +1,11 @@
-## ~/.local/share/kdf/dependencies-apk.txt: what the enabled tools/* feature flags install with
-## apk, one package per line: "<package>  # flag: <flag>". Managed by chezmoi, do not edit.
-## A record of what the apply script (run_onchange_after_dependencies-apk) installs; it only
-## installs what is missing, never upgrades or removes. Not written while no enabled flag uses apk.
+## ~/.local/share/kdf/dependencies-apk.txt: apk packages of the enabled tools/* flags.
+## Managed by chezmoi, do not edit.
+## The apk script installs what is missing: never upgrades or removes.
 {{- /*
-  State file of home/.chezmoiscripts/run_onchange_after_dependencies-apk.sh.tmpl (one per script,
-  AGENTS.md "Scripts"): chezmoi diff shows a change here as +/- lines. .chezmoiignore ignores it
-  while cdata/dependencies/helpers/apk renders nothing (no file for an unused installer).
+  State file of the apk script (AGENTS.md, Scripts): chezmoi diff shows changes as +/- lines.
+  abortEmpty while no flag uses apk: no file, and chezmoi removes an old one.
 */}}
+{{- $packages := includeTemplate "cdata/dependencies/helpers/apk" (dict "context" .) }}
+{{- if not $packages }}{{ abortEmpty }}{{ end }}
 
-{{ includeTemplate "cdata/dependencies/helpers/apk" (dict "context" .) | trimSuffix "\n" }}
+{{ $packages | trimSuffix "\n" }}

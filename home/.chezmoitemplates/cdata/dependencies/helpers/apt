@@ -1,18 +1,19 @@
 {{- /*
-  The data lines of ~/.local/share/kdf/dependencies-apt.txt: one line per entry of cdata/dependencies/helpers/list for
-  apt.
+  The lines of ~/.local/share/kdf/dependencies-apt.txt, one per apt package.
 
   @remarks
-    The state file shows these lines; run_onchange_after_dependencies-apt.sh.tmpl keeps their sha256sum, so the script
-    runs again exactly when they change.
+    The apt script keeps their sha256sum, so it runs again when they change.
   @param {map} context - the chezmoi template data (`.`)
-  @returns {text} "<package>  # flag: <flag>" lines (with " (extrepo: <repo>)" when the package comes from an extrepo
-    repository), each ending with a newline; nothing while no enabled flag installs with apt
+  @returns {text} "<package>  # flag: <flag>" lines, comments aligned, plus " (extrepo: <repo>)" for a package of an
+    extrepo repository; nothing while no flag uses apt
   @see cdata/dependencies/helpers/list
   @example
     ## dependencies hash: {{ includeTemplate "cdata/dependencies/helpers/apt" (dict "context" .) | sha256sum }}
 */ -}}
 
-{{- range includeTemplate "cdata/dependencies/helpers/list" (dict "context" .context "installer" "apt") | fromJson -}}
-{{ .name }}  # flag: {{ .flag }}{{ with .extrepo }} (extrepo: {{ . }}){{ end }}
+{{- $list := includeTemplate "cdata/dependencies/helpers/list" (dict "context" .context "installer" "apt") | fromJson -}}
+{{- $width := 0 -}}
+{{- range $list }}{{ if gt (len .name) $width }}{{ $width = len .name }}{{ end }}{{ end -}}
+{{- range $list -}}
+{{ printf "%-*s  # flag: %s" $width .name .flag }}{{ with .extrepo }} (extrepo: {{ . }}){{ end }}
 {{ end -}}

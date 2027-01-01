@@ -1,0 +1,11 @@
+{{- /*
+  The `log` shell function of a chezmoi script: one progress line per call.
+
+  @param {string} . - the script name, as in its state file name (`dependencies-apk`)
+  @returns {text} the bash function: `log <message...>` prints "[kdf <name>] <message>"
+  @example
+    {{ includeTemplate "scripts/helpers/log" "dependencies-apk" }}
+*/ -}}
+
+## log <message...> - one progress line: "[kdf <name>] <message>"
+log() { printf '[kdf %s] %s\n' {{ squote . }} "$*"; }

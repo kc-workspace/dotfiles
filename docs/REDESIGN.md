@@ -227,6 +227,11 @@ above) and every `featureFlags` entry of every layer, active or not (name is def
 settings rules). `.chezmoiignore` calls it once per command, so a
 misspelled flag name in any layer fails `apply` / `diff` / `status` / `managed`.
 
+A managed target of a disabled flag is not ignored: its template calls `abortEmpty`, so it renders
+empty and chezmoi removes the file (also one it did not write) or does not run the script
+(`tests/chezmoi/14-abort-empty.sh`). `.chezmoiignore` lists a target only when `abortEmpty`
+cannot do it.
+
 #### Flag content
 
 What a flag writes lives next to it, not in `.chezmoitemplates` (which holds logic only):
@@ -601,11 +606,12 @@ Rules (also in AGENTS.md, "Scripts"):
 ```text
 home/
   .chezmoi.yaml.tmpl       # prompts, saves platform / profile.name / profile.variant
-  .chezmoiignore           # targets of disabled flags; calls validateAll
+  .chezmoiignore           # host guard; calls validateAll (disabled flags: abortEmpty)
   .chezmoidata/
     _definitions/
       profiles.yaml        # names, variants, default variant
       featureFlags/<namespace>.yaml
+      featureFlags/_example.yaml  # every spec form, commented out (no flag)
     _base.yaml             # _base values
     dynamic/<platform>.yaml  # every <name> and <name>/<variant> of a platform
   .chezmoiscripts/         # run_* scripts, no target: hash of the state file + commands

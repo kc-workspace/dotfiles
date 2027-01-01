@@ -1,0 +1,187 @@
+## Example flag definitions and layer entries, one scenario per flag. Reference only: all
+## commented out, so no flag is defined. Uncommented (drop each leading `# `) it is valid data;
+## tests/source/02-feature-flags.sh checks that.
+##
+## New flag: copy a scenario into `<namespace>.yaml`, rename it, then follow CONTRIBUTING.md
+## (Add a feature flag).
+
+# _definitions:
+#   featureFlags:
+#     ## --- 1. bool value, no settings --------------------------------------------
+#     example/switch:
+#       description: On or off, nothing else
+#       spec:
+#         value:
+#           type: bool
+#           default: false
+#
+#     ## --- 2. one setting of each type -------------------------------------------
+#     ## name: 1 to 3 parts joined by a dot; a setting group shares the parts before the last
+#     example/settings:
+#       description: One setting of each type
+#       ## flags that must be enabled too
+#       requires:
+#         - example/switch
+#       spec:
+#         value:
+#           type: bool
+#           default: true
+#         settings:
+#           ## bool: never choices
+#           history.shared:
+#             type: bool
+#             default: true
+#           history.size:
+#             type: int
+#             default: 1000
+#           editor:
+#             type: str
+#             default: vim
+#           ## list: plural name, item type in `items`
+#           paths:
+#             type: list
+#             items: str
+#             default: []
+#           ports:
+#             type: list
+#             items: int
+#             default: [80, 443]
+#           ## map: free keys (no dot), value type in `items`
+#           env:
+#             type: map
+#             items: str
+#             default:
+#               LANG: en_US.UTF-8
+#
+#     ## --- 3. choices --------------------------------------------------------------
+#     example/choices:
+#       description: Settings limited to named values
+#       spec:
+#         value:
+#           type: bool
+#           default: false
+#         settings:
+#           ## list: the value is all there is
+#           title.mode:
+#             type: str
+#             default: path
+#             choices: [none, path]
+#           level:
+#             type: int
+#             default: 1
+#             choices: [0, 1, 2]
+#           ## map (str only): each choice carries data, read with helpers/spec; `{}` for none
+#           keymap:
+#             type: str
+#             default: auto
+#             choices:
+#               auto: {}
+#               emacs:
+#                 bindkey: -e
+#               vi:
+#                 bindkey: -v
+#           ## the data is the content itself, so a template needs no branch per choice
+#           ## (shell/zsh debug.*); scalars and lists of scalars only, no deeper map
+#           debug:
+#             type: str
+#             default: comment
+#             choices:
+#               none: {}
+#               comment:
+#                 start: "# set -x"
+#               enable:
+#                 start: set -x
+#                 output: true
+#                 tags: [trace, noisy]
+#           ## a scalar as data
+#           color:
+#             type: str
+#             default: auto
+#             choices:
+#               auto: --color=auto
+#               always: --color=always
+#               never: --color=never
+#
+#     ## --- 4. int and str values -----------------------------------------------------
+#     ## off while 0 or "" (never listed in choices)
+#     example/level:
+#       description: Int value, 0 is off
+#       spec:
+#         value:
+#           type: int
+#           default: 0
+#           choices: [1, 2, 3]
+#     example/mode:
+#       description: Str value, "" is off
+#       spec:
+#         value:
+#           type: str
+#           default: ""
+#           choices: [fast, safe]
+#
+#     ## --- 5. install flag (tools/*, apps/*, packages/*) -----------------------------
+#     ## value: the install method (true: the platform's first installer in choices).
+#     ## choices: method -> package name, or a map with name, extrepo (apt only),
+#     ## excludePlatforms + excludeReason. Also needs its `if` block in
+#     ## cdata/dependencies/helpers/list and a verify file.
+#     tools/example:
+#       description: Install flag
+#       spec:
+#         value:
+#           type: str
+#           default: false
+#           choices:
+#             brew: example
+#             apk: example
+#             apt:
+#               name: example
+#               extrepo: example
+#             mise:
+#               name: example
+#               excludePlatforms: [linux/alpine]
+#               excludeReason: no musl build
+#
+# ## --- data layers ---------------------------------------------------------------------
+# ## later wins: defaults < _base < _dynamic.<platform>.<name> < .<name>/<variant> < _overrides;
+# ## a later layer replaces a setting as a whole (a list or map too)
+#
+# ## _base.yaml: every platform and profile
+# _base:
+#   featureFlags:
+#     example/switch:
+#       value: true
+#     example/settings:
+#       settings:
+#         history.size: 5000
+#         paths: ["$HOME/bin"]
+#     tools/example:
+#       value: true
+#
+# ## dynamic/<platform>.yaml: a profile name, then a profile
+# _dynamic:
+#   linux/alpine:
+#     docker:
+#       featureFlags:
+#         example/choices:
+#           value: true
+#           settings:
+#             keymap: vi
+#     docker/none:
+#       featureFlags:
+#         ## a string names the install method
+#         tools/example:
+#           value: apk
+#         example/level:
+#           value: 2
+#
+# ## _overrides: chezmoi.yaml `data:`, or one run:
+# ## chezmoi apply --override-data \
+# ##   '{"_overrides":{"featureFlags":{"example/mode":{"value":"safe"}}}}'
+# _overrides:
+#   featureFlags:
+#     example/mode:
+#       value: safe
+#     example/settings:
+#       settings:
+#         env:
+#           EDITOR: nvim

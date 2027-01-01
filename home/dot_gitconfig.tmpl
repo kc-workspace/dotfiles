@@ -2,13 +2,14 @@
 ## Prerequisites:
 ##   - git
 {{- /*
-  Not managed while no flag below is enabled (.chezmoiignore). Each flag adds its own block,
-  rendered only while it is enabled; its parts live in .featureFlags/<flag>/. A flag of any
-  namespace can write here: a later group flag such as kamontat/git (a user identity) adds its
-  block like vcs/git, works alone or next to it, and joins the .gitconfig condition of
-  .chezmoiignore.
+  abortEmpty while no flag below is enabled: there is no ~/.gitconfig then, and chezmoi removes
+  an existing one. Each flag adds its own block, rendered only while it is enabled; its parts live
+  in .featureFlags/<flag>/. A flag of any namespace can write here: a later group flag such as
+  kamontat/git (a user identity) adds its block like vcs/git, works alone or next to it, and joins
+  the abortEmpty condition below.
 */}}
 {{- $config := dict "context" . "flag" "vcs/git" }}
+{{- if not (includeTemplate "cdata/featureFlags/helpers/isEnabled" $config | fromJson) }}{{ abortEmpty }}{{ end }}
 {{- if includeTemplate "cdata/featureFlags/helpers/isEnabled" $config | fromJson }}
 
 ## --- vcs/git: plain settings ------------------------------------------------

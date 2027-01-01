@@ -2,13 +2,13 @@ _definitions:
   featureFlags:
     ## --- config -------------------------------------------------------------
     config/directories:
-      description: Root folder of the <group>/directory flags; creates nothing alone
+      description: Root folder of the <group>/directory flags (creates nothing)
       spec:
         value:
           type: bool
           default: true
         settings:
-          ## folder under $HOME holding each enabled <group>/directory folder
+          ## folder below $HOME
           root:
             type: str
             default: Projects

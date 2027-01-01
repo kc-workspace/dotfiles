@@ -1,32 +1,39 @@
 {{- /*
-  Installs the packages of the enabled tools/* flags whose install method is apk
-  (cdata/dependencies/helpers/list). Only what is missing (apk info -e): never upgrades or removes.
-  Renders empty while no flag uses apk, and chezmoi does not run an empty script.
-  chezmoi diff shows a changed script as a new file, so the data it is rendered from is the
-  managed file ~/.local/share/kdf/dependencies-apk.txt (same helpers); the script keeps only its
-  hash and the commands (AGENTS.md, Scripts). run_onchange_: runs again when the list changes.
-  after_: the state file is written first. Order: the system installer scripts
-  (dependencies-apk, -apt, -brew) sort before dependencies-mise, so mise exists when it runs.
+  Installs the apk packages of the enabled tools/* flags. Only what is missing: never upgrades or
+  removes. abortEmpty while no flag uses apk: chezmoi does not run an empty script.
+  Data: ~/.local/share/kdf/dependencies-apk.txt (same helper); the script keeps its hash only, so
+  run_onchange_ runs it again when the list changes (AGENTS.md, Scripts). after_: the state file
+  is written first. System installer scripts (apk, apt, brew) sort before dependencies-mise.
 */ -}}
 {{- $list := includeTemplate "cdata/dependencies/helpers/list" (dict "context" . "installer" "apk") | fromJson -}}
-{{- if $list -}}
+{{- if not $list }}{{ abortEmpty }}{{ end -}}
 #!/usr/bin/env bash
 
-## Packages of the tools/* feature flags that install with apk, listed in
-## ~/.local/share/kdf/dependencies-apk.txt. Managed by chezmoi, do not edit.
+## Installs the apk packages listed in ~/.local/share/kdf/dependencies-apk.txt.
+## Managed by chezmoi, do not edit.
 
 set -euo pipefail
 
 ## dependencies hash: {{ includeTemplate "cdata/dependencies/helpers/apk" (dict "context" .) | sha256sum }}
 packages=({{ range $i, $e := $list }}{{ if $i }} {{ end }}{{ $e.name | squote }}{{ end }})
 
+{{ includeTemplate "scripts/helpers/log" "dependencies-apk" }}
+
 sudo=""
 [ "$(id -u)" -eq 0 ] || sudo="sudo"
 missing=()
 for package in "${packages[@]}"; do
-  apk info -e "$package" >/dev/null 2>&1 || missing+=("$package")
+  if apk info -e "$package" >/dev/null 2>&1; then
+    log "installed: $package"
+  else
+    log "missing: $package"
+    missing+=("$package")
+  fi
 done
-if [ "${#missing[@]}" -gt 0 ]; then
-  $sudo apk add --no-cache "${missing[@]}"
+if [ "${#missing[@]}" -eq 0 ]; then
+  log "done: nothing to install"
+  exit 0
 fi
-{{ end -}}
+log "apk add ${missing[*]}"
+$sudo apk add --no-cache "${missing[@]}"
+log "done"

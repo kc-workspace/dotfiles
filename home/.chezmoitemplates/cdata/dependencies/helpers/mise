@@ -1,13 +1,11 @@
 {{- /*
-  The data lines of ~/.local/share/kdf/dependencies-mise.toml (mise config format): `[tools]`, then one field per entry
-  of cdata/dependencies/helpers/list for mise.
+  The lines of ~/.local/share/kdf/dependencies-mise.toml (mise config): `[tools]`, then one field per tool.
 
   @remarks
-    run_onchange_after_dependencies-mise.sh.tmpl keeps their sha256sum, so the script runs again exactly when they
-    change.
+    The mise script keeps their sha256sum, so it runs again when they change.
   @param {map} context - the chezmoi template data (`.`)
-  @returns {text} per entry a `## flag: <flag>` comment line and `"<tool>" = "latest"` (TOML: the comment above the
-    field, AGENTS.md), each ending with a newline; nothing while no enabled flag installs with mise
+  @returns {text} `[tools]`, then per tool a `## flag: <flag>` line and `"<tool>" = "latest"`; nothing while no flag
+    uses mise
   @see cdata/dependencies/helpers/list
   @example
     ## dependencies hash: {{ includeTemplate "cdata/dependencies/helpers/mise" (dict "context" .) | sha256sum }}

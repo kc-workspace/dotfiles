@@ -1,13 +1,11 @@
-## ~/.local/share/kdf/dependencies-mise.toml: what the enabled tools/* feature flags install with
-## mise, in mise's config format: [tools], then per tool a "## flag: <flag>" line and
-## "<tool>" = "latest". Managed by chezmoi, do not edit.
-## A record of what the apply script (run_onchange_after_dependencies-mise) installs: it runs
-## `mise use --global <tool>@latest` for each (adds it to ~/.config/mise/config.toml and installs
-## it), never removes one. Not written while no enabled flag uses mise.
+## ~/.local/share/kdf/dependencies-mise.toml: mise tools of the enabled tools/* flags (mise config).
+## Managed by chezmoi, do not edit.
+## The mise script runs `mise use --global <tool>@latest` for each: never removes.
 {{- /*
-  State file of home/.chezmoiscripts/run_onchange_after_dependencies-mise.sh.tmpl (one per script,
-  AGENTS.md "Scripts"): chezmoi diff shows a change here as +/- lines. .chezmoiignore ignores it
-  while cdata/dependencies/helpers/mise renders nothing (no file for an unused installer).
+  State file of the mise script (AGENTS.md, Scripts): chezmoi diff shows changes as +/- lines.
+  abortEmpty while no flag uses mise: no file, and chezmoi removes an old one.
 */}}
+{{- $packages := includeTemplate "cdata/dependencies/helpers/mise" (dict "context" .) }}
+{{- if not $packages }}{{ abortEmpty }}{{ end }}
 
-{{ includeTemplate "cdata/dependencies/helpers/mise" (dict "context" .) | trimSuffix "\n" }}
+{{ $packages | trimSuffix "\n" }}

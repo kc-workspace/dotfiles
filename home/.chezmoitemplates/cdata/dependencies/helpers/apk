@@ -1,18 +1,18 @@
 {{- /*
-  The data lines of ~/.local/share/kdf/dependencies-apk.txt: one line per entry of cdata/dependencies/helpers/list for
-  apk.
+  The lines of ~/.local/share/kdf/dependencies-apk.txt, one per apk package.
 
   @remarks
-    The state file shows these lines; run_onchange_after_dependencies-apk.sh.tmpl keeps their sha256sum, so the script
-    runs again exactly when they change.
+    The apk script keeps their sha256sum, so it runs again when they change.
   @param {map} context - the chezmoi template data (`.`)
-  @returns {text} "<package>  # flag: <flag>" lines, each ending with a newline; nothing while no enabled flag installs
-    with apk
+  @returns {text} "<package>  # flag: <flag>" lines, comments aligned; nothing while no flag uses apk
   @see cdata/dependencies/helpers/list
   @example
     ## dependencies hash: {{ includeTemplate "cdata/dependencies/helpers/apk" (dict "context" .) | sha256sum }}
 */ -}}
 
-{{- range includeTemplate "cdata/dependencies/helpers/list" (dict "context" .context "installer" "apk") | fromJson -}}
-{{ .name }}  # flag: {{ .flag }}
+{{- $list := includeTemplate "cdata/dependencies/helpers/list" (dict "context" .context "installer" "apk") | fromJson -}}
+{{- $width := 0 -}}
+{{- range $list }}{{ if gt (len .name) $width }}{{ $width = len .name }}{{ end }}{{ end -}}
+{{- range $list -}}
+{{ printf "%-*s  # flag: %s" $width .name .flag }}
 {{ end -}}

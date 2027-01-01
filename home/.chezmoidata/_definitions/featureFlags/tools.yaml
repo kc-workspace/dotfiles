@@ -1,12 +1,11 @@
 _definitions:
   featureFlags:
     ## --- tools --------------------------------------------------------------
-    ## The value is the install method: true picks the first installer of the platform
-    ## (_definitions.platforms.<platform>.installers) that value.choices lists, a string names one.
-    ## value.choices maps each supported method to the package name for it (or to a map with
-    ## `name`; excludePlatforms with excludeReason: platforms where that method does not work).
+    ## value: the install method. true picks the platform's first installer that choices lists;
+    ## a string names one. choices: method -> package name, or a map with `name` (and
+    ## excludePlatforms + excludeReason where the method does not work)
     tools/mise:
-      description: mise, the tool version manager (the mise installer of the tools/* flags)
+      description: mise, the tool version manager (the mise installer)
       spec:
         value:
           type: str
@@ -14,13 +13,13 @@ _definitions:
           choices:
             brew: mise
             apk: mise
-            ## not in the Debian / Ubuntu archive: the mise apt repository, enabled with extrepo
-            ## (https://mise.jdx.dev/installing-mise.html, Debian 11+, Ubuntu 22.04+)
+            ## not in Debian / Ubuntu: the mise apt repository, through extrepo
+            ## (https://mise.jdx.dev/installing-mise.html)
             apt:
               name: mise
               extrepo: mise
     tools/neovim:
-      description: Neovim, the nvim command
+      description: Neovim (nvim)
       spec:
         value:
           type: str
@@ -31,7 +30,6 @@ _definitions:
             apk: neovim
             mise:
               name: neovim
-              ## mise installs the neovim release archives, glibc builds that do not run on musl
+              ## mise installs glibc builds, which do not run on musl
               excludePlatforms: [linux/alpine]
-              excludeReason: mise installs the glibc build of neovim, and there is no musl build
-                for alpine
+              excludeReason: mise has no musl build of neovim
