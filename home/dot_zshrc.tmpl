@@ -17,9 +17,12 @@
 {{- includeTemplate "cdata/featureFlags/helpers/content" (merge (dict "name" "general-history") $zsh) }}
 {{- includeTemplate "cdata/featureFlags/helpers/content" (merge (dict "name" "general-path") $zsh) }}
 {{- includeTemplate "cdata/featureFlags/helpers/content" (merge (dict "name" "general-title") $zsh) }}
-{{- /* tools: one block per tools/* flag that the shell reads, rendered only while it is enabled; after PATH, before compinit */}}
+{{- /* tools: one block per tools/* flag that the shell reads, rendered only while it is enabled, in flag name order; after PATH, before compinit */}}
 {{- if includeTemplate "cdata/featureFlags/helpers/isEnabled" (dict "context" . "flag" "tools/mise") | fromJson }}
 {{- includeTemplate "cdata/featureFlags/helpers/content" (merge (dict "name" "tools-mise") $zsh) }}
+{{- end }}
+{{- if includeTemplate "cdata/featureFlags/helpers/isEnabled" (dict "context" . "flag" "tools/neovim") | fromJson }}
+{{- includeTemplate "cdata/featureFlags/helpers/content" (merge (dict "name" "tools-neovim") $zsh) }}
 {{- end }}
 {{- includeTemplate "zshrc/helpers/h1" "Cleanup" }}
 {{- includeTemplate "cdata/featureFlags/helpers/content" (merge (dict "name" "cleanup-compinit") $zsh) }}

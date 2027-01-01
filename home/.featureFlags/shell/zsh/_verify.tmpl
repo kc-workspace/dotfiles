@@ -25,6 +25,28 @@ zsh_run() {
   printf 'status=%s' "$status"
 }
 
+## zsh_aliases <name>... - `alias -- <name>` of each in zsh_run, "<name> (none)" for one that is
+## not set; then the status
+zsh_aliases() {
+  local name names=""
+  for name in "$@"; do
+    names+=" $(printf '%q' "$name")"
+  done
+  # shellcheck disable=SC2016 # zsh expands it
+  zsh_run "for __n in$names; do alias -- \"\$__n\" || print -r -- \"\$__n (none)\"; done"
+}
+
+## zsh_aliases_expected <name> <command>... - what zsh_aliases prints when each name is set to its
+## command, or not set when the command is empty: zsh -f sets them, so zsh quotes them the same way
+zsh_aliases_expected() {
+  # shellcheck disable=SC2016 # zsh expands it
+  env -i PATH="$PATH" zsh -fc 'while (( $# )); do
+      if [[ -n $2 ]]; then alias -- "$1=$2" && alias -- "$1"; else print -r -- "$1 (none)"; fi
+      shift 2
+    done' zsh "$@" 2>&1
+  printf 'status=0'
+}
+
 kdf_note "file: $zsh_rc"
 kdf_check "exists" "yes" "$([ -s "$zsh_rc" ] && echo yes || echo no)"
 if [ -s "$zsh_rc" ]; then
@@ -49,10 +71,41 @@ if [ -s "$zsh_rc" ]; then
   # shellcheck disable=SC2016 # zsh expands it
   kdf_check "runs to the end: helpers are removed, compinit ran" "0 1 status=0" \
     "$(zsh_run 'print -rn -- "$+functions[__zrc_path_prepend] $+functions[compdef] "')"
-{{- if includeTemplate "cdata/featureFlags/helpers/isEnabled" (dict "context" . "flag" "tools/mise") | fromJson }}
+{{- /*
+  Aliases: what zsh_run has against what each alias should be. The built-ins of general-alias.tmpl
+  with settings.aliases on top (an empty command: not set); a name that a tools part sets later
+  (while its flag is enabled) is checked with that tool instead, because the tools part wins.
+*/}}
+{{- $aliases := includeTemplate "cdata/featureFlags/helpers/setting" (merge (dict "key" "aliases" "type" "map") $flag) | fromJson }}
+{{- $mise := includeTemplate "cdata/featureFlags/helpers/isEnabled" (dict "context" . "flag" "tools/mise") | fromJson }}
+{{- $neovim := includeTemplate "cdata/featureFlags/helpers/isEnabled" (dict "context" . "flag" "tools/neovim") | fromJson }}
+{{- $tools := list }}
+{{- if $mise }}{{ $tools = concat $tools (list "m" "mr") }}{{ end }}
+{{- if $neovim }}{{ $tools = append $tools "v" }}{{ end }}
+{{- /* a loop, not merge: merge lets a built-in fill in an empty command */}}
+{{- $expected := dict "c" "clear" "e" "exit" }}
+{{- range $name, $command := $aliases }}{{ $_ := set $expected $name $command }}{{ end }}
+{{- $names := list }}
+{{- $pairs := list }}
+{{- range $name := keys $expected | sortAlpha }}
+{{- if not (has $name $tools) }}
+{{- $names = append $names ($name | replace "'" "'\\''" | printf "'%s'") }}
+{{- $pairs = append $pairs (printf "%s %s" ($name | replace "'" "'\\''" | printf "'%s'") (get $expected $name | toString | replace "'" "'\\''" | printf "'%s'")) }}
+{{- end }}
+{{- end }}
+  ## aliases c, e (general-alias.tmpl) and settings.aliases, in key order; an empty command: not set
+  kdf_check "aliases: built-ins and settings.aliases" \
+    "$(zsh_aliases_expected {{ join " " $pairs }})" \
+    "$(zsh_aliases {{ join " " $names }})"
+{{- if $mise }}
   ## tools/mise: ~/.zshrc runs `mise activate zsh` (tools-mise.tmpl), which sets MISE_SHELL
   # shellcheck disable=SC2016 # zsh expands it
   kdf_check "mise is active (tools/mise)" "zsh status=0" "$(zsh_run 'print -rn -- "$MISE_SHELL "')"
+  kdf_check "aliases m, mr (tools/mise)" "$(zsh_aliases_expected m mise mr 'mise task run')" "$(zsh_aliases m mr)"
+{{- end }}
+{{- if $neovim }}
+  ## tools/neovim: tools-neovim.tmpl
+  kdf_check "alias v (tools/neovim)" "$(zsh_aliases_expected v nvim)" "$(zsh_aliases v)"
 {{- end }}
 {{- end }}
 else

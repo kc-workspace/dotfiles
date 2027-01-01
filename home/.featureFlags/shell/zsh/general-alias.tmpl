@@ -1,6 +1,34 @@
+{{- $aliases := includeTemplate "cdata/featureFlags/helpers/setting" (dict "context" . "flag" "shell/zsh" "key" "aliases" "type" "map") | fromJson -}}
+{{- /*
+  The built-ins below stay hard-coded; settings.aliases only adds to them. Its keys render after
+  them, in key order, so a key with the name of a built-in overrides it. An empty command removes
+  a built-in (unalias) and renders nothing for any other name (never `alias x=''`). The tools-*
+  parts render later, so their aliases (m, mr, v) win over a key with the same name.
+  A name is written bare when it has only these characters, else in single quotes; the command is
+  always in single quotes, each ' written as '\''.
+*/ -}}
+{{- $builtins := list "c" "e" -}}
 {{- includeTemplate "zshrc/helpers/h2" "Zsh alias" }}
 
 ## generic aliases
 alias c="clear"
 alias e="exit"
+{{- if $aliases }}
+
+## shell/zsh settings.aliases, in key order: a key named like a generic alias overrides it, an
+## empty command removes it
+{{- range $name := keys $aliases | sortAlpha }}
+{{- $command := get $aliases $name | toString }}
+{{- if not (regexMatch "^[^=\\s'\"`\\\\]+$" $name) }}
+{{- fail (printf "feature flag \"shell/zsh\": setting \"aliases\": %q is not a valid zsh alias name (not empty, no =, whitespace, quote or backslash)" $name) }}
+{{- end }}
+{{- $word := $name }}
+{{- if not (regexMatch "^[A-Za-z0-9_.@%+,:/-]+$" $name) }}{{ $word = printf "'%s'" $name }}{{ end }}
+{{- if $command }}
+alias -- {{ $word }}={{ $command | replace "'" "'\\''" | printf "'%s'" }}
+{{- else if has $name $builtins }}
+unalias {{ $name }}
+{{- end }}
+{{- end }}
+{{- end }}
 

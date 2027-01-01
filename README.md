@@ -271,8 +271,30 @@ Core zsh config: `~/.zshrc` with env, `PATH`, history, aliases, key bindings, co
 terminal title. No plugins. Runs `mise activate zsh` while `tools/mise` is enabled. Enabled on
 every profile.
 
+Aliases: `c` (`clear`) and `e` (`exit`) always; `m` (`mise`) and `mr` (`mise task run`) while
+`tools/mise` is enabled and mise is found; `v` (`nvim`) while `tools/neovim` is enabled.
+
 Flag settings:
 
+- `aliases`: extra aliases, alias name to command (default none). They come after `c` and `e`, in
+  name order, so a name `c` or `e` replaces that alias, and an empty command removes it (an empty
+  command for any other name adds nothing). The command is written as given, in single quotes. A
+  name with `=`, whitespace, a quote or a backslash fails the render. The tool aliases (`m`, `mr`,
+  `v`) come later in `~/.zshrc`, so they win over a name of theirs while their flag is enabled.
+  A later data layer replaces the whole map; inside one data layer the maps merge:
+
+  ```yaml
+  _base:
+    featureFlags:
+      shell/zsh:
+        settings:
+          aliases:
+            ll: ls -l
+            c: ""
+  ```
+
+  An alias applies to the lines of `~/.zshrc` after it too, so a name that one of them runs
+  (`unset`, `eval`) changes what it does.
 - `debug.trace`: `set -x` first in `~/.zshrc`: `none`, `comment` (default, commented out) or
   `enable`.
 - `debug.profile`: `zmodload zsh/zprof` first and `zprof` last: `none`, `comment` (default) or
@@ -332,14 +354,16 @@ Install flag for [mise](https://mise.jdx.dev), the tool version manager. Also th
 dependencies installer of other install flags. Enabled on every profile except `docker/none`.
 
 Install methods: `true`, `brew` (darwin), `apt` (ubuntu, debian, through `extrepo`) or `apk`
-(alpine). No flag settings.
+(alpine). No flag settings. With `shell/zsh`: `mise activate zsh` and the aliases `m`, `mr` in
+`~/.zshrc`.
 
 #### tools/neovim
 
 Install flag for [Neovim](https://neovim.io) (`nvim`). Enabled on every profile except
 `docker/none`.
 
-Install methods: `true`, `brew`, `apt`, `apk` or `mise` (not on alpine). No flag settings.
+Install methods: `true`, `brew`, `apt`, `apk` or `mise` (not on alpine). No flag settings. With
+`shell/zsh`: the alias `v` in `~/.zshrc`.
 
 #### Not built yet
 

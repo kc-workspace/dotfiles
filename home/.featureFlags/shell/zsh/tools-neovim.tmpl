@@ -1,0 +1,9 @@
+{{- /*
+  Read by home/dot_zshrc.tmpl only while tools/neovim is enabled (its own `if` block there).
+*/ -}}
+{{- includeTemplate "zshrc/helpers/h2" "Neovim (feature flag tools/neovim)" }}
+
+## short name; renders after the Zsh alias section, so it wins over a shell/zsh settings.aliases
+## key named v
+alias v="nvim"
+

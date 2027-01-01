@@ -14,7 +14,14 @@
 for __zrc_mise in ${^path}/mise {{ includeTemplate "cdata/dependencies/helpers/locations" (dict "command" "mise") }} ''; do
   [[ -f "$__zrc_mise" && -x "$__zrc_mise" ]] && break
 done
+## Short names, set only when mise was found: `mise activate zsh` defines the shell function mise
+## that they call (it works with a mise that is not on PATH), and without mise they could only
+## fail. They render after the Zsh alias section, so they win over shell/zsh settings.aliases
+## keys named m or mr.
 if [[ -n "$__zrc_mise" ]]; then
   eval "$("$__zrc_mise" activate zsh)"
+  alias m="mise"
+  alias mr="mise task run"
 fi
 unset __zrc_mise
+

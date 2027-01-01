@@ -249,8 +249,9 @@ The flag directory is flat: files are grouped by a name prefix, not by sub-direc
 when the name has a directory or an extension. A target file is assembled from the content of one or
 more flags, in a fixed order: `home/dot_zshrc.tmpl` lists the parts of `shell/zsh`, and a later
 flag adds its own part from its own directory. Zsh code that reacts to another flag stays a part of
-`shell/zsh`, read in its own `if` block for that flag: `tools-mise` (`mise activate zsh`) only
-while `tools/mise` is enabled. `home/dot_gitconfig.tmpl` has one block per flag
+`shell/zsh`, read in its own `if` block for that flag: `tools-mise` (`mise activate zsh`, aliases
+`m`, `mr`) only while `tools/mise` is enabled, `tools-neovim` (alias `v`) only while `tools/neovim`
+is enabled. `home/dot_gitconfig.tmpl` has one block per flag
 (`vcs/git` today), each rendered only while its flag is enabled, so a later flag of another
 namespace (a group flag such as `kamontat/git`, a user identity) works alone or next to `vcs/git`.
 
