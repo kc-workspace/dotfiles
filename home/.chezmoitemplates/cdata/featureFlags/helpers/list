@@ -6,9 +6,11 @@
     its state, even with no filter.
   @param {map} context - the chezmoi template data (`.`)
   @param {bool} [enabled] - true or false: only the flags in that state (omitted: every flag)
-  @param {string} [namespace] - only the flags of this namespace, the part before `/` ("tools"; omitted: every one)
+  @param {string} [namespace] - only the flags of this namespace, the part before `/` ("tools"; omitted: every one);
+    lowercase letters, digits and `-`, as in a flag name. A valid namespace that no flag has gives []
   @returns {json} ["shell/zsh", "tools/mise", ...]: pipe to fromJson
-  @throws when `enabled` is given and is not a boolean, or `namespace` is given and is not a non-empty name without `/`
+  @throws on a key other than context, enabled and namespace; when `enabled` is given and is not a boolean; when
+    `namespace` is given and is not a string of lowercase letters, digits and `-`
   @see cdata/featureFlags/helpers/getObj
   @example
     {{ range includeTemplate "cdata/featureFlags/helpers/list" (dict "context" . "enabled" true) | fromJson }}
@@ -23,6 +25,10 @@
 {{- if or (not (kindIs "map" .)) (not (kindIs "map" (get . "context"))) -}}
   {{- fail "cdata helpers need the root data: pass (dict \"context\" . ...)" -}}
 {{- end -}}
+{{- $unknown := without (keys . | sortAlpha) "context" "enabled" "namespace" -}}
+{{- if $unknown -}}
+  {{- fail (printf "cdata/featureFlags/helpers/list: unknown key %s (keys: context, enabled, namespace)" (join ", " $unknown | quote)) -}}
+{{- end -}}
 {{- $context := .context -}}
 {{- $filter := hasKey . "enabled" -}}
 {{- $state := get . "enabled" -}}
@@ -31,8 +37,8 @@
 {{- end -}}
 {{- $byNamespace := hasKey . "namespace" -}}
 {{- $namespace := get . "namespace" -}}
-{{- if and $byNamespace (or (not (kindIs "string" $namespace)) (not (regexMatch "^[^/]+$" (toString $namespace)))) -}}
-  {{- fail "cdata/featureFlags/helpers/list: namespace must be a namespace name without `/` when given (\"tools\")" -}}
+{{- if and $byNamespace (or (not (kindIs "string" $namespace)) (not (regexMatch "^[a-z0-9-]+$" (toString $namespace)))) -}}
+  {{- fail (printf "cdata/featureFlags/helpers/list: namespace must be lowercase letters, digits and `-` (the first part of a flag name, \"tools\"), got %s" (toJson $namespace)) -}}
 {{- end -}}
 {{- $names := list -}}
 {{- range includeTemplate "cdata/featureFlags/internal/names" . | fromJson -}}

@@ -598,10 +598,18 @@ check "list: empty when nothing matches" "[]" \
     --override-data "$(flag_override test/a-off '{"value":true}')")"
 check_fails "list: enabled must be a boolean" 'cdata/featureFlags/helpers/list: enabled must be true or false' \
   "{{ $(list '"enabled" "yes"') }}"
-check_fails "list: namespace without /" 'cdata/featureFlags/helpers/list: namespace must be a namespace name without `/`' \
-  "{{ $(list '"namespace" "tools/mise"') }}"
-check_fails "list: namespace not empty" 'cdata/featureFlags/helpers/list: namespace must be' "{{ $(list '"namespace" ""') }}"
-check_fails "list: namespace is a string" 'cdata/featureFlags/helpers/list: namespace must be' "{{ $(list '"namespace" 1') }}"
+nsbad='cdata/featureFlags/helpers/list: namespace must be lowercase letters, digits and `-` (the first part of a flag name, "tools"), got'
+check_fails "list: namespace without /" "$nsbad \"tools/mise\"" "{{ $(list '"namespace" "tools/mise"') }}"
+check_fails "list: namespace not empty" "$nsbad \"\"" "{{ $(list '"namespace" ""') }}"
+check_fails "list: namespace is a string" "$nsbad 1" "{{ $(list '"namespace" 1') }}"
+check_fails "list: namespace in uppercase" "$nsbad \"TOOLS\"" "{{ $(list '"namespace" "TOOLS"') }}"
+check_fails "list: namespace with a space" "$nsbad \"my tools\"" "{{ $(list '"namespace" "my tools"') }}"
+check_fails "list: namespace with _" "$nsbad \"my_tools\"" "{{ $(list '"namespace" "my_tools"') }}"
+check "list: a valid namespace with digits and - that no flag has: []" "[]" \
+  "$(render "{{ $(list '"namespace" "no-such-2"') | toJson }}")"
+check_fails "list: an unknown key (enable, not enabled)" \
+  'cdata/featureFlags/helpers/list: unknown key "enable" (keys: context, enabled, namespace)' "{{ $(list '"enable" true') }}"
+check_fails "list: every unknown key is named" 'unknown key "flag, ns"' "{{ $(list '"ns" "tools" "flag" "x"') }}"
 validate_flags='{{ includeTemplate "cdata/featureFlags/helpers/validate" (dict "context" .) }}'
 check "validate: passes on this data" "[]" "$(render "[$validate_flags]")"
 check_fails "validate: a spec is checked in an inactive layer" 'feature flag "shell/zsh" (_dynamic.test/other.machine.featureFlags.shell/zsh): setting "keymap" must be one of "auto", "emacs", "vi" (_definitions.featureFlags.shell/zsh.spec.settings.keymap.choices), got "nano"' \
