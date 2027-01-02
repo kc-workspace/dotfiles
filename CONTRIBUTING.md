@@ -115,6 +115,7 @@ docker buildx bake --file docker/docker-bake.hcl alpine --set alpine.platform=li
 
 - `REDESIGN.md`: the v2 design, with sections not built yet.
 - `SANDBOX.md`: the sandbox container guide.
+- `WORKFLOW.md`: how work is done here: an orchestrator, a developer and a tester agent in Orca.
 - `data-v1.yaml`: the v1 data, the reference for feature flags still to build.
 
 ### tests/
