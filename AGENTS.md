@@ -4,6 +4,12 @@ Personal dotfiles managed with [chezmoi](https://www.chezmoi.io). Read [README.m
 the features and known issues, [CONTRIBUTING.md](CONTRIBUTING.md) for the layout, the data model
 and the helpers, [docs/REDESIGN.md](docs/REDESIGN.md) for the design.
 
+## Workflow
+
+Follow [docs/WORKFLOW.md](docs/WORKFLOW.md) when working on this repository: an orchestrator
+briefs a developer worker and an independent tester worker in Orca, and the owner approves before
+anything merges. Find your role there (orchestrator, developer or tester) and keep to it.
+
 ## Safety
 
 - This source is sandbox-only. Never run `chezmoi` against the real home, `~/.config/chezmoi` or
