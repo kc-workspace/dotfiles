@@ -778,10 +778,13 @@ Done:
 Next, in order:
 
 1. **Installs, the rest**: the `apps/*` and `packages/*` namespaces and the zinit installer, each
-   with its first flag ([Tools, apps and packages](#tools-apps-and-packages)).
+   with its first flag ([Tools, apps and packages](#tools-apps-and-packages)). Waiting for them
+   (the tools must be installed first): the `vcs/git` follow-ups from v1 `home/dot_gitconfig.tmpl`,
+   the `gh auth git-credential` helper for github.com and gist.github.com, and the git-lfs filter.
 2. **Secrets**: age and 1Password per variant, fail instead of empty ([Secrets](#secrets)).
 3. **Group flags** on top: `kamontat/git`, `kamontat/ssh`, `smartertravel/git`,
-   `smartertravel/aws`, ...
+   `smartertravel/aws`, ... Owner's answers so far for the identity flags `kamontat/git` and
+   `smartertravel/git`: `user.name` only until secrets exist, and independent of `vcs/git`.
 4. **The rest of v1** (`docs/data-v1.yaml`): nvim plugins, zinit plugins, ai tools, kube, aws-vpn,
    wd paths.
 5. **CI render matrix**: each flag on and off at least once; docker bake for ubuntu, debian, alpine.
@@ -794,6 +797,8 @@ Next, in order:
 - Unclassified flags: `ai::copilot:enable`; does `kube::personal:config` hold secrets; does
   `git::sign:config` need 1Password?
 - Should `docker` and `actions` profiles share a base (both non-interactive)?
+- Should the dotfiles handle the global `compinit` of Ubuntu's `/etc/zsh/zshrc`
+  (`skip_global_compinit` in a managed `~/.zshenv`)? It runs before `~/.zshrc` and slows the start.
 - Decided: install scripts are `run_onchange_after_` (the state file exists first, and nothing
   the apply writes needs a tool at write time; see [Visible script state](#visible-script-state)).
   Revisit when a flag needs a tool while its file is written (a `before_` script with the list

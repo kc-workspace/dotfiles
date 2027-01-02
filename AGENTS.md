@@ -32,7 +32,7 @@ bash tests/chezmoi/run-all.sh           # chezmoi behavior the design relies on
 bash tests/source/run-all.sh            # the real home/: host guard, helpers, flags, data
 mise run sandbox:start alpine --apply   # init + apply in a container (also ubuntu, debian)
 docker exec kdf-sandbox-alpine-docker bash .local/share/chezmoi/tests/source/run-all.sh
-mise run sandbox:stop
+mise run sandbox:stop alpine            # by target: no target stops every sandbox
 mise run linters                        # actionlint, shellcheck, yamllint, markdownlint (as CI)
 ```
 

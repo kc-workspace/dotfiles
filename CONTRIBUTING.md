@@ -35,7 +35,7 @@ bash tests/chezmoi/run-all.sh           # behavior suite
 bash tests/source/run-all.sh            # source suite
 mise run linters                        # the four CI linters
 mise run sandbox:start alpine --apply   # try it in a sandbox container
-mise run sandbox:stop
+mise run sandbox:stop alpine            # by target: no target stops every sandbox
 ```
 
 ### Daily loop

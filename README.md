@@ -110,7 +110,7 @@ From the repository root. Host edits sync into the sandbox container within a se
 
 ```shell
 mise run sandbox:start alpine --apply   # init + apply, then a shell in the sandbox container
-mise run sandbox:stop                   # throw it away
+mise run sandbox:stop alpine            # throw it away (no target: every sandbox)
 ```
 
 Distro: `ubuntu` (default), `debian` or `alpine`. Profile name: `docker` (default), `machine` or
@@ -515,6 +515,17 @@ Reference: <https://mise.jdx.dev/installing-mise.html>
 Workaround: in scripts, `mise exec -- <tool>`.
 
 Reference: <https://mise.jdx.dev/dev-tools/shims.html>
+
+### MISE_DATA_DIR or MISE_CONFIG_DIR makes kdf-verify fail
+
+The mise dependencies script and the `tools/neovim` check of `kdf-verify.sh` run mise with the
+XDG directories of `~/.zshrc` (`~/.config/mise`, `~/.local/share/mise`). A `MISE_DATA_DIR` or
+`MISE_CONFIG_DIR` set elsewhere moves mise away from them, and `kdf-verify.sh` can report a tool
+that mise installed as missing.
+
+Workaround: leave both unset, or set them to `~/.local/share/mise` and `~/.config/mise`.
+
+Reference: <https://mise.jdx.dev/configuration.html>
 
 ### compinit aborts on the CI runner
 
